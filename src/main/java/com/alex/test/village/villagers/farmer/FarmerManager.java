@@ -206,6 +206,8 @@ public final class FarmerManager {
     private final List<ChunkKey> scanChunks = new ArrayList<>();
     private ChunkScan chunkScan;
     private int scanCursor;
+    private final FarmDepthMemory depthMemory = new FarmDepthMemory();
+
     /**
      * Farmable soil around each water source, keyed by the water's
      * {@link BlockPos#asLong()}: {@link #plausibleFarmSoil}'s answer for that
@@ -313,6 +315,10 @@ public final class FarmerManager {
         stats.expireNanos = mark - startedAt;
 
         rebuildChunkListIfNeeded(village);
+        for (BlockPos changed : depthMemory.tick(level, village)) {
+            discoverAt(changed);
+        }
+
         surveyRestoredSites(level, village, now);
         stats.restoreNanos = System.nanoTime() - mark;
         mark = System.nanoTime();
@@ -539,6 +545,15 @@ public final class FarmerManager {
                 }
         }
         if (scan.nextColumn < 256) return;
+        for (BlockPos deep : depthMemory.positions(scan.chunk.x(), scan.chunk.z())) {
+            if (bounds != null && inside(bounds, deep) && !scan.found.containsKey(deep.asLong())) {
+                ObservationType type = observationType(level, deep);
+                if (type != null) {
+                    scan.found.put(deep.asLong(), new Observation(deep, type, scan.startedAt));
+                }
+            }
+        }
+
         chunkScan = null;
         Map<Long, Observation> previous = new HashMap<>();
         observations.entrySet().removeIf(entry -> {

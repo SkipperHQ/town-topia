@@ -16,7 +16,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.alex.test.ui.screen.mayor.MayorLook.*;
 
@@ -47,6 +49,13 @@ final class ShopTab extends MayorPart {
 
     private Section section = Section.BUILDINGS;
     private int listScroll;
+    /**
+     * Where each token sits in the list, by item id, from when it was first shown. Buying a token raises its price,
+     * which re-sorted the list under the cursor, so a quick second click bought the token that had moved into its
+     * place. The order is kept until the Mayor's window is closed (this tab is made fresh each time it opens).
+     */
+    private final Map<String, Integer> shownOrder = new HashMap<>();
+
 
     /** The cards. */
     final ScrollList list = new ScrollList() {
@@ -121,6 +130,10 @@ final class ShopTab extends MayorPart {
         }
         // Cheapest first, by the price shown; equal prices keep the catalogue's order (sort is stable).
         filtered.sort(Comparator.comparingInt(TradeOfferEntry::price));
+        // ...as it was when the window opened: a token keeps its place while prices change. One shown for the first
+        // time (a Captain row coming back) goes after the others.
+        for (TradeOfferEntry offer : filtered) shownOrder.putIfAbsent(offer.itemId(), shownOrder.size());
+        filtered.sort(Comparator.comparingInt(offer -> shownOrder.get(offer.itemId())));
         return filtered;
     }
 

@@ -1033,6 +1033,17 @@ public final class CookActivity extends WorkActivity {
         for (Map.Entry<Item, Integer> entry : recipe.inputsPerBatch().entrySet()) {
             if (!consumeItems(ctx, entry.getKey(), entry.getValue())) return false;
         }
+        // What the ingredients leave behind stays the village's, as in a crafting table: a cake's
+        // 3 Milk Buckets give back 3 empty Buckets. Without this the Blacksmith forged 3 new
+        // buckets (9 iron) for every cake.
+        for (Map.Entry<Item, Integer> entry : recipe.inputsPerBatch().entrySet()) {
+        ItemStack left = new ItemStack(entry.getKey()).getCraftingRemainingItem();
+        if (left.isEmpty()) continue;
+        ItemStack back = com.alex.test.village.tokens.VillageItemOwnership.produce(
+            left.copyWithCount(left.getCount() * entry.getValue()), ctx.mgr());
+        if (!back.isEmpty() && !ctx.npc().getInventory().addItem(back)) ctx.npc().spawnAtLocation(back);
+        }
+        
         return true;
     }
 

@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import com.alex.test.village.VillageManager;
+import com.alex.test.village.villagers.farmer.crops.CropDefinition;
 import com.alex.test.village.villagers.farmer.crops.CropDefinitionRegistry;
+import com.alex.test.village.villagers.farmer.crops.CropPlantingStrategy;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
@@ -52,6 +54,10 @@ import net.neoforged.neoforge.event.level.BlockEvent;
  * <p>Only blocks inside the village's border count, like the regular scan, so random cave crops outside the border are
  * never picked up. Deep farms that belong to a generated structure (vanilla or from another mod), such as a farm room in
  * an underground ruin, are ignored as well, so Farmers aren't drawn into someone else's building.
+ *
+ * <p>Glow berry vines are the one crop that generates deep underground: lush caves are full of them. A deep vine only
+ * counts when a player planted it (the segment they placed and everything that grows below it), so Farmers are never
+ * sent into natural caves. Only sugar-cane-style crops bring the water beside them; farmland brings its hydration water.
  *
  * <p>Players can take such a farm over: tilling one tile or planting one crop in it claims the whole connected field, and
  * from then on it counts like any other. Claims are saved per dimension (data/towntopia_farm_claims.dat). The remembered
@@ -226,15 +232,24 @@ public final class FarmDepthMemory {
                             continue;
                         }
                         pos.set(x, y, z);
-                        if (structuresHere && inStructure(level, pos) && !claims.covers(pos, state)) {
+                        CropDefinition crop = state.is(Blocks.FARMLAND) ? null : CropDefinitionRegistry.byCropBlock(state.getBlock());
+                        if (crop != null && crop.planting() instanceof CropPlantingStrategy.Hanging) {
+                            // glow berry vines fill natural lush caves: only vines a player planted count
+                            if (claims == null) {
+                                claims = Claims.get(level);
+                            }
+                            if (!claims.plantedVine(level, pos, crop)) {
+                                continue;
+                            }
+                        } else if (structuresHere && inStructure(level, pos) && !claims.covers(pos, state)) {
                             continue;   // part of a generated structure that no player has taken over
                         }
                         found.add(pos.asLong());
                         if (state.is(Blocks.FARMLAND)) {
                             found.add(BlockPos.asLong(x, y + 1, z));   // the crop space, planted or not
                             addFarmlandWater(level, pos, found, waterChecked);
-                        } else {
-                            addCaneWater(level, pos, found, waterChecked);
+                        } else if (crop != null && crop.planting() instanceof CropPlantingStrategy.NearWater) {
+                            addCaneWater(level, pos, found, waterChecked);   // only sugar-cane-style crops need water
                         }
                     }
                 }
@@ -272,7 +287,7 @@ public final class FarmDepthMemory {
         }
     }
 
-    /** Sugar cane and other crops that grow beside water: the water next to the block they stand on. */
+    /** Sugar cane and other near-water crops: the water next to the block they stand on. */
     private static void addCaneWater(ServerLevel level, BlockPos crop, LongOpenHashSet found, LongOpenHashSet checked) {
         BlockPos ground = crop.below();
         for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -333,13 +348,21 @@ public final class FarmDepthMemory {
         Claims.get(level).add(field);
     }
 
-    /** Fields players have taken over inside generated structures, saved per dimension. */
+    /**
+     * Fields players have taken over inside generated structures, and the glow berry vines players planted deep down,
+     * saved per dimension.
+     */
     static final class Claims extends SavedData {
         private static final String NAME = "towntopia_farm_claims";
         private static final String TAG_CLAIMED = "claimed";
+        private static final String TAG_VINES = "planted_vines";
+        /** The longest vine column walked up when looking for a planted segment. */
+        private static final int MAX_VINE_LENGTH = 64;
         private static final SavedData.Factory<Claims> FACTORY = new SavedData.Factory<>(Claims::new, Claims::load);
 
         private final LongOpenHashSet claimed = new LongOpenHashSet();
+        /** Vine segments a player placed. A vine grows down from its tip, so everything below a planted segment counts too. */
+        private final LongOpenHashSet plantedVines = new LongOpenHashSet();
 
         static Claims get(ServerLevel level) {
             return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
@@ -350,13 +373,47 @@ public final class FarmDepthMemory {
             for (long packed : tag.getLongArray(TAG_CLAIMED)) {
                 claims.claimed.add(packed);
             }
+            for (long packed : tag.getLongArray(TAG_VINES)) {
+                claims.plantedVines.add(packed);
+            }
             return claims;
         }
 
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
             tag.putLongArray(TAG_CLAIMED, this.claimed.toLongArray());
+            tag.putLongArray(TAG_VINES, this.plantedVines.toLongArray());
             return tag;
+        }
+
+        void vinePlanted(BlockPos pos) {
+            if (this.plantedVines.add(pos.asLong())) {
+                this.setDirty();
+            }
+        }
+
+        void vineRemoved(BlockPos pos) {
+            if (this.plantedVines.remove(pos.asLong())) {
+                this.setDirty();
+            }
+        }
+
+        /** True when this vine segment, or one above it in the same hanging column, was placed by a player. */
+        boolean plantedVine(ServerLevel level, BlockPos pos, CropDefinition vine) {
+            if (this.plantedVines.isEmpty()) {
+                return false;
+            }
+            BlockPos.MutableBlockPos at = pos.mutable();
+            for (int i = 0; i < MAX_VINE_LENGTH; i++) {
+                if (this.plantedVines.contains(at.asLong())) {
+                    return true;
+                }
+                at.move(Direction.UP);
+                if (!level.isLoaded(at) || !vine.matchesCropBlock(level.getBlockState(at).getBlock())) {
+                    return false;
+                }
+            }
+            return false;
         }
 
         void add(LongOpenHashSet tiles) {
@@ -384,7 +441,7 @@ public final class FarmDepthMemory {
         }
     }
 
-    /** A player tilling or planting in a structure's farm claims it for the village. */
+    /** A player tilling or planting in a structure's farm claims it for the village; a planted glow berry is remembered. */
     @EventBusSubscriber(modid = "towntopia")
     public static final class Events {
         private Events() {
@@ -406,7 +463,12 @@ public final class FarmDepthMemory {
                 return;
             }
             BlockState placed = event.getPlacedBlock();
-            if (CropDefinitionRegistry.byCropBlock(placed.getBlock()) == null) {
+            CropDefinition crop = CropDefinitionRegistry.byCropBlock(placed.getBlock());
+            if (crop == null) {
+                return;
+            }
+            if (crop.planting() instanceof CropPlantingStrategy.Hanging) {
+                Claims.get(level).vinePlanted(event.getPos());   // anywhere, not only in structures
                 return;
             }
             BlockPos below = event.getPos().below();
@@ -414,6 +476,16 @@ public final class FarmDepthMemory {
                 claimField(level, below, true);
             } else {
                 claimField(level, event.getPos(), false);
+            }
+        }
+
+        @SubscribeEvent
+        public static void onBreak(BlockEvent.BreakEvent event) {
+            if (event.getLevel() instanceof ServerLevel level) {
+                CropDefinition crop = CropDefinitionRegistry.byCropBlock(event.getState().getBlock());
+                if (crop != null && crop.planting() instanceof CropPlantingStrategy.Hanging) {
+                    Claims.get(level).vineRemoved(event.getPos());
+                }
             }
         }
     }

@@ -417,6 +417,14 @@ public final class CookAway implements AwayJob {
             for (Map.Entry<Item, Integer> entry : wanted.entrySet()) {
                 pantry.add(entry.getKey(), -entry.getValue());
                 used.merge(entry.getKey(), entry.getValue(), Integer::sum);
+                // The empty containers go back to storage, like the live cook's (a cake's Milk Buckets give Buckets).
+                ItemStack left = new ItemStack(entry.getKey()).getCraftingRemainingItem();
+                if (left.isEmpty()) continue;
+                ItemStack back = com.alex.test.village.tokens.VillageItemOwnership.produce(
+                        left.copyWithCount(left.getCount() * entry.getValue()), ctx.mgr);
+                if (back.isEmpty()) continue;
+                int stored = ctx.store(back.copy());
+                if (stored < back.getCount()) pack.addItem(back.copyWithCount(back.getCount() - stored));
             }
             return true;
         }

@@ -1291,24 +1291,31 @@ public final class VillageManagerRegistry extends SavedData {
     private void processPendingVillagerRelinks(ServerLevel sl) {
         if (pendingVillagerRelinks.isEmpty()) return;
         int processed = 0;
-        Iterator<Map.Entry<UUID, PendingVillagerRelink>> iterator =
-                pendingVillagerRelinks.entrySet().iterator();
-        while (iterator.hasNext() && processed < MAX_RELINKS_PER_TICK) {
-            PendingVillagerRelink pendingRelink = iterator.next().getValue();
+        // A copy of the entries: relinking binds the villager into its village, which can
+        // queue another relink here (the same ConcurrentModificationException risk as the
+        // unbind queue below). Entries are removed by key and value, so one queued again
+        // while this runs is kept for the next tick.
+        List<Map.Entry<UUID, PendingVillagerRelink>> entries =
+                new ArrayList<>(pendingVillagerRelinks.entrySet());
+        for (Map.Entry<UUID, PendingVillagerRelink> entry : entries) {
+            if (processed >= MAX_RELINKS_PER_TICK) break;
+            PendingVillagerRelink pendingRelink = entry.getValue();
+            // already handled or replaced while this ran
+            if (pendingVillagerRelinks.get(entry.getKey()) != pendingRelink) continue;
             if (!pendingRelink.dimension.equals(sl.dimension())) continue;
             if (pendingRelink.delayTicks-- > 0) continue;
             processed++;
 
             net.minecraft.world.entity.Entity entity = sl.getEntity(pendingRelink.entityId);
             if (!(entity instanceof NpcEntity npc) || npc instanceof MayorEntity) {
-                if (++pendingRelink.attempts >= 5) iterator.remove();
+                if (++pendingRelink.attempts >= 5) pendingVillagerRelinks.remove(entry.getKey(), pendingRelink);
                 else pendingRelink.delayTicks = 10;
                 continue;
             }
             if (tryRelinkVillager(sl, npc, pendingRelink.attempts >= 10)) {
-                iterator.remove();
+                pendingVillagerRelinks.remove(entry.getKey(), pendingRelink);
             } else if (++pendingRelink.attempts >= 20) {
-                iterator.remove();
+                pendingVillagerRelinks.remove(entry.getKey(), pendingRelink);
                 LOGGER.warn("[Registry] Could not relink villager {} after {} attempts.",
                         shortId(npc.getNpcId()), pendingRelink.attempts);
             } else {
@@ -1324,13 +1331,22 @@ public final class VillageManagerRegistry extends SavedData {
      */
     private void processPendingVillagerUnbinds(ServerLevel sl) {
         if (pendingVillagerUnbinds.isEmpty()) return;
+        // Take this level's entries out first, then unbind them. Unbinding runs the
+        // villager's own cleanup (its activity's stop, saving), which can make another
+        // villager leave the level and be queued here. Queuing it while the map was
+        // being iterated threw a ConcurrentModificationException in the server tick;
+        // now it simply waits for the next tick.
+        List<PendingVillagerUnbind> due = new ArrayList<>();
         Iterator<Map.Entry<UUID, PendingVillagerUnbind>> iterator =
                 pendingVillagerUnbinds.entrySet().iterator();
         while (iterator.hasNext()) {
             PendingVillagerUnbind pending = iterator.next().getValue();
             if (pending.npc().level() != sl) continue;
             iterator.remove();
+            due.add(pending);
+        }
 
+        for (PendingVillagerUnbind pending : due) {
             VillageManager manager = villages.get(pending.villageId());
             if (manager != null && dimMatch(manager, sl)) {
                 manager.unbindVillager(pending.npc());

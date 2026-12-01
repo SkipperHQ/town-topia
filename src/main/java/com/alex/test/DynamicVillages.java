@@ -242,6 +242,7 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.addListener(DynamicVillages::onServerStopping);
         NeoForge.EVENT_BUS.addListener(DynamicVillages::onServerStopped);
         NeoForge.EVENT_BUS.register(ItemFrameTokenCleanupEvents.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.tokens.TokenFrameGuard.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.tokens.VillageItemTooltipEvents.class);
         NeoForge.EVENT_BUS.register(GuardPostEvents.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.stuckwatch.StuckWatch.class);

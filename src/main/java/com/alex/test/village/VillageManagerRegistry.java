@@ -1324,13 +1324,22 @@ public final class VillageManagerRegistry extends SavedData {
      */
     private void processPendingVillagerUnbinds(ServerLevel sl) {
         if (pendingVillagerUnbinds.isEmpty()) return;
+        // Take this level's entries out first, then unbind. Unbinding stops the
+        // villager's activity, and anything that unloads another villager while
+        // that runs queues it here again; doing that mid-iteration threw a
+        // ConcurrentModificationException in the server tick. Villagers queued
+        // during this pass are unbound on the next tick.
+        List<PendingVillagerUnbind> ready = new ArrayList<>();
         Iterator<Map.Entry<UUID, PendingVillagerUnbind>> iterator =
                 pendingVillagerUnbinds.entrySet().iterator();
         while (iterator.hasNext()) {
             PendingVillagerUnbind pending = iterator.next().getValue();
             if (pending.npc().level() != sl) continue;
             iterator.remove();
+            ready.add(pending);
+        }
 
+        for (PendingVillagerUnbind pending : ready) {
             VillageManager manager = villages.get(pending.villageId());
             if (manager != null && dimMatch(manager, sl)) {
                 manager.unbindVillager(pending.npc());
@@ -1339,6 +1348,13 @@ public final class VillageManagerRegistry extends SavedData {
     }
 
     private void queueVillagerUnbind(UUID villageId, NpcEntity npc) {
+        // The queue is only safe on the server thread. Chunk-system mods can
+        // unload entities from a worker thread; hand those to the server thread.
+        MinecraftServer server = npc.level().getServer();
+        if (server != null && !server.isSameThread()) {
+            server.execute(() -> queueVillagerUnbind(villageId, npc));
+            return;
+        }
         pendingVillagerUnbinds.put(npc.getUUID(), new PendingVillagerUnbind(villageId, npc));
     }
 

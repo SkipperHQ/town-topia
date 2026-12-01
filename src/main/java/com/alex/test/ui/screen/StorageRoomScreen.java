@@ -82,6 +82,9 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
     private static final int TEXT = 0xFFF3F3F3;
     private static final int MUTED = 0xFFAAAAAA;
     private static final int ACCENT = 0xFF6BAF72;
+    /** A category kept out of the containers: red where taken ones are green. */
+    private static final int ROW_KEPT_OUT = 0xFF5A3030;
+    private static final int KEPT_OUT = 0xFFC0504D;
 
     // Schematic colours.
     private static final int FLOOR = 0xFF4A4A4A;
@@ -344,13 +347,16 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
         return marker.barrel() ? Tr.s("screen.dynamicvillages.storage.barrel", "Barrel %s", number) : Tr.s("screen.dynamicvillages.storage.chest", "Chest %s", number);
     }
 
-    /** The categories shared by every container the door reaches, or null when they differ. */
-    @Nullable private Set<StorageBuilding.DepositFilter> roomFilter() {
-        Set<StorageBuilding.DepositFilter> shared = null;
+    /** The categories (taken and kept out) shared by every container the door reaches, or null when they differ. */
+    @Nullable private StorageBuilding.DepositFilter.Choice roomFilter() {
+        StorageBuilding.DepositFilter.Choice shared = null;
         for (StorageRoomMenu.ContainerMarker marker : roomTargets()) {
             if (!marker.chosen().isEmpty()) return null;
-            if (shared == null) shared = marker.filters();
-            else if (!shared.equals(marker.filters())) return null;
+            StorageBuilding.DepositFilter.Choice mine = new StorageBuilding.DepositFilter.Choice(
+                    EnumSet.copyOf(marker.filters()), marker.keptOut().isEmpty()
+                            ? EnumSet.noneOf(StorageBuilding.DepositFilter.class) : EnumSet.copyOf(marker.keptOut()));
+            if (shared == null) shared = mine;
+            else if (!shared.equals(mine)) return null;
         }
         return shared;
     }
@@ -386,6 +392,16 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
         return users;
     }
 
+    /** How many of {@code markers} keep {@code filter} out, counted like {@link #filterUsers}. */
+    private int keptOutUsers(List<StorageRoomMenu.ContainerMarker> markers, StorageBuilding.DepositFilter filter) {
+        int users = 0;
+        for (StorageRoomMenu.ContainerMarker marker : markers) {
+            if (roomMode() && !marker.chosen().isEmpty()) continue;
+            if (marker.keptOut().contains(filter)) users++;
+        }
+        return users;
+    }
+
     private static String framedNames(StorageRoomMenu.ContainerMarker marker) {
         String first = marker.framed().getFirst().getDescription().getString();
         int more = marker.framed().size() - 1;
@@ -393,34 +409,41 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
     }
 
     /**
-     * A click on a category cell switches it on, or off when every container it applies to
-     * already has it. The door sets the room's shared categories on every container (a mixed
-     * room starts over from this one); a selection keeps each container's other categories.
+     * A click on a category cell moves it one step: off (grey), taken (green), kept out (red),
+     * off again. Anything and Nothing only go between off and taken. The door sets the room's
+     * shared categories on every container (a mixed room starts over with this one taken); a
+     * selection keeps each container's other categories, and one that differs takes it first.
      */
     private void applyFilter(StorageBuilding.DepositFilter filter) {
         if (!mayChange()) return;
         if (roomMode()) {
-            Set<StorageBuilding.DepositFilter> shared = roomFilter();
-            Set<StorageBuilding.DepositFilter> filters = shared == null
-                    ? EnumSet.of(filter)
-                    : StorageBuilding.DepositFilter.toggled(shared, filter, !shared.contains(filter));
+            StorageBuilding.DepositFilter.Choice shared = roomFilter();
+            StorageBuilding.DepositFilter.Choice choice = shared == null
+                    ? StorageBuilding.DepositFilter.withState(EnumSet.of(StorageBuilding.DepositFilter.ANY),
+                            EnumSet.noneOf(StorageBuilding.DepositFilter.class), filter, StorageBuilding.DepositFilter.TAKEN)
+                    : StorageBuilding.DepositFilter.withState(shared.taken(), shared.keptOut(), filter,
+                            StorageBuilding.DepositFilter.nextState(filter,
+                                    StorageBuilding.DepositFilter.stateOf(shared.taken(), shared.keptOut(), filter)));
             for (StorageRoomMenu.ContainerMarker marker : menu.containers()) {
                 if (marker.locked()) continue;
-                menu.setFiltersLocally(marker.pos(), filters);
+                menu.setFiltersLocally(marker.pos(), choice.taken(), choice.keptOut());
                 menu.setChosenLocally(marker.pos(), List.of());
             }
             PacketDistributor.sendToServer(new StorageRoomPayloads.SetRoomFilter(
-                    menu.frameId(), StorageBuilding.DepositFilter.mask(filters)));
+                    menu.frameId(), StorageBuilding.DepositFilter.packed(choice.taken(), choice.keptOut())));
             pickerDirty = true;
             return;
         }
         List<StorageRoomMenu.ContainerMarker> unlocked = selectedMarkers().stream()
                 .filter(marker -> !marker.locked()).toList();
         if (unlocked.isEmpty()) return;
-        boolean on = filterUsers(unlocked, filter) < unlocked.size();
+        int current = filterUsers(unlocked, filter) == unlocked.size() ? StorageBuilding.DepositFilter.TAKEN
+                : keptOutUsers(unlocked, filter) == unlocked.size() ? StorageBuilding.DepositFilter.KEPT_OUT
+                : StorageBuilding.DepositFilter.OFF;
+        int state = StorageBuilding.DepositFilter.nextState(filter, current);
         List<BlockPos> positions = unlockedPositions(unlocked);
-        for (BlockPos pos : positions) menu.toggleFilterLocally(pos, filter, on);
-        PacketDistributor.sendToServer(new StorageRoomPayloads.SetFilter(menu.frameId(), positions, filter.ordinal(), on));
+        for (BlockPos pos : positions) menu.setFilterStateLocally(pos, filter, state);
+        PacketDistributor.sendToServer(new StorageRoomPayloads.SetFilter(menu.frameId(), positions, filter.ordinal(), state));
     }
 
     private static Item filterIcon(StorageBuilding.DepositFilter filter) {
@@ -436,6 +459,8 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
             case TOOLS -> Items.IRON_PICKAXE;
             case ARMOR -> Items.IRON_CHESTPLATE;
             case ENCHANTS -> Items.ENCHANTED_BOOK;
+            case MOB_DROPS -> Items.BONE;
+            case BUILDING -> Items.BRICKS;
             case NONE -> Items.BARRIER;
         };
     }
@@ -1149,7 +1174,7 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
         Item icon;
         String name, detail, extra;
         if (roomMode()) {
-            Set<StorageBuilding.DepositFilter> shared = roomFilter();
+            StorageBuilding.DepositFilter.Choice shared = roomFilter();
             int kept = keptCount();
             icon = Items.OAK_DOOR;
             name = Tr.s("screen.dynamicvillages.storage.whole_room", "Whole room");
@@ -1158,7 +1183,7 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
             extra = markers.isEmpty() ? Tr.s("screen.dynamicvillages.storage.nothing_to_set", "Nothing to set")
                     : kept == markers.size() ? Tr.s("screen.dynamicvillages.storage.all_kept", "All frames or locked")
                     : shared == null ? Tr.s("screen.dynamicvillages.storage.mixed_filters", "Mixed filters")
-                    : Tr.s("screen.dynamicvillages.storage.all_accept", "All accept %s", StorageBuilding.DepositFilter.labels(shared));
+                    : Tr.s("screen.dynamicvillages.storage.all_accept", "All accept %s", StorageBuilding.DepositFilter.labels(shared.taken(), shared.keptOut()));
         } else if (marker != null) {
             icon = marker.barrel() ? Items.BARREL : Items.CHEST;
             name = containerName(marker);
@@ -1221,7 +1246,7 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
                             : Tr.s("screen.dynamicvillages.storage.picked_decide", "Picked items decide for %s of these; clear them in Items.", withItems))
                     : filterUsers(picked, StorageBuilding.DepositFilter.NONE) == picked.size()
                     ? Tr.s("screen.dynamicvillages.storage.note.nothing", "Villagers never put anything here but can still take what is inside.")
-                    : Tr.s("screen.dynamicvillages.storage.note.category", "Villagers bring matching items here and can still take what is inside. Click several categories to combine them.");
+                    : Tr.s("screen.dynamicvillages.storage.note.category", "Villagers bring matching items here and can still take what is inside. Click several categories to combine them; click one again to keep it out (red), and once more to clear it.");
             renderGridBand(graphics, picked, allLocked || !mayChange(), note, mouseX, mouseY);
         } else {
             renderPicker(graphics, picked, allLocked || !mayChange(), mouseX, mouseY);
@@ -1263,28 +1288,34 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
         for (int i = 0; i < filters.length; i++) {
             int cx = cellX(i), cy = cellY(i);
             int users = filterUsers(markers, filters[i]);
+            int keptOut = keptOutUsers(markers, filters[i]);
             boolean chosen = users > 0 && users == markers.size();
             boolean some = users > 0 && !chosen;
+            boolean allOut = keptOut > 0 && keptOut == markers.size();
+            boolean someOut = keptOut > 0 && !allOut;
             boolean hover = !locked && inGridBand(mouseY) && inside(mouseX, mouseY, cx, cy, cellWidth, CELL_H);
             graphics.fill(cx, cy, cx + cellWidth, cy + CELL_H, PANEL_BORDER);
             graphics.fill(cx + 1, cy + 1, cx + cellWidth - 1, cy + CELL_H - 1,
-                    chosen ? ROW_SELECTED : locked ? StorageUi.ROW_DISABLED : hover ? ROW_HOVER : ROW);
+                    chosen ? ROW_SELECTED : allOut ? ROW_KEPT_OUT : locked ? StorageUi.ROW_DISABLED : hover ? ROW_HOVER : ROW);
             if (chosen || some) {
                 graphics.fill(cx + 1, cy + CELL_H - 2, cx + cellWidth - 1, cy + CELL_H,
                         chosen ? ACCENT : (ACCENT & 0x00FFFFFF) | 0x70000000);
+            } else if (allOut || someOut) {
+                graphics.fill(cx + 1, cy + CELL_H - 2, cx + cellWidth - 1, cy + CELL_H,
+                        allOut ? KEPT_OUT : (KEPT_OUT & 0x00FFFFFF) | 0x70000000);
             }
             graphics.renderFakeItem(new ItemStack(filterIcon(filters[i])), cx + 1, cy + 1);
             int labelWidth = cellWidth - 21;
             if (roomMode()) {
-                // How many containers the door reaches use this category now.
-                if (users > 0) {
-                    String text = Integer.toString(users);
+                // How many containers the door reaches use this category (or keep it out) now.
+                if (users > 0 || keptOut > 0) {
+                    String text = Integer.toString(users > 0 ? users : keptOut);
                     graphics.drawString(font, text, cx + cellWidth - 4 - font.width(text), cy + 5, MUTED, false);
                     labelWidth -= font.width(text) + 3;
                 }
             }
             graphics.drawString(font, trim(filters[i].shown(), labelWidth), cx + 19, cy + 5,
-                    chosen || some || hover ? TEXT : MUTED, false);
+                    chosen || some || allOut || someOut || hover ? TEXT : MUTED, false);
         }
     }
 
@@ -1773,7 +1804,7 @@ public final class StorageRoomScreen extends AbstractContainerScreen<StorageRoom
         if (marker == null) return;
         String accepts = !marker.framed().isEmpty() ? Tr.s("screen.dynamicvillages.storage.only_framed", "Only: %s (item frame)", framedNames(marker))
                 : !marker.chosen().isEmpty() ? Tr.s("screen.dynamicvillages.storage.only_picked", "Only: %s picked items", marker.chosen().size())
-                : Tr.s("screen.dynamicvillages.storage.accepts", "Accepts: %s", StorageBuilding.DepositFilter.labels(marker.filters()));
+                : Tr.s("screen.dynamicvillages.storage.accepts", "Accepts: %s", StorageBuilding.DepositFilter.labels(marker.filters(), marker.keptOut()));
         List<Component> lines = new ArrayList<>(List.of(
                 Component.literal(containerName(marker)),
                 Component.literal(accepts).withStyle(ChatFormatting.GRAY),

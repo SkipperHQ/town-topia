@@ -1392,8 +1392,8 @@ public final class StorageBuilding extends Building {
 
         /**
          * What monsters and animals drop, other than raw meat (its own category): bones, string,
-         * gunpowder, pearls, slime and the like, and animal goods such as leather, feathers, wool
-         * and eggs.
+         * gunpowder, pearls, slime and the like, and animal goods such as leather, feathers, wool,
+         * eggs and milk.
          */
         private static boolean isMobDrop(ItemStack stack) {
             return stack.is(Tags.Items.BONES) || stack.is(Tags.Items.STRINGS) || stack.is(Tags.Items.GUNPOWDERS)
@@ -1406,7 +1406,7 @@ public final class StorageBuilding extends Building {
                     || stack.is(Items.PRISMARINE_SHARD) || stack.is(Items.PRISMARINE_CRYSTALS)
                     || stack.is(Items.RABBIT_HIDE) || stack.is(Items.RABBIT_FOOT) || stack.is(Items.INK_SAC)
                     || stack.is(Items.GLOW_INK_SAC) || stack.is(Items.HONEYCOMB) || stack.is(Items.TURTLE_SCUTE)
-                    || stack.is(Items.ARMADILLO_SCUTE) || stack.is(Items.NAUTILUS_SHELL);
+                    || stack.is(Items.ARMADILLO_SCUTE) || stack.is(Items.NAUTILUS_SHELL) || stack.is(Items.MILK_BUCKET);
         }
 
         /**

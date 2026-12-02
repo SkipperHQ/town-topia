@@ -9,14 +9,16 @@ import net.minecraft.world.item.Items;
 import static com.alex.test.ui.screen.mayor.MayorLook.*;
 
 /**
- * The Performance tab: Server | This computer on top, as the Settings tab's two buttons. Server is
+ * Settings > Performance (a tab of its own before): Server | This computer, under the Settings tab's own buttons. Server is
  * {@link MayorPerformancePage} (world-wide options, server owner only). This computer holds the settings saved
  * on this computer only ({@link ClientConfig}): today "Villager limbs" (moved here from Village rules, 10-22).
  */
 final class PerformanceTab extends MayorPart {
 
-    /** The page under the two buttons, where the Settings tab's pages start too. */
-    private static final int PAGE_Y = 88;
+    /** Server | This computer: where the other Settings sections' pages start. */
+    private static final int BUTTONS_Y = SettingsTab.PAGE_Y;
+    /** The page under those two buttons. */
+    private static final int PAGE_Y = BUTTONS_Y + 27;
     /** This computer's first row, from the page's top: under two lines, as on the Server side. */
     private static final int CLIENT_ROWS_Y = 24;
 
@@ -45,8 +47,8 @@ final class PerformanceTab extends MayorPart {
         int x = left() + CONTENT_X + 6;
         int y = top();
         int width = innerW();
-        drawSegment(graphics, x, y + 61, sectionButtonW(), section == Group.SERVER, Group.SERVER.title(), mouseX, mouseY);
-        drawSegment(graphics, secondSectionX(x), y + 61, sectionButtonW(), section == Group.CLIENT, Group.CLIENT.title(), mouseX, mouseY);
+        drawSegment(graphics, x, y + BUTTONS_Y, sectionButtonW(), section == Group.SERVER, Group.SERVER.title(), mouseX, mouseY);
+        drawSegment(graphics, secondSectionX(x), y + BUTTONS_Y, sectionButtonW(), section == Group.CLIENT, Group.CLIENT.title(), mouseX, mouseY);
         if (section == Group.SERVER) {
             server.render(graphics, x, y + PAGE_Y, width, mouseX, mouseY);
         } else {
@@ -74,7 +76,7 @@ final class PerformanceTab extends MayorPart {
     boolean mouseClicked(double mouseX, double mouseY) {
         int x = left() + CONTENT_X + 6;
         int y = top();
-        if (inside(mouseX, mouseY, x, y + 61, sectionButtonW(), SUBNAV_H)) {
+        if (inside(mouseX, mouseY, x, y + BUTTONS_Y, sectionButtonW(), SUBNAV_H)) {
             // Back to Server: ask at once instead of showing a value up to 2 s old.
             if (section != Group.SERVER) {
                 section = Group.SERVER;
@@ -83,7 +85,7 @@ final class PerformanceTab extends MayorPart {
             }
             return true;
         }
-        if (inside(mouseX, mouseY, secondSectionX(x), y + 61, sectionButtonW(), SUBNAV_H)) {
+        if (inside(mouseX, mouseY, secondSectionX(x), y + BUTTONS_Y, sectionButtonW(), SUBNAV_H)) {
             section = Group.CLIENT;
             return true;
         }

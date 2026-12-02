@@ -49,7 +49,7 @@ public final class ClientConfig {
             BUILDER
                     .comment(
                             "Which set of villager skins you see.",
-                            "CLASSIC: \"Victorian English\" on the Theme tab. Farmers, guards, archers,",
+                            "CLASSIC: \"Victorian English\" on Mayor > Settings > Theme. Farmers, guards, archers,",
                             "lumberjacks, the Mayor and nomads in Victorian English clothes; other jobs keep their first look.",
                             "LONDON: \"Victorian London\": every job in sooty, foggy London dress, with its own 3D pieces.",
                             "MODERN: bright skins in today's clothes, by @Mello, the default.",

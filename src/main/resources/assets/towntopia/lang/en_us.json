@@ -2845,7 +2845,7 @@
   "tip.dynamicvillages.tradesman": "Hire a Tradesman early. He sells the village's spare goods to the Merchant even when you are not there.",
   "tip.dynamicvillages.ceiling": "Villagers feel crowded under a ceiling two blocks high. Three blocks of headroom counts every floor tile in full.",
   "tip.dynamicvillages.guide": "Lost? The guide book explains every building and job, and the wiki at town-topia.com/wiki has more.",
-  "tip.dynamicvillages.theme": "The Mayor's Theme tab changes how your villagers dress: Modern, Rustic or Victorian, or your own mix.",
+  "tip.dynamicvillages.theme": "Mayor > Settings > Theme changes how your villagers dress: Modern, Rustic or Victorian, or your own mix.",
   "tip.dynamicvillages.prefix": "[TownTopia tip] ",
   "chat.dynamicvillages.alert.alarm_revealed": "Alarm! %s hostile mob(s) inside the village are glowing.",
   "chat.dynamicvillages.alert.alarm_clear": "No hostile mobs found inside the village.",

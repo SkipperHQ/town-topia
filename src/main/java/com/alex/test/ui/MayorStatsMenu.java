@@ -243,7 +243,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(), enabled,
                 snapshot.minerSideBranchDistance(), snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams());
+                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams(), snapshot.overview());
     }
 
     public void setMinerSideBranchDistanceLocally(int distance) {
@@ -252,7 +252,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(),
                 snapshot.birthsEnabled(), distance, snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams());
+                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams(), snapshot.overview());
     }
 
     /** The two watchtower bell rules, on the client's copy, as with births. */
@@ -262,7 +262,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(),
                 snapshot.birthsEnabled(), snapshot.minerSideBranchDistance(), playerHurtBell,
-                towerAlarmEndsWhenClear, snapshot.defenderTeams());
+                towerAlarmEndsWhenClear, snapshot.defenderTeams(), snapshot.overview());
     }
 
     /** The defender team rules, on the client's copy, as with births. */
@@ -272,7 +272,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(),
                 snapshot.birthsEnabled(), snapshot.minerSideBranchDistance(), snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), rules);
+                snapshot.towerAlarmEndsWhenClear(), rules, snapshot.overview());
     }
 
     /** Applies a purchase reply: new prices, new size, and a line to show. */
@@ -283,7 +283,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 villageSize, offers, snapshot.birthsEnabled(),
                 snapshot.minerSideBranchDistance(), snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams());
+                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams(), snapshot.overview());
         this.status = message;
         this.statusSuccess = success;
     }

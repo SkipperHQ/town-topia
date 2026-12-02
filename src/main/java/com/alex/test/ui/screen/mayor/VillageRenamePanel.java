@@ -2,6 +2,7 @@ package com.alex.test.ui.screen.mayor;
 
 import com.alex.test.Tr;
 import com.alex.test.client.ClientVillageNames;
+import com.alex.test.client.VillageOverviewParts;
 import com.alex.test.network.VillageNamePayloads;
 import com.alex.test.ui.MayorStatsMenu;
 import com.alex.test.village.names.VillageNames;
@@ -22,8 +23,9 @@ import java.util.List;
 import static com.alex.test.ui.screen.mayor.MayorLook.*;
 
 /**
- * Village rules > Name > Rename: the whole window, as the Wiki view, while open. A box for the new name,
- * Save, "Reset to first name" (when it has a name of its own) and Cancel. The server checks the name and answers
+ * Customise (the Overview's button, or Village rules > Name): the whole window, as the Wiki view, while open. A box
+ * for the new name, Save, "Reset to first name" (when it has a name of its own) and Cancel; under them, any sections
+ * other mods add ({@link VillageOverviewParts.CustomiseSection}: a name style, a motto). The server checks the name and answers
  * ({@code MayorStatsMenu.applyRenameReply}): done closes the panel, a refusal shows why in red.
  * Only the owner or an operator can open it ({@link #mayRename}).
  */
@@ -38,6 +40,9 @@ final class VillageRenamePanel {
     private static final int BUTTON_H = 20;
     private static final int BUTTON_GAP = 6;
     private static final int ANSWER_Y = BUTTONS_Y + BUTTON_H + 10;
+    /** Other mods' sections start here, under two lines of answer. */
+    private static final int SECTIONS_Y = ANSWER_Y + 24;
+    private static final int SECTION_GAP = 6;
 
     private final MayorStatsMenu menu;
     private final Font font;
@@ -80,6 +85,13 @@ final class VillageRenamePanel {
     }
 
     void open() {
+        for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+            try {
+                section.opened(menu.villageId());
+            } catch (RuntimeException | LinkageError ignored) {
+                // a broken add-on must not stop the name being changed
+            }
+        }
         open = true;
         waiting = false;
         answer = Component.empty();
@@ -91,6 +103,15 @@ final class VillageRenamePanel {
     }
 
     void close() {
+        if (open) {
+            for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+                try {
+                    section.closed();
+                } catch (RuntimeException | LinkageError ignored) {
+                    // as above
+                }
+            }
+        }
         open = false;
         waiting = false;
         if (box != null) {
@@ -113,12 +134,13 @@ final class VillageRenamePanel {
             answer = menu.renameMessage();
             answerOk = false;
         }
+        lastWindowW = windowW;
         graphics.fill(x - 2, y - 2, x + windowW + 2, y + frameHeight + 2, OUTER);
         graphics.fill(x, y, x + windowW, y + frameHeight, PANEL);
         int left = x + CONTENT_X + 6;
         int width = windowW - (CONTENT_X + 6) * 2;
         graphics.renderFakeItem(new ItemStack(Items.NAME_TAG), left, y + TITLE_Y - 4);
-        graphics.drawString(font, Tr.s("screen.dynamicvillages.mayor.name.title", "Rename the village"),
+        graphics.drawString(font, Tr.s("screen.dynamicvillages.mayor.name.title", "Customise the village"),
                 left + 22, y + TITLE_Y, GOLD, false);
 
         Component now = ClientVillageNames.title(menu.villageId());
@@ -144,6 +166,16 @@ final class VillageRenamePanel {
         drawButton(graphics, saveX(left), y + BUTTONS_Y, saveW(), saveLabel(), !waiting, true, mouseX, mouseY);
         if (custom) drawButton(graphics, resetX(left), y + BUTTONS_Y, resetW(), resetLabel(), !waiting, false, mouseX, mouseY);
         drawButton(graphics, cancelX(left, custom), y + BUTTONS_Y, cancelW(), cancelLabel(), true, false, mouseX, mouseY);
+
+        int sectionY = y + SECTIONS_Y;
+        for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+            try {
+                section.render(graphics, menu.villageId(), left, sectionY, width, mouseX, mouseY);
+                sectionY += section.height(menu.villageId(), width) + SECTION_GAP;
+            } catch (RuntimeException | LinkageError ignored) {
+                // skipped this frame
+            }
+        }
 
         if (waiting) {
             graphics.drawString(font, Tr.s("screen.dynamicvillages.mayor.name.waiting", "Asking the Mayor..."),
@@ -178,7 +210,61 @@ final class VillageRenamePanel {
             close();
             return true;
         }
+        int width = windowW() - (CONTENT_X + 6) * 2;
+        int sectionY = y + SECTIONS_Y;
+        for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+            try {
+                if (section.mouseClicked(menu.villageId(), mouseX, mouseY, left, sectionY, width)) {
+                    if (box != null) box.setFocused(false);
+                    return true;
+                }
+                sectionY += section.height(menu.villageId(), width) + SECTION_GAP;
+            } catch (RuntimeException | LinkageError ignored) {
+                // skipped
+            }
+        }
         return true;
+    }
+
+    /** The window's width, as drawn last (clicks come between frames). */
+    private int windowW() {
+        return lastWindowW;
+    }
+
+    private int lastWindowW = NORMAL_WIDTH;
+
+    /** Another mod's box has the keyboard: keys and letters go to it, not the name box. */
+    boolean sectionHasKeys() {
+        for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+            try {
+                if (section.wantsKeys()) return true;
+            } catch (RuntimeException | LinkageError ignored) {
+                // no
+            }
+        }
+        return false;
+    }
+
+    boolean sectionKey(int keyCode, int scanCode, int modifiers) {
+        for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+            try {
+                if (section.wantsKeys() && section.keyPressed(keyCode, scanCode, modifiers)) return true;
+            } catch (RuntimeException | LinkageError ignored) {
+                // no
+            }
+        }
+        return false;
+    }
+
+    boolean sectionChar(char typed, int modifiers) {
+        for (VillageOverviewParts.CustomiseSection section : VillageOverviewParts.customiseSections()) {
+            try {
+                if (section.wantsKeys() && section.charTyped(typed, modifiers)) return true;
+            } catch (RuntimeException | LinkageError ignored) {
+                // no
+            }
+        }
+        return false;
     }
 
     /** Enter in the box: Save. */

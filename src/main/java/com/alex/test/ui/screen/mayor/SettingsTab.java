@@ -152,6 +152,13 @@ final class SettingsTab extends MayorPart {
         return rules.mouseClicked(mouseX, mouseY, button);
     }
 
+    /** Village rules with its Raids page open (the Overview's Raids card). */
+    void showRaids() {
+        if (section != Section.VILLAGE) professions.closeSubPages();
+        section = Section.VILLAGE;
+        if (!raidsOpen) openRaids();
+    }
+
     /** Opened at the top, whatever the rules page was scrolled to. */
     void openRaids() {
         raidsOpen = true;

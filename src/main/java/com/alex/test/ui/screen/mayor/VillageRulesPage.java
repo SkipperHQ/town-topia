@@ -32,7 +32,7 @@ final class VillageRulesPage extends MayorPart {
     // Rows measured from the top of the screen. Kept tight;
     // the rows run past INFO_BOTTOM, so the page scrolls. "Villager limbs" moved to Performance > This computer (10-22).
     private static final int RULE_INFO_H = 23;
-    /** The village's name and its Rename button, first under the Village heading. */
+    /** The village's name and its Customise button, first under the Village heading. */
     private static final int RULE_NAME_Y = 99;
     private static final int RULE_BIRTHS_Y = RULE_NAME_Y + RULE_ROW_H + 2;
     private static final int RULE_MARKET_Y = RULE_BIRTHS_Y + RULE_ROW_H + 2;
@@ -65,7 +65,7 @@ final class VillageRulesPage extends MayorPart {
         Component name = com.alex.test.client.ClientVillageNames.title(menu.villageId());
         boolean named = com.alex.test.client.ClientVillageNames.hasCustomName(menu.villageId());
         drawRuleRow(graphics, x, top + RULE_NAME_Y, width, Items.NAME_TAG, Tr.s("screen.dynamicvillages.mayor.rule.name", "Name"),
-                name == null ? "" : name.getString(), Tr.s("screen.dynamicvillages.mayor.rule.rename", "Rename"),
+                name == null ? "" : name.getString(), Tr.s("screen.dynamicvillages.mayor.rule.customise", "Customise"),
                 named, VillageRenamePanel.mayRename(menu), mouseX, mouseY);
         boolean births = menu.snapshot().birthsEnabled();
         drawRuleRow(graphics, x, top + RULE_BIRTHS_Y, width, Items.RED_BED, Tr.s("screen.dynamicvillages.mayor.rule.births", "Allow births"),
@@ -126,7 +126,7 @@ final class VillageRulesPage extends MayorPart {
         // Deferred: on a small screen this page is drawn clipped, which would cut the box.
         if (inside(mouseX, mouseY, x, top + RULE_NAME_Y, width, RULE_ROW_H)) {
             screen.setDeferredTooltip(tooltipLines(VillageRenamePanel.mayRename(menu)
-                    ? linesOf(Tr.s("screen.dynamicvillages.mayor.tip.name", "What everyone sees this village called:\nwhen they walk in, in chat and on the map.\nClick Rename to change it."))
+                    ? linesOf(Tr.s("screen.dynamicvillages.mayor.tip.name", "What everyone sees this village called:\nwhen they walk in, in chat and on the map.\nCustomise opens the Overview to change it."))
                     : join(linesOf(Tr.s("screen.dynamicvillages.mayor.tip.name.look", "What everyone sees this village called.")),
                             VillageRenamePanel.refusalTip(menu))));
         } else if (inside(mouseX, mouseY, x, top + RULE_RAIDS_Y, width, RULE_ROW_H)) {
@@ -181,7 +181,7 @@ final class VillageRulesPage extends MayorPart {
         // The buttons sit at the right end of each rule row (drawRuleRow).
         int buttonX = contentX + innerW() - RULE_TOGGLE_W - 6;
         if (inside(mouseX, mouseY, buttonX, y + RULE_NAME_Y + 5, RULE_TOGGLE_W, 18)) {
-            screen.openRename();
+            screen.openCustomise();
             return true;
         }
         if (inside(mouseX, mouseY, buttonX, y + RULE_BIRTHS_Y + 5, RULE_TOGGLE_W, 18)) {

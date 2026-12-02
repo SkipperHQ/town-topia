@@ -51,6 +51,13 @@ final class InfoTab extends MayorPart {
         return section == Section.VILLAGERS && villagers.selected() < 0;
     }
 
+    /** The Buildings or Villagers list itself, nothing picked (a card or problem on the Overview). */
+    void showList(Section target) {
+        section = target;
+        if (target == Section.BUILDINGS) buildings.back();
+        else villagers.select(-1);
+    }
+
     /** Opens one building's page (from the house screen's Back, or a villager's home). */
     void showBuilding(int index) {
         section = Section.BUILDINGS;

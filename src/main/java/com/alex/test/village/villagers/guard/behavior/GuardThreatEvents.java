@@ -255,8 +255,9 @@ public final class GuardThreatEvents {
         java.util.Set<net.minecraft.world.entity.LivingEntity> raiders = new java.util.LinkedHashSet<>();
         com.alex.test.village.raid.RaidManager raid = manager.raids();
         if (raid != null && raid.inProgress()) {
-            for (net.minecraft.world.entity.Entity entity : level.getAllEntities()) {
-                if (entity instanceof net.minecraft.world.entity.LivingEntity mob && mob.isAlive() && raid.isRaider(mob)) {
+            // By id: a ring (or a player clicking it fast) never walks every loaded entity.
+            for (java.util.UUID id : raid.raiderIds()) {
+                if (level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity mob && mob.isAlive() && raid.isRaider(mob)) {
                     raiders.add(mob);
                 }
             }

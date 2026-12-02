@@ -65,6 +65,7 @@ public final class VillageRules {
     private static final String TAG_NAME = "name";
     private static final String TAG_GENERATED_NAME = "generatedName";
     private static final String TAG_FOUNDED_AT = "foundedAt";
+    private static final String TAG_FOUNDED_DATE_ONLY = "foundedDateOnly";
 
     private PlayerHurtBell playerHurtBell = PlayerHurtBell.DEFAULT;
     private boolean towerAlarmEndsWhenClear = true;
@@ -123,7 +124,22 @@ public final class VillageRules {
     }
 
     public void setFoundedAt(long value) {
+        setFoundedAt(value, false);
+    }
+
+    /**
+     * True when an operator set the date ({@code /village founded <date>}): a calendar day kept as midnight UTC,
+     * shown as that day to every player ({@link com.alex.test.village.names.FoundedDate}).
+     */
+    private boolean foundedDateOnly;
+
+    public boolean foundedDateOnly() {
+        return foundedDateOnly;
+    }
+
+    public void setFoundedAt(long value, boolean dateOnly) {
         foundedAt = Math.max(0L, value);
+        foundedDateOnly = dateOnly && foundedAt > 0;
     }
 
     public VillageLog log() {
@@ -198,6 +214,7 @@ public final class VillageRules {
         if (!name.isEmpty()) tag.putString(TAG_NAME, name);
         if (!generatedName.isEmpty()) tag.putString(TAG_GENERATED_NAME, generatedName);
         if (foundedAt > 0) tag.putLong(TAG_FOUNDED_AT, foundedAt);
+        if (foundedDateOnly) tag.putBoolean(TAG_FOUNDED_DATE_ONLY, true);
         return tag;
     }
 
@@ -229,6 +246,7 @@ public final class VillageRules {
         name = tag.getString(TAG_NAME);
         generatedName = tag.getString(TAG_GENERATED_NAME);
         foundedAt = Math.max(0L, tag.getLong(TAG_FOUNDED_AT));
+        foundedDateOnly = foundedAt > 0 && tag.getBoolean(TAG_FOUNDED_DATE_ONLY);
     }
 
     /** The name in saved rules, for a village whose dimension has not loaded yet; "" for none. */

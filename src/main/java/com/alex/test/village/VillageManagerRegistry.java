@@ -1899,12 +1899,23 @@ public final class VillageManagerRegistry extends SavedData {
         @SubscribeEvent
         public static void onEntityLeave(EntityLeaveLevelEvent event) {
             if (!(event.getLevel() instanceof ServerLevel sl) || sl.getServer() == null) return;
+            net.minecraft.world.entity.Entity entity = event.getEntity();
+            // Chunk-system mods can unload entities from a worker thread: everything below touches the
+            // registry, so it runs on the server thread (the removal reason and position stay as they were).
+            if (!sl.getServer().isSameThread()) {
+                sl.getServer().execute(() -> entityLeft(sl, entity));
+                return;
+            }
+            entityLeft(sl, entity);
+        }
+
+        private static void entityLeft(ServerLevel sl, net.minecraft.world.entity.Entity left) {
             // Barracks posts: placed, broken or unloaded, the stand is gone from the room.
-            if (event.getEntity() instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
+            if (left instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
                 VillageManagerRegistry.get(sl.getServer()).routeArmorStandChange(sl, stand.blockPosition());
                 return;
             }
-            if (event.getEntity() instanceof MayorEntity mayor) {
+            if (left instanceof MayorEntity mayor) {
                 net.minecraft.world.entity.Entity.RemovalReason reason = mayor.getRemovalReason();
                 if (reason != null
                         && reason != net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK
@@ -1919,7 +1930,7 @@ public final class VillageManagerRegistry extends SavedData {
                 }
                 return;
             }
-            if (event.getEntity() instanceof AbstractTravelerEntity traveler) {
+            if (left instanceof AbstractTravelerEntity traveler) {
                 net.minecraft.world.entity.Entity.RemovalReason reason = traveler.getRemovalReason();
                 if (reason != null
                         && reason != net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK
@@ -1929,7 +1940,7 @@ public final class VillageManagerRegistry extends SavedData {
                 }
                 return;
             }
-            if (event.getEntity() instanceof NpcEntity npc && !(npc instanceof MayorEntity)) {
+            if (left instanceof NpcEntity npc && !(npc instanceof MayorEntity)) {
                 VillagerVillageLink link = npc.getVillageLink();
                 if (link != null) {
                     VillageManagerRegistry.get(sl.getServer())
@@ -1937,7 +1948,7 @@ public final class VillageManagerRegistry extends SavedData {
                 }
                 return;
             }
-            if (!(event.getEntity() instanceof ItemFrame frame)) return;
+            if (!(left instanceof ItemFrame frame)) return;
             net.minecraft.world.entity.Entity.RemovalReason reason = frame.getRemovalReason();
             if (reason == null
                     || reason == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK

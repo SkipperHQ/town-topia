@@ -160,7 +160,8 @@ final class OverviewTab extends MayorPart {
                 : Tr.s("screen.dynamicvillages.mayor.overview.owner", "Owner: %s", land.ownerName());
         graphics.drawString(font, trim(owner, width - 12), x + 6, lineY, MUTED, false);
         lineY += LINE_H;
-        String founded = FoundedDate.line(ClientVillageNames.foundedAt(villageId)).getString();
+        String founded = FoundedDate.line(ClientVillageNames.foundedAt(villageId),
+                ClientVillageNames.foundedDateOnly(villageId)).getString();
         graphics.drawString(font, trim(founded, width - 12), x + 6, lineY, DIM, false);
         if (inside(mouseX, mouseY, x, lineY - 2, width, LINE_H)) {
             screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.overview.tip.founded",

@@ -404,6 +404,14 @@ public final class RaidManager {
         return entity instanceof PathfinderMob raider && isTracking(raider);
     }
 
+    /** The ids of this village's raiders right now (as {@link #isRaider}): look each up, no entity scan. */
+    public java.util.List<UUID> raiderIds() {
+        java.util.List<UUID> out = new ArrayList<>();
+        if (isActive()) out.addAll(alive.keySet());
+        if (challengeActive) out.addAll(challengeRaiders);
+        return out;
+    }
+
     boolean isTracking(PathfinderMob raider) {
         return (isActive() && alive.containsKey(raider.getUUID()))
                 || (challengeActive && challengeRaiders.contains(raider.getUUID()));

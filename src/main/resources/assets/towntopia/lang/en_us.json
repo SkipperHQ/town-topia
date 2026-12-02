@@ -2864,6 +2864,8 @@
   "chat.dynamicvillages.name.op_only": "Only an operator can rename a village nobody owns.",
   "chat.dynamicvillages.name.same": "The village is already called %s.",
   "chat.dynamicvillages.name.taken": "Another village is already called %s. Pick another name.",
+  "chat.dynamicvillages.name.too_far": "You're too far from the Mayor. Step closer and try again.",
+  "chat.dynamicvillages.name.no_village": "This Mayor has no village to rename.",
   "chat.dynamicvillages.name.reset_line": "%s gave the village back its first name, %s.",
   "chat.dynamicvillages.name.renamed_line": "%s renamed the village to %s.",
   "chat.dynamicvillages.name.reset_done": "The village is called %s again.",

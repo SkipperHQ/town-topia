@@ -1171,7 +1171,7 @@ public final class StorageBuilding extends Building {
     public enum DepositFilter {
         ANY("Anything"), NONE("Nothing"), FOOD("Food"), CROP("Crops"), SEEDS("Seeds"),
         RAW_MEAT("Raw meat"), WOOD("Wood"), STONE("Stone"), ORES("Ores"), TOOLS("Tools"),
-        ARMOR("Armor"), ENCHANTS("Enchants");
+        ARMOR("Armor"), ENCHANTS("Enchants"), MOB_DROPS("Mob drops"), BUILDING("Building blocks");
 
         private final String label;
         DepositFilter(String label) { this.label = label; }
@@ -1192,7 +1192,88 @@ public final class StorageBuilding extends Building {
                 case TOOLS -> Tr.s("storage.dynamicvillages.filter.tools", "Tools");
                 case ARMOR -> Tr.s("storage.dynamicvillages.filter.armor", "Armor");
                 case ENCHANTS -> Tr.s("storage.dynamicvillages.filter.enchants", "Enchants");
+                case MOB_DROPS -> Tr.s("storage.dynamicvillages.filter.mob_drops", "Mob drops");
+                case BUILDING -> Tr.s("storage.dynamicvillages.filter.building", "Building blocks");
             };
+        }
+
+        // A category is off, taken (green) or kept out (red). Kept-out categories win over
+        // taken ones, so "Anything" with Armor kept out takes everything but armor. Anything
+        // and Nothing are only ever taken or off.
+        public static final int OFF = 0, TAKEN = 1, KEPT_OUT = 2;
+
+        /** What a container ends up with after one category changes state. */
+        public record Choice(EnumSet<DepositFilter> taken, EnumSet<DepositFilter> keptOut) {}
+
+        public boolean canKeepOut() {
+            return this != ANY && this != NONE;
+        }
+
+        public static int stateOf(Set<DepositFilter> taken, Set<DepositFilter> keptOut, DepositFilter filter) {
+            return keptOut.contains(filter) ? KEPT_OUT : taken.contains(filter) ? TAKEN : OFF;
+        }
+
+        /** One click: off, taken, kept out, off again. Anything and Nothing skip kept out. */
+        public static int nextState(DepositFilter filter, int state) {
+            if (!filter.canKeepOut()) return state == TAKEN ? OFF : TAKEN;
+            return (state + 1) % 3;
+        }
+
+        /** {@code filter} set to {@code state}. A click on Anything or Nothing clears every kept-out category. */
+        public static Choice withState(Set<DepositFilter> taken, Set<DepositFilter> keptOut,
+                                       DepositFilter filter, int state) {
+            EnumSet<DepositFilter> out = keptOut.isEmpty()
+                    ? EnumSet.noneOf(DepositFilter.class) : EnumSet.copyOf(keptOut);
+            EnumSet<DepositFilter> in = toggled(taken, filter, state == TAKEN);
+            if (!filter.canKeepOut()) {
+                // Anything or Nothing, either way, starts the container over
+                out.clear();
+            } else if (state == KEPT_OUT) {
+                out.add(filter);
+            } else {
+                out.remove(filter);
+            }
+            return new Choice(in, normalizedKeptOut(in, out));
+        }
+
+        /** Never Anything or Nothing, never a category that is also taken. */
+        public static EnumSet<DepositFilter> normalizedKeptOut(Set<DepositFilter> taken, Set<DepositFilter> keptOut) {
+            EnumSet<DepositFilter> result = keptOut.isEmpty()
+                    ? EnumSet.noneOf(DepositFilter.class) : EnumSet.copyOf(keptOut);
+            result.remove(ANY);
+            result.remove(NONE);
+            result.removeAll(taken);
+            return result;
+        }
+
+        /** Taken by one of {@code taken} and by none of {@code keptOut}. */
+        public static boolean accepts(Set<DepositFilter> taken, Set<DepositFilter> keptOut, ItemStack stack) {
+            return anyAccepts(taken, stack) && !anyAccepts(keptOut, stack);
+        }
+
+        /** Both sets in one int for the network: taken in the low 16 bits, kept out in the high 16. */
+        public static int packed(Set<DepositFilter> taken, Set<DepositFilter> keptOut) {
+            return mask(taken) | mask(keptOut) << 16;
+        }
+
+        public static EnumSet<DepositFilter> takenOf(int packed) {
+            return fromMask(packed & 0xFFFF);
+        }
+
+        public static EnumSet<DepositFilter> keptOutOf(int packed) {
+            EnumSet<DepositFilter> result = EnumSet.noneOf(DepositFilter.class);
+            for (DepositFilter filter : values()) {
+                if ((packed >>> 16 & (1 << filter.ordinal())) != 0) result.add(filter);
+            }
+            return normalizedKeptOut(takenOf(packed), result);
+        }
+
+        /** "Anything except Armor", "Food, Crops". */
+        public static String labels(Set<DepositFilter> taken, Set<DepositFilter> keptOut) {
+            if (keptOut.isEmpty()) return labels(taken);
+            List<String> names = new ArrayList<>();
+            for (DepositFilter filter : keptOut) names.add(filter.shown());
+            return Tr.s("storage.dynamicvillages.filter.except", "%1$s except %2$s", labels(taken), String.join(", ", names));
         }
 
         /** Whether any category of {@code filters} takes {@code stack}. */
@@ -1263,13 +1344,15 @@ public final class StorageBuilding extends Building {
             if (stack.isEmpty()) return false;
             return switch (this) {
                 case ANY -> true;
-                // Ready to eat; produce and raw meat have their own chests.
-                case FOOD -> VillageItemOwnership.isVillagerFood(stack) && !isCrop(stack) && !isRawMeat(stack);
-                case CROP -> isCrop(stack);
+                // Ready to eat; produce and raw meat have their own chests. Spoiled food
+                // (rotten flesh, poisonous potatoes) is none of these and stays in Misc.
+                case FOOD -> VillageItemOwnership.isVillagerFood(stack) && !isCrop(stack) && !isRawMeat(stack)
+                        && !isSpoiled(stack);
+                case CROP -> isCrop(stack) && !isSpoiled(stack);
                 // Carrots and potatoes also plant, but they are crops first.
                 case SEEDS -> !isCrop(stack) && (stack.is(ItemTags.VILLAGER_PLANTABLE_SEEDS)
                         || stack.is(Items.MELON_SEEDS) || stack.is(Items.PUMPKIN_SEEDS));
-                case RAW_MEAT -> isRawMeat(stack);
+                case RAW_MEAT -> isRawMeat(stack) && !isSpoiled(stack);
                 // Every tree and stem species: logs, stripped logs, wood, planks and the
                 // lumberjack's by-products.
                 case WOOD -> stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
@@ -1294,6 +1377,8 @@ public final class StorageBuilding extends Building {
                 // The enchanter's books, what it makes them from, and bottles o' enchanting.
                 case ENCHANTS -> stack.is(Items.ENCHANTED_BOOK) || stack.is(Items.BOOK) || stack.is(Items.PAPER)
                         || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.EXPERIENCE_BOTTLE);
+                case MOB_DROPS -> isMobDrop(stack);
+                case BUILDING -> isBuildingBlock(stack);
                 // The player's own container: villagers only take from it.
                 case NONE -> false;
             };
@@ -1307,6 +1392,47 @@ public final class StorageBuilding extends Building {
             return matchesType(stack, ResourceType.RAW_MEAT);
         }
 
+        /**
+         * What monsters and animals drop, other than raw meat (its own category): bones, string,
+         * gunpowder, pearls, slime and the like, and animal goods such as leather, feathers, wool,
+         * eggs and milk.
+         */
+        private static boolean isMobDrop(ItemStack stack) {
+            return stack.is(Tags.Items.BONES) || stack.is(Tags.Items.STRINGS) || stack.is(Tags.Items.GUNPOWDERS)
+                    || stack.is(Tags.Items.ENDER_PEARLS) || stack.is(Tags.Items.SLIME_BALLS)
+                    || stack.is(Tags.Items.RODS_BLAZE) || stack.is(Tags.Items.RODS_BREEZE)
+                    || stack.is(Tags.Items.FEATHERS) || stack.is(Tags.Items.LEATHERS) || stack.is(Tags.Items.EGGS)
+                    || stack.is(ItemTags.WOOL)
+                    || stack.is(Items.SPIDER_EYE) || stack.is(Items.ROTTEN_FLESH) || stack.is(Items.PHANTOM_MEMBRANE)
+                    || stack.is(Items.GHAST_TEAR) || stack.is(Items.MAGMA_CREAM) || stack.is(Items.SHULKER_SHELL)
+                    || stack.is(Items.PRISMARINE_SHARD) || stack.is(Items.PRISMARINE_CRYSTALS)
+                    || stack.is(Items.RABBIT_HIDE) || stack.is(Items.RABBIT_FOOT) || stack.is(Items.INK_SAC)
+                    || stack.is(Items.GLOW_INK_SAC) || stack.is(Items.HONEYCOMB) || stack.is(Items.TURTLE_SCUTE)
+                    || stack.is(Items.ARMADILLO_SCUTE) || stack.is(Items.NAUTILUS_SHELL) || stack.is(Items.MILK_BUCKET);
+        }
+
+        /**
+         * Blocks to build with that Wood and Stone do not cover: bricks, glass, terracotta,
+         * concrete, sandstone, stairs, slabs and walls, and earth (dirt, sand, gravel, clay, mud).
+         */
+        private static boolean isBuildingBlock(ItemStack stack) {
+            return stack.is(ItemTags.STAIRS) || stack.is(ItemTags.SLABS) || stack.is(ItemTags.WALLS)
+                    || stack.is(ItemTags.STONE_BRICKS) || stack.is(ItemTags.TERRACOTTA)
+                    || stack.is(Tags.Items.GLAZED_TERRACOTTAS) || stack.is(Tags.Items.CONCRETES)
+                    || stack.is(Tags.Items.CONCRETE_POWDERS) || stack.is(Tags.Items.GLASS_BLOCKS)
+                    || stack.is(Tags.Items.GLASS_PANES) || stack.is(Tags.Items.SANDSTONE_BLOCKS)
+                    || stack.is(Tags.Items.OBSIDIANS) || stack.is(Tags.Items.BRICKS) || stack.is(Items.BRICKS)
+                    || stack.is(ItemTags.DIRT) || stack.is(Tags.Items.GRAVELS) || stack.is(Tags.Items.SANDS)
+                    || stack.is(Items.CLAY) || stack.is(Items.MUD) || stack.is(Items.PACKED_MUD)
+                    || stack.is(Items.MUD_BRICKS);
+        }
+
+        /** Rotten flesh, poisonous potatoes and the like: edible in a pinch, but not stock. */
+        private static boolean isSpoiled(ItemStack stack) {
+            return com.alex.test.village.stats.FoodCatalog.tier(stack, VillageItemOwnership.villagerFood(stack, null))
+                    == com.alex.test.village.stats.FoodCatalog.Tier.SPOILED;
+        }
+
         private static boolean isArmor(ItemStack stack) {
             return stack.getItem() instanceof ArmorItem || stack.is(Tags.Items.ARMORS)
                     || stack.is(Tags.Items.TOOLS_SHIELD) || stack.is(Items.SHIELD);
@@ -1314,6 +1440,8 @@ public final class StorageBuilding extends Building {
     }
 
     private static final String FILTER_KEY = "dynamicvillages:storage_deposit_filter";
+    /** Categories kept out of the container (red in the storage screen). */
+    private static final String KEPT_OUT_KEY = "dynamicvillages:storage_deposit_kept_out";
 
     // Container settings (filter, picked items, lock, village binding) are saved on the
     // container's own block entity. Iron Chests' upgrade items and Sophisticated Storage's
@@ -1385,6 +1513,19 @@ public final class StorageBuilding extends Building {
             }
         }
         return DepositFilter.normalized(filters);
+    }
+
+    /** The categories kept out of this container (red in the storage screen). */
+    public EnumSet<DepositFilter> depositKeptOut(ServerLevel level, BlockPos pos) {
+        var entity = settingsEntity(level, pos);
+        EnumSet<DepositFilter> keptOut = EnumSet.noneOf(DepositFilter.class);
+        if (entity == null) return keptOut;
+        for (String value : entity.getPersistentData().getString(KEPT_OUT_KEY).split(",")) {
+            if (value.isEmpty()) continue;
+            try { keptOut.add(DepositFilter.valueOf(value)); }
+            catch (IllegalArgumentException ignored) { }
+        }
+        return DepositFilter.normalizedKeptOut(depositFilters(level, pos), keptOut);
     }
 
     // Item frames hung on a container name the only items villagers put in it.
@@ -1461,7 +1602,7 @@ public final class StorageBuilding extends Building {
         if (!framed.isEmpty()) return framed.contains(stack.getItem());
         Set<Item> chosen = chosenFilters.getOrDefault(pos, Set.of());
         if (!chosen.isEmpty()) return chosen.contains(stack.getItem());
-        return DepositFilter.anyAccepts(depositFilters(level, pos), stack);
+        return DepositFilter.accepts(depositFilters(level, pos), depositKeptOut(level, pos), stack);
     }
 
     /** The container has an upgrade that changes or deletes what goes in (Sophisticated). */
@@ -1473,14 +1614,21 @@ public final class StorageBuilding extends Building {
     /** Labeled containers are filled before unlabeled overflow storage. */
     private boolean isLabeled(ServerLevel level, BlockPos pos) {
         return !frameFilter(level, pos).isEmpty() || chosenFilters.containsKey(pos)
-                || !DepositFilter.isAnything(depositFilters(level, pos));
+                || !DepositFilter.isAnything(depositFilters(level, pos)) || !depositKeptOut(level, pos).isEmpty();
     }
 
-    /** Switches one category on or off for this container, keeping its other categories. */
-    public boolean toggleDepositFilter(ServerLevel level, BlockPos pos, DepositFilter filter, boolean on) {
+    /**
+     * Sets one category to off, taken or kept out ({@link DepositFilter#OFF}, {@code TAKEN},
+     * {@code KEPT_OUT}) for this container, keeping its other categories.
+     */
+    public boolean setDepositFilterState(ServerLevel level, BlockPos pos, DepositFilter filter, int state) {
         if (!canEdit(level, pos)) return false;
-        EnumSet<DepositFilter> filters = DepositFilter.toggled(depositFilters(level, pos), filter, on);
-        for (BlockPos half : halves(level, pos)) saveDepositFilters(level, half, filters);
+        DepositFilter.Choice choice = DepositFilter.withState(depositFilters(level, pos),
+                depositKeptOut(level, pos), filter, state);
+        for (BlockPos half : halves(level, pos)) {
+            saveDepositFilters(level, half, choice.taken());
+            saveDepositKeptOut(level, half, choice.keptOut());
+        }
         // Any choice here, "Anything" included, replaces what the village learned.
         clearAuto(level, pos);
         return true;
@@ -1491,13 +1639,15 @@ public final class StorageBuilding extends Building {
      * picked items. Locked containers keep their settings; item frames still decide for their
      * container.
      */
-    public void setDepositFiltersForAll(ServerLevel level, Set<DepositFilter> filters) {
+    public void setDepositFiltersForAll(ServerLevel level, Set<DepositFilter> filters, Set<DepositFilter> keptOut) {
         EnumSet<DepositFilter> normalized = DepositFilter.normalized(filters);
+        EnumSet<DepositFilter> out = DepositFilter.normalizedKeptOut(normalized, keptOut);
         for (BlockPos pos : functionalBlocks) {
             var entity = settingsEntity(level, pos);
             if (entity == null || isLocked(level, pos)) continue;
             entity.getPersistentData().remove(ITEMS_KEY);
             saveDepositFilters(level, pos, normalized);
+            saveDepositKeptOut(level, pos, out);
             clearAuto(level, pos);
         }
         frameFiltersStale = true;
@@ -1577,6 +1727,20 @@ public final class StorageBuilding extends Building {
         return partner != null && functionalBlocks.contains(partner) ? List.of(pos, partner) : List.of(pos);
     }
 
+    private void saveDepositKeptOut(ServerLevel level, BlockPos pos, Set<DepositFilter> keptOut) {
+        var entity = settingsEntity(level, pos);
+        if (entity == null) return;
+        if (keptOut.isEmpty()) {
+            entity.getPersistentData().remove(KEPT_OUT_KEY);
+        } else {
+            List<String> names = new ArrayList<>();
+            for (DepositFilter filter : keptOut) names.add(filter.name());
+            entity.getPersistentData().putString(KEPT_OUT_KEY, String.join(",", names));
+        }
+        entity.setChanged();
+        rememberSettings(pos, entity);
+    }
+
     private void saveDepositFilters(ServerLevel level, BlockPos pos, Set<DepositFilter> filters) {
         var entity = settingsEntity(level, pos);
         if (entity == null) return;
@@ -1606,7 +1770,8 @@ public final class StorageBuilding extends Building {
         FOOD(DepositFilter.FOOD, 0), CROP(DepositFilter.CROP, 0), SEEDS(DepositFilter.SEEDS, 0),
         RAW_MEAT(DepositFilter.RAW_MEAT, 0), WOOD(DepositFilter.WOOD, 1), STONE(DepositFilter.STONE, 1),
         ORES(DepositFilter.ORES, 2), TOOLS(DepositFilter.TOOLS, 2), ARMOR(DepositFilter.ARMOR, 2),
-        ENCHANTS(DepositFilter.ENCHANTS, 2), MISC(null, -1);
+        ENCHANTS(DepositFilter.ENCHANTS, 2), MOB_DROPS(DepositFilter.MOB_DROPS, 3),
+        BUILDING(DepositFilter.BUILDING, 1), MISC(null, -1);
 
         @javax.annotation.Nullable private final DepositFilter filter;
         /** Categories of one group share a container when the room runs short. */
@@ -1657,7 +1822,8 @@ public final class StorageBuilding extends Building {
     /** An "Anything" container the player has not set up in any way. */
     private boolean autoEligible(ServerLevel level, BlockPos pos) {
         return frameFilter(level, pos).isEmpty() && !chosenFilters.containsKey(pos)
-                && DepositFilter.isAnything(depositFilters(level, pos)) && !isLocked(level, pos)
+                && DepositFilter.isAnything(depositFilters(level, pos)) && depositKeptOut(level, pos).isEmpty()
+                && !isLocked(level, pos)
                 && !transforming.contains(pos);
     }
 
@@ -2084,13 +2250,18 @@ public final class StorageBuilding extends Building {
             case WOOD  -> stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS);
             case SEEDS -> stack.is(ItemTags.VILLAGER_PLANTABLE_SEEDS);
             case AXE   -> stack.is(ItemTags.AXES);
+            // The common tags bring in other mods' produce and meat (Farmer's Delight's
+            // cabbages, onions, tomatoes and rice; its bacon and cuts; raw fish).
             case CROP  -> stack.is(Items.WHEAT) || stack.is(Items.CARROT)
                        || stack.is(Items.POTATO) || stack.is(Items.BEETROOT)
                        || stack.is(Items.PUMPKIN) || stack.is(Items.MELON_SLICE)
-                       || stack.is(Items.SUGAR_CANE);
+                       || stack.is(Items.SUGAR_CANE) || stack.is(Items.RED_MUSHROOM)
+                       || stack.is(Items.BROWN_MUSHROOM) || stack.is(Items.HAY_BLOCK)
+                       || stack.is(Tags.Items.CROPS);
             case RAW_MEAT -> stack.is(Items.BEEF) || stack.is(Items.PORKCHOP)
                           || stack.is(Items.CHICKEN) || stack.is(Items.MUTTON)
-                          || stack.is(Items.RABBIT);
+                          || stack.is(Items.RABBIT) || stack.is(Tags.Items.FOODS_RAW_MEAT)
+                          || stack.is(Tags.Items.FOODS_RAW_FISH);
             case FUEL  -> stack.is(Items.COAL) || stack.is(Items.CHARCOAL)
                        || stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS);
             case STONE -> stack.is(Items.COBBLESTONE) || stack.is(Items.COBBLED_DEEPSLATE);

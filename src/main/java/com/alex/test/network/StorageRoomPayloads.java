@@ -49,19 +49,19 @@ public final class StorageRoomPayloads {
      * Switches one category on or off for one or more containers (several when shift-selected);
      * each keeps its other categories.
      */
-    public record SetFilter(UUID frameId, List<BlockPos> positions, int filter, boolean on)
+    public record SetFilter(UUID frameId, List<BlockPos> positions, int filter, int state)
             implements CustomPacketPayload {
         public static final Type<SetFilter> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(
                 DynamicVillages.MODID, "set_storage_container_filter"));
         public static final StreamCodec<FriendlyByteBuf, SetFilter> CODEC = new StreamCodec<>() {
             @Override public SetFilter decode(FriendlyByteBuf buf) {
-                return new SetFilter(buf.readUUID(), readPositions(buf), buf.readVarInt(), buf.readBoolean());
+                return new SetFilter(buf.readUUID(), readPositions(buf), buf.readVarInt(), buf.readVarInt());
             }
             @Override public void encode(FriendlyByteBuf buf, SetFilter payload) {
                 buf.writeUUID(payload.frameId());
                 writePositions(buf, payload.positions());
                 buf.writeVarInt(payload.filter());
-                buf.writeBoolean(payload.on());
+                buf.writeVarInt(payload.state());
             }
         };
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

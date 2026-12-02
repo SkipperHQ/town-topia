@@ -41,17 +41,20 @@ public final class StorageRoomMenu extends AbstractContainerMenu implements NpcU
     /**
      * One selectable container. {@code framed}: items in item frames on it, which decide over
      * everything else; {@code chosen}: items picked in this screen, which decide over the
-     * categories; {@code filters}: the categories, never empty.
+     * categories; {@code filters}: the categories, never empty; {@code keptOut}: categories it
+     * never takes.
      */
     public record ContainerMarker(BlockPos pos, @Nullable BlockPos partner, boolean barrel,
-                                  Set<StorageBuilding.DepositFilter> filters, int items, int slots,
-                                  List<Item> framed, List<Item> chosen, boolean locked) {
+                                  Set<StorageBuilding.DepositFilter> filters, Set<StorageBuilding.DepositFilter> keptOut,
+                                  int items, int slots, List<Item> framed, List<Item> chosen, boolean locked) {
         public ContainerMarker {
             filters = java.util.Collections.unmodifiableSet(StorageBuilding.DepositFilter.normalized(filters));
+            keptOut = java.util.Collections.unmodifiableSet(StorageBuilding.DepositFilter.normalizedKeptOut(filters, keptOut));
         }
 
-        ContainerMarker with(Set<StorageBuilding.DepositFilter> filters, List<Item> chosen, boolean locked) {
-            return new ContainerMarker(pos, partner, barrel, filters, items, slots, framed, chosen, locked);
+        ContainerMarker with(Set<StorageBuilding.DepositFilter> filters, Set<StorageBuilding.DepositFilter> keptOut,
+                             List<Item> chosen, boolean locked) {
+            return new ContainerMarker(pos, partner, barrel, filters, keptOut, items, slots, framed, chosen, locked);
         }
     }
 
@@ -128,7 +131,7 @@ public final class StorageRoomMenu extends AbstractContainerMenu implements NpcU
             }
             containers.add(new ContainerMarker(primary, partner,
                     StorageContainers.isBarrel(level.getBlockState(primary)),
-                    storage.depositFilters(level, primary), items, slots,
+                    storage.depositFilters(level, primary), storage.depositKeptOut(level, primary), items, slots,
                     List.copyOf(storage.frameFilter(level, primary)),
                     storage.chosenItems(level, primary),
                     storage.isLocked(level, primary)));
@@ -177,13 +180,15 @@ public final class StorageRoomMenu extends AbstractContainerMenu implements NpcU
             BlockPos pos = buf.readBlockPos();
             BlockPos partner = buf.readBoolean() ? buf.readBlockPos() : null;
             boolean barrel = buf.readBoolean();
-            Set<StorageBuilding.DepositFilter> filters = StorageBuilding.DepositFilter.fromMask(buf.readVarInt());
+            int packed = buf.readVarInt();
+            Set<StorageBuilding.DepositFilter> filters = StorageBuilding.DepositFilter.takenOf(packed);
+            Set<StorageBuilding.DepositFilter> keptOut = StorageBuilding.DepositFilter.keptOutOf(packed);
             int items = buf.readVarInt();
             int slots = buf.readVarInt();
             List<Item> framed = readItems(buf);
             List<Item> chosen = readItems(buf);
             boolean locked = buf.readBoolean();
-            return new ContainerMarker(pos, partner, barrel, filters, items, slots, framed, chosen, locked);
+            return new ContainerMarker(pos, partner, barrel, filters, keptOut, items, slots, framed, chosen, locked);
         }));
         this.table = buffer.readBoolean() ? buffer.readBlockPos() : null;
         this.furnace = buffer.readBoolean() ? buffer.readBlockPos() : null;
@@ -211,7 +216,7 @@ public final class StorageRoomMenu extends AbstractContainerMenu implements NpcU
             buf.writeBoolean(marker.partner() != null);
             if (marker.partner() != null) buf.writeBlockPos(marker.partner());
             buf.writeBoolean(marker.barrel());
-            buf.writeVarInt(StorageBuilding.DepositFilter.mask(marker.filters()));
+            buf.writeVarInt(StorageBuilding.DepositFilter.packed(marker.filters(), marker.keptOut()));
             buf.writeVarInt(marker.items());
             buf.writeVarInt(marker.slots());
             writeItems(buf, marker.framed());
@@ -288,22 +293,27 @@ public final class StorageRoomMenu extends AbstractContainerMenu implements NpcU
     }
 
     /** The client's copy after a local edit; the server checks the lock itself. */
-    public void setFiltersLocally(BlockPos pos, Set<StorageBuilding.DepositFilter> filters) {
-        update(pos, marker -> marker.locked() ? marker : marker.with(filters, marker.chosen(), false));
+    public void setFiltersLocally(BlockPos pos, Set<StorageBuilding.DepositFilter> filters,
+                                  Set<StorageBuilding.DepositFilter> keptOut) {
+        update(pos, marker -> marker.locked() ? marker : marker.with(filters, keptOut, marker.chosen(), false));
     }
 
-    /** One category switched on or off, the same way the server does it. */
-    public void toggleFilterLocally(BlockPos pos, StorageBuilding.DepositFilter filter, boolean on) {
-        update(pos, marker -> marker.locked() ? marker : marker.with(
-                StorageBuilding.DepositFilter.toggled(marker.filters(), filter, on), marker.chosen(), false));
+    /** One category set to off, taken or kept out, the same way the server does it. */
+    public void setFilterStateLocally(BlockPos pos, StorageBuilding.DepositFilter filter, int state) {
+        update(pos, marker -> {
+            if (marker.locked()) return marker;
+            StorageBuilding.DepositFilter.Choice choice = StorageBuilding.DepositFilter.withState(
+                    marker.filters(), marker.keptOut(), filter, state);
+            return marker.with(choice.taken(), choice.keptOut(), marker.chosen(), false);
+        });
     }
 
     public void setChosenLocally(BlockPos pos, List<Item> chosen) {
-        update(pos, marker -> marker.locked() ? marker : marker.with(marker.filters(), List.copyOf(chosen), false));
+        update(pos, marker -> marker.locked() ? marker : marker.with(marker.filters(), marker.keptOut(), List.copyOf(chosen), false));
     }
 
     public void setLockedLocally(BlockPos pos, boolean locked) {
-        update(pos, marker -> marker.with(marker.filters(), marker.chosen(), locked));
+        update(pos, marker -> marker.with(marker.filters(), marker.keptOut(), marker.chosen(), locked));
     }
 
     /** The client's copy after a row edit; the server's next status replaces it. */

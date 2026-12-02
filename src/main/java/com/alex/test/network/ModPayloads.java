@@ -126,10 +126,12 @@ public final class ModPayloads {
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     StorageRoomMenu menu = openStorageMenuToManage(ctx, payload.frameId());
                     StorageBuilding.DepositFilter[] values = StorageBuilding.DepositFilter.values();
-                    if (menu == null || payload.filter() < 0 || payload.filter() >= values.length) return;
+                    if (menu == null || payload.filter() < 0 || payload.filter() >= values.length
+                            || payload.state() < StorageBuilding.DepositFilter.OFF
+                            || payload.state() > StorageBuilding.DepositFilter.KEPT_OUT) return;
                     for (net.minecraft.core.BlockPos pos : payload.positions()) {
-                        menu.serverStorage().toggleDepositFilter((net.minecraft.server.level.ServerLevel)
-                                ctx.player().level(), pos, values[payload.filter()], payload.on());
+                        menu.serverStorage().setDepositFilterState((net.minecraft.server.level.ServerLevel)
+                                ctx.player().level(), pos, values[payload.filter()], payload.state());
                     }
                 }));
         registrar.playToServer(
@@ -139,7 +141,8 @@ public final class ModPayloads {
                     StorageRoomMenu menu = openStorageMenuToManage(ctx, payload.frameId());
                     if (menu == null) return;
                     menu.serverStorage().setDepositFiltersForAll((net.minecraft.server.level.ServerLevel)
-                            ctx.player().level(), StorageBuilding.DepositFilter.fromMask(payload.filters()));
+                            ctx.player().level(), StorageBuilding.DepositFilter.takenOf(payload.filters()),
+                            StorageBuilding.DepositFilter.keptOutOf(payload.filters()));
                 }));
         registrar.playToServer(
                 StorageRoomPayloads.SetItems.TYPE,

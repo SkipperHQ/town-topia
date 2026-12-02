@@ -1430,13 +1430,21 @@ public final class VillageManagerRegistry extends SavedData {
     private void processPendingTownHallChecks(ServerLevel sl) {
         if (pendingTownHallChecks.isEmpty()) return;
 
+        // Taken out of the queue first, handled after: handling a check can queue another (a token
+        // put back into a frame, a revived village), and with two checks due in one tick that
+        // modified the map under its own iterator and crashed the server (0.1.3, found by the
+        // guided checks). A check queued while these run waits for the next tick.
+        List<PendingFrameCheck> due = new ArrayList<>();
         Iterator<Map.Entry<FrameCheckKey, PendingFrameCheck>> iterator =
                 pendingTownHallChecks.entrySet().iterator();
         while (iterator.hasNext()) {
             PendingFrameCheck check = iterator.next().getValue();
             if (!check.dimension().equals(sl.dimension())) continue;
             iterator.remove();
+            due.add(check);
+        }
 
+        for (PendingFrameCheck check : due) {
             AABB box = new AABB(check.pos()).inflate(1.0);
             ItemFrame frame = sl.getEntitiesOfClass(ItemFrame.class, box).stream()
                     .filter(candidate -> candidate.blockPosition().equals(check.pos()))

@@ -68,7 +68,7 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
     /**
      * The lumberjack's axe is drawn this much bigger, walking and chopping; the sideways chops
      * (LumberChopSwing) were baked with it. Two fists only fit on the handle clear of the arms
-     * and chest from about 1.55x (1.45x sinks an arm into the chest).
+     * and chest from about 1.55x (tools/chop/CLAUDE.md; 1.45x sinks an arm into the chest).
      */
     private static final float LUMBERJACK_AXE_SCALE = 1.55f;
 
@@ -201,7 +201,7 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
         // so the item origin can sit directly in the fist during those animations.
         boolean eating = entity.isEating() || entity.isReadingBook();
         boolean centeredHandItem = eating || isFarmerPlanting(entity) || isFarmerHoldingShears(entity, stack)
-                || NpcEntity.isDisplayOnly(stack);
+                || NpcEntity.isDisplayOnly(stack) && !isShownDigTool(entity, stack);
         boolean ordinaryCarry = isOrdinaryCarry(entity);
         boolean guardSwordCarry = ordinaryCarry && entity.getProfession().isGuardLike()
                 && tool == HeldItemTransform.SWORD;
@@ -211,7 +211,10 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
                 && tool == HeldItemTransform.AXE && entity.getMocapClip() == 0;
         boolean twoHandChop = lumberjackAxe && entity.getAnimation() == VillagerAnimationState.LUMBER_CHOP;
         boolean lumberjackAxeCarry = lumberjackAxe && (ordinaryCarry || twoHandChop);
-        boolean minerPickaxeCarry = ordinaryCarry && entity.getProfession() == Profession.MINER
+        // Mining, the miner keeps the walking grip: its tunnel strike (miner_tunnel_strike) was keyed
+        // with it, and the pickaxe then lies in the plane of the arm instead of across the tunnel.
+        boolean minerMining = entity.getAnimation() == VillagerAnimationState.MINE && entity.getMocapClip() == 0;
+        boolean minerPickaxeCarry = (ordinaryCarry || minerMining) && entity.getProfession() == Profession.MINER
                 && tool == HeldItemTransform.PICKAXE;
         boolean workToolCarry = lumberjackAxeCarry || minerPickaxeCarry || farmerHoeCarry;
         boolean toolCarry = guardSwordCarry || workToolCarry;
@@ -664,13 +667,21 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
     private static final java.util.Map<Block, ItemStack> CROP_ITEMS = new java.util.HashMap<>();
 
     /**
-     * What a farmland harvest pulls up: the crop he stands on (field work stands on the
-     * tile itself), or else the one just ahead of him.
+     * What a farmland harvest pulls up: the ripe crop he stands on (field work stands on the
+     * tile itself), or the ripe one just ahead (a crop beside the last one is pulled from where
+     * he kneels, on the young crop he just planted), else whichever crop is there.
      */
     private static ItemStack fieldCrop(NpcEntity entity) {
-        ItemStack crop = cropItem(entity.level().getBlockState(entity.blockPosition()));
-        if (!crop.isEmpty()) return crop;
-        return cropItem(entity.level().getBlockState(ahead(entity, 0.8, 0)));
+        BlockState feet = entity.level().getBlockState(entity.blockPosition());
+        if (isRipeCrop(feet)) return cropItem(feet);
+        BlockState ahead = entity.level().getBlockState(ahead(entity, 0.8, 0));
+        if (isRipeCrop(ahead)) return cropItem(ahead);
+        ItemStack crop = cropItem(feet);
+        return crop.isEmpty() ? cropItem(ahead) : crop;
+    }
+
+    private static boolean isRipeCrop(BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop && crop.isMaxAge(state);
     }
 
     private static ItemStack cropItem(BlockState state) {
@@ -729,6 +740,16 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
     /** An archer drawing its bow (the AIM clip). */
     private static boolean isBowAim(NpcEntity entity, ItemStack stack) {
         return entity.getAnimation() == VillagerAnimationState.AIM && stack.is(Items.BOW);
+    }
+
+    /**
+     * A tool shown in hand for a dig (the Builder clearing its site): held through the swing
+     * like the miner's own pickaxe, not centred in the fist like a block held up.
+     */
+    private static boolean isShownDigTool(NpcEntity entity, ItemStack stack) {
+        return entity.getAnimation() == VillagerAnimationState.MINE && NpcEntity.isDisplayOnly(stack)
+                && (stack.is(net.minecraft.tags.ItemTags.PICKAXES) || stack.is(net.minecraft.tags.ItemTags.SHOVELS)
+                        || stack.is(net.minecraft.tags.ItemTags.AXES));
     }
 
     /** Standing or walking, not previewing a mocap clip: tools get their walking grip. */
@@ -833,7 +854,7 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
         if (entity.usesBaseVillagerRig() && LEFT_ARM_BONE.equals(bone.getName())) return ItemDisplayContext.FIXED;
         if (entity.isEating() || entity.isReadingBook()
                 || isFarmerPlanting(entity) || isFarmerHoldingShears(entity, stack)
-                || NpcEntity.isDisplayOnly(stack))
+                || NpcEntity.isDisplayOnly(stack) && !isShownDigTool(entity, stack))
             return ItemDisplayContext.FIXED;
 
         // The two rigs hang the item off opposite arms, so match the context to the arm:

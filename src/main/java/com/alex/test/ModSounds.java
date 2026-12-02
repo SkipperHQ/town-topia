@@ -58,15 +58,15 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> ENCHANTER_TRANCE = SOUNDS.register(
             "enchanter_trance", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(DynamicVillages.MODID, "enchanter_trance")));
-    /** The soft loop a druid makes while it grows a sapling into a tree (druid_casting_tree.ogg, 9.69 s, mono, heard 12 blocks). */
+    /** The soft magic a druid starts a tree with, once, faded out after 4 s (druid_casting_tree.ogg, 9.69 s, mono, heard 12 blocks). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DRUID_CASTING_TREE = simple("druid_casting_tree");
     /** Played just before a druid's tree appears (druid_casting_tree_finish.ogg, 1.44 s, mono, loudest at 0.85 s). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DRUID_CASTING_TREE_FINISH = simple("druid_casting_tree_finish");
-    /** The loop a druid makes while it tends crops (druid_casting_crops.ogg, 9.69 s, mono, heard 12 blocks). */
+    /** The magic a druid starts a crop with, once, faded out after 4 s (druid_casting_crops.ogg, 9.69 s, mono, heard 12 blocks). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DRUID_CASTING_CROPS = simple("druid_casting_crops");
     /** Played just before a druid's crop becomes fully grown (druid_casting_crops_finish.ogg, 1.44 s, mono, loudest at 0.6 s). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DRUID_CASTING_CROPS_FINISH = simple("druid_casting_crops_finish");
-    /** The loop a druid makes while it regrows a mine (druid_casting_shaft.ogg, 9.69 s, mono, mixed loud, heard 12 blocks). */
+    /** The magic a druid starts regrowing a mine with, once, faded out after 4 s (druid_casting_shaft.ogg, 9.69 s, mono, mixed loud, heard 12 blocks). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DRUID_CASTING_SHAFT = simple("druid_casting_shaft");
     /** Played just before each mine block grows back (druid_casting_shaft_finish.ogg, 1.69 s, mono, 0.24 s silent start, mixed loud). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DRUID_CASTING_SHAFT_FINISH = simple("druid_casting_shaft_finish");

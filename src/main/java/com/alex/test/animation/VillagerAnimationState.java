@@ -665,7 +665,7 @@ public enum VillagerAnimationState {
             // farmer_pick_low / _mid / _high 2.2000s; the _look and _thorn ones are four picks (8.8 s)
             case PICK, PICK_LOW, PICK_BUSH, PICK_HIGH -> 44;
             case HARVEST_CHOP -> ATTACK_DOWN_TICKS; // mixamo_attack_down 2.2667s
-            case MINE, FORGE -> 50;   // rok_mine     2.5000s
+            case MINE, FORGE -> 50;   // miner_tunnel_strike 2.5000s (the miner's MINE)
             case CRAFTING -> 45;      // mixamo_attack_down 2.2667s
             case CRAFT_TABLE -> 120;  // craft_table 6.0000s
             case WASH -> 224;         // farmer_wash 11.2000s, played once

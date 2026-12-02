@@ -16,7 +16,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * A stand-in that shows the Mini Merchant model ({@code geo/entity/mini_merchant.geo.json},
- * made from the author's Blockbench file by {@code tools/art/MiniMerchantSkin.java}) in the world.
+ * made from the user's Blockbench file by {@code tools/art/MiniMerchantSkin.java}) in the world.
  * It never walks: its only goals turn its head to a nearby player or look around. It cannot
  * be hurt or pushed, and {@code /villager preview clear} removes it. The Mid Merchant preview
  * ({@code DynamicVillages.MID_MERCHANT_PREVIEW}) is this same mob drawn with {@code mid_merchant}.

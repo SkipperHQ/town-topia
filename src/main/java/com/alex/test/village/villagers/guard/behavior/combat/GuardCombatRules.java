@@ -26,7 +26,7 @@ import java.util.List;
  * <p>Reach is measured from the guard's centre to the edge of the target's
  * hitbox, the way a sword actually meets a body, not centre to centre. The swing
  * reach grows with skill ({@code GuardBalance.swingReach}: 2.25 blocks at level
- * 1, 2.75 at 100 -- the author's numbers, a little past the model's blade tip at
+ * 1, 2.75 at 100 -- the user's numbers, a little past the model's blade tip at
  * about 1.6, so guards keep a clear edge over a zombie's 1.1). A swing starts
  * within that reach; a blow already on its way still lands {@link #LAND_SLACK}
  * past it, so a mob that leans back during the wind-up is still hit; and a

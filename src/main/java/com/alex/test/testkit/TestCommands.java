@@ -101,6 +101,9 @@ public final class TestCommands {
         for (LiteralArgumentBuilder<CommandSourceStack> node : PlaythroughCommands.nodes()) {
             root.then(node);
         }
+        for (LiteralArgumentBuilder<CommandSourceStack> node : BuilderTestCommands.nodes()) {
+            root.then(node);
+        }
 
         dispatcher.register(root
 

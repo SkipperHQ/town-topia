@@ -93,10 +93,11 @@ public final class StorageSupplyRestocker {
         // Same rule as FetchFromStorageActivity: what the Stock tab holds back
         // (the player's dishes, ingredients for its rows) is not a meal.
         StockReserves reserves = StockReserves.get(ctx.level().getServer());
-        Map<Item, Integer> onShelves = storage.countResourceByItem(
-                ctx.level(), StorageBuilding.ResourceType.FOOD,
-                item -> reserves.free(ctx.mgr(), ctx.level(), item, ctx.npc().getProfession()) <= 0);
+        Map<Item, Integer> onShelves = foodOnShelves(ctx, storage, reserves);
         if (onShelves.isEmpty()) return 0;
+        // A fair share while food is short: see fairFoodTarget.
+        needed = Math.min(needed, fairFoodTarget(ctx, onShelves, currentFood) - currentFood);
+        if (needed <= 0) return 0;
         // Raw meat and fish are the cook's to cook while one works with a
         // station for them. Only when storage has nothing else does a
         // villager take them anyway.
@@ -179,6 +180,42 @@ public final class StorageSupplyRestocker {
                 "%s supplies  restocked %dx food from storage (now carrying %d)",
                 VillagerDiary.ts(ctx.level()), moved, currentFood + moved));
         return moved;
+    }
+
+    /** The fewest a villager may take when food is short: two meals, so a trip is worth it. */
+    private static final int MIN_FAIR_SHARE = 2;
+
+    /** Food on {@code storage}'s shelves this villager may take as a meal, by item. */
+    private static Map<Item, Integer> foodOnShelves(Activity.Context ctx, StorageBuilding storage,
+                                                    StockReserves reserves) {
+        return storage.countResourceByItem(ctx.level(), StorageBuilding.ResourceType.FOOD,
+                item -> reserves.free(ctx.mgr(), ctx.level(), item, ctx.npc().getProfession()) <= 0);
+    }
+
+    /**
+     * How much food this villager may carry after a storage visit: the full
+     * {@link ProfessionSupplyRules#FOOD_TARGET} while the shelves hold plenty,
+     * otherwise an even share of what is there (with what it already carries)
+     * among the village's eaters, at least {@link #MIN_FAIR_SHARE}.
+     *
+     * <p>Until 0.1.3 every visit topped the pack up to 16. A town of 23 needs
+     * 368 meals in storage before everyone has a full pack, so while food was
+     * short the first few villagers at the chest carried it all off and the
+     * rest found it empty and starved beside full pockets: the "starving
+     * village" reports. Fancy food keeps its own, stricter share (isRationed).
+     */
+    public static int fairFoodTarget(Activity.Context ctx, Map<Item, Integer> onShelves, int carried) {
+        int eaters = Math.max(1, ctx.mgr() != null ? ctx.mgr().getVillagers().size() : 1);
+        long pool = (long) carried;
+        for (int n : onShelves.values()) pool += n;
+        int share = (int) Math.min(ProfessionSupplyRules.FOOD_TARGET, (pool + eaters - 1) / eaters);
+        return Math.max(MIN_FAIR_SHARE, share);
+    }
+
+    /** {@link #fairFoodTarget} for {@code storage}'s shelves as they are now. */
+    public static int fairFoodTarget(Activity.Context ctx, StorageBuilding storage) {
+        StockReserves reserves = StockReserves.get(ctx.level().getServer());
+        return fairFoodTarget(ctx, foodOnShelves(ctx, storage, reserves), countCarriedFood(ctx));
     }
 
     /**

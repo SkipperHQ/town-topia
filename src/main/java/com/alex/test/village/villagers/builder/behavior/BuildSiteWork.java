@@ -40,6 +40,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
@@ -73,6 +75,12 @@ final class BuildSiteWork {
     private static final int SCAN_PER_TICK = 512;
     /** How long placing or breaking one block takes (1 s; a setting until 10-25). */
     private static final int BLOCK_TICKS = 20;
+    /**
+     * Playback of the dig swing (mixamo_attack_down) so its blend in and the drop onto the block
+     * end 2 ticks before the block breaks; the server runs a little ahead of what is drawn.
+     */
+    private static final float DIG_CLIP_SPEED = (VillagerAnimationState.WORK_BLEND_TICKS
+            + VillagerAnimationState.ATTACK_DOWN_CONTACT * VillagerAnimationState.ATTACK_DOWN_TICKS) / (BLOCK_TICKS - 2);
     /** Waiting for blocks, a full chest or a room: try again after 30 seconds. */
     private static final int WAIT_TICKS = 600;
     /** A Builder's hold on a project lasts this long without work (an interrupt, the night). */
@@ -397,7 +405,7 @@ final class BuildSiteWork {
         action = need;
         timer = BLOCK_TICKS;
         if (need == BuildSite.Need.PLACE) show(ctx, wanted.getBlock().asItem(), timer + 5);
-        else emptyHand(ctx);
+        else startDig(ctx, level.getBlockState(pos));
         doing(ctx, project, "Building");
         label(ctx, "build");
         animate(ctx);
@@ -986,6 +994,28 @@ final class BuildSiteWork {
                 : pos.getY() < ctx.npc().getBlockY() ? VillagerAnimationState.PLANT : VillagerAnimationState.FORGE;
         ctx.npc().setAnimation(pose);
         ctx.npc().getLookControl().setLookAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 30f, 30f);
+    }
+
+    /**
+     * One dug block: the miner's overhead swing (MINE), restarted from its first frame, paced so
+     * the tool comes down just before the block breaks at {@link #BLOCK_TICKS}, with that block's
+     * tool shown in hand. Played as a plain hold of MINE it never reached the blow: the 1 s block
+     * cut it off with the arms still going up.
+     */
+    private static void startDig(Activity.Context ctx, BlockState state) {
+        Item tool = digTool(state);
+        if (tool == null) emptyHand(ctx);
+        else show(ctx, tool, BLOCK_TICKS + 5);
+        ctx.npc().startWorkAnimation(VillagerAnimationState.MINE, DIG_CLIP_SPEED);
+    }
+
+    /** The tool a block is dug with, for show only; null for what comes away by hand (plants, leaves, glass). */
+    @Nullable
+    private static Item digTool(BlockState state) {
+        if (state.is(BlockTags.MINEABLE_WITH_PICKAXE)) return Items.IRON_PICKAXE;
+        if (state.is(BlockTags.MINEABLE_WITH_SHOVEL)) return Items.IRON_SHOVEL;
+        if (state.is(BlockTags.MINEABLE_WITH_AXE)) return Items.IRON_AXE;
+        return null;
     }
 
     private static void emptyHand(Activity.Context ctx) {

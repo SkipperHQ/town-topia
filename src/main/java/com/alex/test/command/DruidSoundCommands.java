@@ -10,14 +10,16 @@ import net.minecraft.network.chat.Component;
 import java.util.function.IntConsumer;
 
 /**
- * {@code /villager druidsound [loop <0-100> | finish <0-100> | lead <ticks> | rustle <0-100>
- * | crops|mine loop <0-100> | crops|mine finish <0-100> | crops|mine lead <ticks>]}:
- * how loud the druid's growing hum and tree finish sound are, how long
- * before the tree the finish starts, and how loud the one leaf rustle is as
- * it cuts its way out; and the same hum, finish and lead for tending crops
- * and regrowing a mine ({@link DruidSounds}). The hums are played by the
- * client, so {@code loop} works in single player only. Live tuning only:
- * not saved, restart = the defaults.
+ * {@code /villager druidsound [tune <0-100> | loop <0-100> | finish <0-100> | lead <ticks>
+ * | rustle <0-100> | crops|mine loop <0-100> | crops|mine finish <0-100> | crops|mine lead <ticks>]}:
+ * how loud the druid's hummed tune is, how loud the magic sound it starts a
+ * tree with ({@code loop}, once per tree now, no longer on repeat) and the
+ * tree finish sound are, how long before the tree the finish starts, and how
+ * loud the one leaf rustle is as it cuts its way out; and the same start
+ * sound, finish and lead for tending crops and regrowing a mine
+ * ({@link DruidSounds}). The tune and the start sounds are played by the
+ * client, so {@code tune} and {@code loop} work in single player only. Live
+ * tuning only: not saved, restart = the defaults.
  */
 public final class DruidSoundCommands {
     private DruidSoundCommands() {}
@@ -26,6 +28,12 @@ public final class DruidSoundCommands {
         return Commands.literal("druidsound")
                 .requires(source -> source.hasPermission(2))
                 .executes(ctx -> show(ctx.getSource()))
+                .then(Commands.literal("tune")
+                        .then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
+                                .executes(ctx -> {
+                                    DruidSounds.setTunePercent(IntegerArgumentType.getInteger(ctx, "percent"));
+                                    return show(ctx.getSource());
+                                })))
                 .then(Commands.literal("loop")
                         .then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
                                 .executes(ctx -> {
@@ -81,6 +89,7 @@ public final class DruidSoundCommands {
     }
 
     private static int show(CommandSourceStack source) {
+        int tune = DruidSounds.tunePercent();
         int loop = DruidSounds.loopPercent();
         int percent = DruidSounds.finishPercent();
         int lead = DruidSounds.leadTicks();
@@ -91,15 +100,16 @@ public final class DruidSoundCommands {
         int cropLead = DruidSounds.cropLeadTicks();
         int mineFinish = DruidSounds.mineFinishPercent();
         int mineLead = DruidSounds.mineLeadTicks();
-        source.sendSuccess(() -> Component.literal("Druid tree hum: " + loop + "% (default "
+        source.sendSuccess(() -> Component.literal("Druid hummed tune: " + tune + "% (default "
+                + DruidSounds.DEFAULT_TUNE_PERCENT + "%, single player only). Tree start sound: " + loop + "% (default "
                 + DruidSounds.DEFAULT_LOOP_PERCENT + "%, single player only). Finish sound: " + percent
                 + "% (default " + DruidSounds.DEFAULT_FINISH_PERCENT + "%), starts " + lead + " ticks = "
                 + (lead / 20.0) + " s before the tree (default " + DruidSounds.DEFAULT_LEAD_TICKS
                 + "). Leaf rustle cutting out of the new tree: " + rustle + "% (default "
-                + DruidSounds.DEFAULT_RUSTLE_PERCENT + "%). Crop hum: " + cropLoop + "% (default "
+                + DruidSounds.DEFAULT_RUSTLE_PERCENT + "%). Crop start sound: " + cropLoop + "% (default "
                 + DruidSounds.DEFAULT_CROP_LOOP_PERCENT + "%, single player only). Crop ripening: " + cropFinish
                 + "% (default " + DruidSounds.DEFAULT_CROP_FINISH_PERCENT + "%), " + cropLead + " ticks early (default "
-                + DruidSounds.DEFAULT_CROP_LEAD_TICKS + "). Mine hum: " + mineLoop + "% (default "
+                + DruidSounds.DEFAULT_CROP_LEAD_TICKS + "). Mine start sound: " + mineLoop + "% (default "
                 + DruidSounds.DEFAULT_MINE_LOOP_PERCENT + "%, single player only). Mine block: " + mineFinish + "% (default "
                 + DruidSounds.DEFAULT_MINE_FINISH_PERCENT + "%), " + mineLead + " ticks early (default "
                 + DruidSounds.DEFAULT_MINE_LEAD_TICKS + "). Not saved."), false);

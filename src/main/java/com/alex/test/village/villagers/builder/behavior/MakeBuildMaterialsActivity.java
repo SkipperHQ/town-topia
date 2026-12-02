@@ -19,8 +19,6 @@ import com.alex.test.village.villagers.builder.craft.RecipeBook;
 import com.alex.test.village.villagers.builder.project.BuildOrders;
 import com.alex.test.village.villagers.builder.project.GivenBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -392,8 +390,7 @@ final class MakeBuildMaterialsActivity extends Activity {
 
     /** A village good with nothing on it but the village's mark, as the ledger counts it. */
     private static boolean plain(ItemStack stack) {
-        DataComponentPatch patch = stack.getComponentsPatch();
-        return patch.isEmpty() || patch.size() == 1 && patch.get(DataComponents.CUSTOM_DATA) != null;
+        return RecipeBook.plainGood(stack);
     }
 
     private static int carried(Context ctx, Item item) {

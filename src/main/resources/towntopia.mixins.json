@@ -21,6 +21,7 @@
   ],
   "client": [
     "BufferSourceAccessor",
+    "EntityDangerGlowMixin",
     "LevelRendererAccessor",
     "LevelRendererEntityMixin",
     "RenderTypeDrawMixin"

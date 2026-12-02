@@ -126,7 +126,7 @@ public final class BardActivity extends WorkActivity {
          */
         GET_UP_AND_GO(BardRecording.GET_UP_AND_GO_GUITAR, 334, 1),
         /**
-         * showoff_bongos_1..4.ogg, the author's bongo showpieces, 10.29 s each, played once on the stool to the
+         * showoff_bongos_1..4.ogg, the user's bongo showpieces, 10.29 s each, played once on the stool to the
          * end of the sound. The slap clips are the band's (no new ones were wanted, B3 10-24): they keep their
          * own beat, not these recordings' hits.
          */

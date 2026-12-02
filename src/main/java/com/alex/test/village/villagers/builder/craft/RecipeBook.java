@@ -16,7 +16,6 @@ import com.alex.test.village.villagers.cook.behavior.CookActivity;
 import com.alex.test.village.villagers.core.Profession;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -170,10 +169,18 @@ public final class RecipeBook {
                 new Floor(Set.of(id(Items.IRON_INGOT)), 16));
     }
 
-    /** A village good with no data of its own: only the village's mark (named or enchanted ones are left). */
-    private static boolean plainGood(ItemStack stack) {
-        DataComponentPatch patch = stack.getComponentsPatch();
-        return patch.isEmpty() || patch.size() == 1 && patch.get(DataComponents.CUSTOM_DATA) != null;
+    /**
+     * A village good with no data of its own: only the village's mark, which is the binding
+     * (CUSTOM_DATA) and the green village name binding gives it (ITEM_NAME). Renamed (CUSTOM_NAME),
+     * enchanted or otherwise changed ones are left. Counting CUSTOM_DATA alone, every bound good
+     * failed this since binding started naming them, so the Builder had nothing to make blocks from.
+     */
+    public static boolean plainGood(ItemStack stack) {
+        for (Map.Entry<net.minecraft.core.component.DataComponentType<?>, java.util.Optional<?>> part
+                : stack.getComponentsPatch().entrySet()) {
+            if (part.getKey() != DataComponents.CUSTOM_DATA && part.getKey() != DataComponents.ITEM_NAME) return false;
+        }
+        return true;
     }
 
     /**

@@ -39,7 +39,7 @@ public final class ProfessionAnimationPreview {
     private static final Clip HARVEST_CHOP = new Clip(VillagerAnimationState.HARVEST_CHOP, "mixamo_attack_down", 2.2667);
     private static final Clip TILL = new Clip(VillagerAnimationState.TILL, "farmer_till_beginner", 3.5);
     private static final Clip TILL_SKILLED = new Clip(VillagerAnimationState.TILL_SKILLED, "farmer_till_skilled", 3.5);
-    private static final Clip MINE = new Clip(VillagerAnimationState.MINE, "mixamo_attack_down", 2.2667);
+    private static final Clip MINE = new Clip(VillagerAnimationState.MINE, "miner_tunnel_strike", 2.5);
     private static final Clip CRAFT = new Clip(VillagerAnimationState.CRAFTING, "mixamo_attack_down", 2.2667);
     private static final Clip CRAFT_TABLE = new Clip(VillagerAnimationState.CRAFT_TABLE, "craft_table", 6.0);
     private static final Clip SMITH_ANVIL = new Clip(VillagerAnimationState.SMITH_ANVIL, "smith_anvil_steady", 4.0);

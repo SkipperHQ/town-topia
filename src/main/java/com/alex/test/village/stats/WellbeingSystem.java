@@ -18,7 +18,7 @@ public final class WellbeingSystem {
      * mocap_root.json), so it plays at {@link #SAD_WALK_CLIP_SPEED} and the
      * villager moves at 0.44 x 1.48 = 0.65. The clip's leg swing was then
      * widened by 0.75 / 0.65 (base_villager and dynamic_villagers, legs only)
-     * so the stride covers 75%: the upper body keeps the 1.48x pace the author
+     * so the stride covers 75%: the upper body keeps the 1.48x pace the user
      * liked and the feet match the ground. (0.55 with the clip at 1.25x was
      * tried 10-03 and was far too slow.)
      */

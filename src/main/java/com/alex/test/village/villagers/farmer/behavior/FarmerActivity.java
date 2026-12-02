@@ -128,6 +128,13 @@ public final class FarmerActivity extends WorkActivity {
     private int actions;
     private boolean worked;
     private long nextClaimRenewAt;
+    /**
+     * A field job has just ended and its clip is still showing: the next job is picked in the
+     * same tick, and one the farmer can do from where it kneels starts its clip straight from
+     * that low pose (through the start stagger too). Going to idle in between showed the farmer
+     * half standing up between every two jobs. Anything else lets go of it (letGoOfHeldClip).
+     */
+    private boolean holdingClip;
     private final TickStagger.RetryGate chooseGate = new TickStagger.RetryGate();
 
     @Override
@@ -152,10 +159,24 @@ public final class FarmerActivity extends WorkActivity {
             return Status.RUNNING;
         }
         if (workTimer > 0) {
-            tickWork(ctx);
-            return Status.RUNNING;
+            if (!tickWork(ctx)) return Status.RUNNING;
+            // A field job just ended: the next one is picked now, while its clip still shows.
+            Status status = chooseNext(ctx);
+            letGoOfHeldClip(ctx);
+            return status;
         }
         return chooseNext(ctx);
+    }
+
+    /**
+     * After the same-tick pick: unless a next job began here (its clip has taken over, or
+     * waits out the start stagger), the farmer stands, before any walk, step or errand takes
+     * its first tick.
+     */
+    private void letGoOfHeldClip(Context ctx) {
+        if (!holdingClip || workTimer > 0) return;
+        holdingClip = false;
+        ctx.npc().setAnimation(VillagerAnimationState.IDLE);
     }
 
     private Status tickSubActivity(Context ctx) {
@@ -321,6 +342,7 @@ public final class FarmerActivity extends WorkActivity {
         pickPoint = null;
         workTimer = 0;
         animationStartDelay = 0;
+        holdingClip = false;
         ctx.mgr().farmers().release(ctx.model().npcId);
         job = null;
         ctx.npc().setAnimation(VillagerAnimationState.IDLE);
@@ -356,10 +378,29 @@ public final class FarmerActivity extends WorkActivity {
         }
         boolean exactFieldStand = prefersExactFieldStand(ctx, next);
         boolean alreadyPlaced = exactFieldStand
-                ? NavGraph.feetCell(ctx.npc()).equals(next.interactionPos())
+                ? NavGraph.feetCell(ctx.npc()).equals(next.interactionPos()) || worksFromHere(ctx, next)
                 : ctx.npc().blockPosition().distSqr(next.interactionPos()) <= 2.25;
         if (alreadyPlaced) arriveAtStand(ctx);
         else move = new MoveActivity(next.interactionPos(), VillagerModel.WALK_SPEED, true, exactFieldStand);
+    }
+
+    /**
+     * Still kneeling from the planting or harvest just done, the farmer plants, harvests or
+     * bone meals the crop on a tile beside it from where it is, facing it, instead of standing
+     * up for a one-block walk onto that tile and kneeling again. Crops further off are walked
+     * to, and after tilling (done from beside the tile) it still steps onto the tile.
+     */
+    private boolean worksFromHere(Context ctx, FarmerManager.Job next) {
+        FarmerManager.JobType type = next.type();
+        VillagerAnimationState shown = ctx.npc().getAnimation();
+        if (!holdingClip || (shown != VillagerAnimationState.HARVEST && shown != VillagerAnimationState.PLANT)
+                || !ctx.npc().onGround() || !next.target().equals(next.interactionPos())
+                || (type != FarmerManager.JobType.HARVEST && type != FarmerManager.JobType.PLANT
+                    && type != FarmerManager.JobType.BONEMEAL)) return false;
+        BlockPos feet = NavGraph.feetCell(ctx.npc());
+        BlockPos target = next.target();
+        return feet.getY() == target.getY()
+                && Math.abs(feet.getX() - target.getX()) + Math.abs(feet.getZ() - target.getZ()) == 1;
     }
 
     /** At the stand: picking walks the last step up to the fruit first, other work starts now. */
@@ -683,6 +724,7 @@ public final class FarmerActivity extends WorkActivity {
         shearsSub = false;
         workTimer = 0;
         animationStartDelay = 0;
+        holdingClip = false;
         if (job != null) ctx.mgr().farmers().release(ctx.model().npcId);
         job = null;
         ctx.npc().setAnimation(VillagerAnimationState.IDLE);
@@ -736,7 +778,8 @@ public final class FarmerActivity extends WorkActivity {
         animationStartDelay = WorkAnimationStagger.delayTicks(ctx.npc().getId());
         faceWorkTarget(ctx);
         if (animationStartDelay == 0) playWorkAnimation(ctx, animation);
-        else ctx.npc().setAnimation(VillagerAnimationState.IDLE);
+        // Straight on from the last job: its clip plays on through the stagger.
+        else if (!holdingClip) ctx.npc().setAnimation(VillagerAnimationState.IDLE);
         if (job.type() == FarmerManager.JobType.TILL || job.type() == FarmerManager.JobType.RETILL) {
             equipHoe(ctx);
         } else if (job.type() == FarmerManager.JobType.HARVEST_FRUIT) {
@@ -792,6 +835,7 @@ public final class FarmerActivity extends WorkActivity {
         float speed = job != null && job.type() == FarmerManager.JobType.COMPOST ? 1.0f
                 : FarmerBalance.animationSpeed(animation, workTimer, ctx.brain().farmerSkillLevel());
         ctx.npc().startWorkAnimation(animation, speed);
+        holdingClip = false;
     }
 
     private void faceWorkTarget(Context ctx) {
@@ -812,21 +856,24 @@ public final class FarmerActivity extends WorkActivity {
         ctx.npc().setYHeadRot(Mth.rotLerp(0.35f, ctx.npc().getYHeadRot(), targetYaw));
     }
 
-    private void tickWork(Context ctx) {
+    /** True when a field job ended this tick and its clip still shows ({@link #holdingClip}). */
+    private boolean tickWork(Context ctx) {
         if (job == null) {
             workTimer = 0;
             animationStartDelay = 0;
+            holdingClip = false;
             ctx.npc().setAnimation(VillagerAnimationState.IDLE);
-            return;
+            return false;
         }
         if (!FarmerSettings.of(ctx.npc()).works() || !jobAllowed(ctx, job)) {
             workTimer = 0;
             animationStartDelay = 0;
+            holdingClip = false;
             ctx.mgr().farmers().release(ctx.model().npcId);
             job = null;
             ctx.npc().setAnimation(VillagerAnimationState.IDLE);
             ctx.npc().setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            return;
+            return false;
         }
         faceWorkTarget(ctx);
         if (animationStartDelay > 0) {
@@ -834,12 +881,12 @@ public final class FarmerActivity extends WorkActivity {
             if (animationStartDelay == 0) {
                 playWorkAnimation(ctx, animationFor(ctx, job));
             }
-            return;
+            return false;
         }
         workTimer--;
         VillagerAnimationState animation = animationFor(ctx, job);
         ctx.npc().setAnimation(animation);
-        if (workTimer > 0) return;
+        if (workTimer > 0) return false;
 
         FarmerManager.JobType completedType = job.type();
         boolean success;
@@ -847,7 +894,7 @@ public final class FarmerActivity extends WorkActivity {
             int next = compostStep(ctx, job);
             if (next > 0) {
                 workTimer = next;
-                return;
+                return false;
             }
             success = next == 0;
         } else {
@@ -866,9 +913,12 @@ public final class FarmerActivity extends WorkActivity {
         } else {
             ctx.mgr().farmers().reportFailure(ctx.model().npcId, job, ctx.level().getGameTime());
         }
-        ctx.npc().setAnimation(VillagerAnimationState.IDLE);
+        // A field clip stays on through the pick of the next job (holdingClip).
+        holdingClip = animation.isFarmWork();
+        if (!holdingClip) ctx.npc().setAnimation(VillagerAnimationState.IDLE);
         ctx.npc().setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         job = null;
+        return holdingClip;
     }
 
     /** Tilling, planting and harvesting: the jobs a farmer learns from. */
@@ -1338,6 +1388,7 @@ public final class FarmerActivity extends WorkActivity {
         job = null;
         workTimer = 0;
         animationStartDelay = 0;
+        holdingClip = false;
         ctx.npc().setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ctx.npc().setAnimation(VillagerAnimationState.IDLE);
         ctx.model().stopMoving();

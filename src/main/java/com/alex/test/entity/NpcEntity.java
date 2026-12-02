@@ -163,7 +163,7 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
     private static final RawAnimation ANIM_SAD_IDLE =
             RawAnimation.begin().thenLoop("mixamo_sad_idle");
     /**
-     * The author's own Rokoko capture of chopping wood (0911), mirrored, one-armed and
+     * Alex's own Rokoko capture of chopping wood (0911), mirrored, one-armed and
      * smoothed. Three things were done to it and each is measured in
      * tools/mocap/batch_takes.py:
      *
@@ -237,6 +237,16 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
      */
     private static final RawAnimation ANIM_MINE =
             RawAnimation.begin().thenLoop("mixamo_attack_down");
+    /**
+     * The miner's own MINE, made for its 1 x 2 tunnels: a short overhead-to-front strike
+     * kept in the plane of the right side, with the pickaxe in the walking grip
+     * (HeldItemGeoLayer), so arm and pickaxe stay inside the tunnel. The overhand strike
+     * above swings out sideways, through both walls and the roof. 2.5 s, which is
+     * {@code cycleTicks(MINE)}: the miner's pace is counted in whole loops of it.
+     * Baked by tools/mine/MineStrike.java.
+     */
+    private static final RawAnimation ANIM_MINE_TUNNEL =
+            RawAnimation.begin().thenLoop("miner_tunnel_strike");
     private static final RawAnimation ANIM_FORGE =
             RawAnimation.begin().thenLoop("mixamo_attack_down");
     /** The druid's dance (and the bard's, for now). */
@@ -573,13 +583,13 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
             case TILL -> ANIM_TILL;
             case TILL_SKILLED -> ANIM_TILL_SKILLED;
             case PLANT -> ANIM_PLANT[farmVariant(0x51A7, 2)];
-            case HARVEST -> ANIM_HARVEST[farmVariant(0x4A2B, 2)];
+            case HARVEST -> harvestClip();
             case PICK -> pickClip(ANIM_PICK);
             case PICK_LOW -> pickClip(ANIM_PICK_LOW);
             case PICK_BUSH -> pickClip(ANIM_PICK_BUSH);
             case PICK_HIGH -> pickClip(ANIM_PICK_HIGH);
             case HARVEST_CHOP -> ANIM_HARVEST_CHOP;
-            case MINE -> ANIM_MINE;
+            case MINE -> getProfession() == Profession.MINER ? ANIM_MINE_TUNNEL : ANIM_MINE;
             case FORGE -> ANIM_FORGE;
             case DANCE -> ANIM_DANCE;
             case JAZZ_PAIR_R -> ANIM_JAZZ_PAIR_R;
@@ -645,8 +655,9 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
             }
             // An animation over this one is easing out (OverlayBlend): sit it out,
             // or that blend would start from the standing pose written here this
-            // frame rather than from the pose on screen.
-            if (overlaysOwnBase(state)) {
+            // frame rather than from the pose on screen. The same for a field clip
+            // starting straight over the last one (farmClipRestarting).
+            if (overlaysOwnBase(state) || farmClipRestarting()) {
                 walkReloadForOverlay = true;
                 return stopWalk(false);
             }
@@ -1299,6 +1310,19 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
         if (reload) controller.forceAnimationReset();
         sleepStopped = false;
         sleepReloadForOverlay = false;
+    }
+
+    /**
+     * chop_controller starts a new field clip this frame (a new work sequence) while the last
+     * one still shows: the farmer goes straight on to the next job at the spot or the tile
+     * beside it. GeckoLib starts that blend from the saved bone states, which the walk
+     * controller has just set to its standing loop this frame (it runs first), so the farmer
+     * was drawn standing for a frame (hips 0 instead of 42-60, legs straight) and then sank
+     * back. Sitting this one frame out keeps last frame's low pose as the blend's start.
+     */
+    private boolean farmClipRestarting() {
+        return workBlend.playing() && getAnimation().isFarmWork()
+                && this.entityData.get(WORK_ANIMATION_SEQUENCE) != renderedWorkAnimationSequence;
     }
 
     /** Whether any overlay is ending or easing out, so the walk controller sits this frame out. */
@@ -3398,6 +3422,26 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
         h *= 0x2C1B3C6D;
         h ^= h >>> 13;
         return Math.floorMod(h >>> 3, count);
+    }
+
+    /** Client: the work sequence {@link #harvestClip} last looked at, and whether that harvest began from a field clip. */
+    private int harvestSequenceSeen = Integer.MIN_VALUE;
+    private boolean harvestFromLowPose;
+
+    /**
+     * The yank or the pluck ({@link #farmVariant}), but only the yank when the harvest goes
+     * straight on from a field clip still on screen (after planting the tile beside it, or a
+     * harvest): the pluck is bent over with soft knees, body 3-4 px higher than the yank's and
+     * the planting clips' squat (-2.6 against -5.6 / -6.9), so the farmer half stood up into it.
+     * Decided once per job, when its sequence is first seen, so the clip never switches mid job.
+     */
+    private RawAnimation harvestClip() {
+        int sequence = entityData.get(WORK_ANIMATION_SEQUENCE);
+        if (sequence != harvestSequenceSeen) {
+            harvestSequenceSeen = sequence;
+            harvestFromLowPose = workBlend.playing();
+        }
+        return ANIM_HARVEST[harvestFromLowPose ? 0 : farmVariant(0x4A2B, 2)];
     }
 
     /** The plain pick, or on 1 job in 3 its four-pick flourish (the look, or the thorn at a bush). */

@@ -11,10 +11,15 @@ import net.minecraft.world.phys.Vec3;
  * ({@code /villager druidsound}). The tuning is not saved: a restart brings
  * back the defaults.
  *
- * <p>While a druid dances a sapling into a tree, clients near it hear a soft
- * hum ({@code client/DruidCastSound}, keyed off {@code NpcEntity.getDruidCast};
- * crops and mines have their own).
- * The finish sound starts a little before the tree appears: the file is
+ * <p>While a druid dances a sapling into a tree, tends a crop or regrows a
+ * mine, clients near it hear it hum a little tune of villager voices
+ * ({@link DruidTune}, played by {@code client/DruidCastSound}, keyed off
+ * {@code NpcEntity.getDruidCast}), with short phrases and rests between them.
+ * The job's own magic sound (one file each for trees, crops and mines) plays
+ * once, softly, as the druid starts, and fades out under the first phrase:
+ * on repeat it grated.
+ *
+ * <p>The finish sound starts a little before the tree appears: the file is
  * silent for its first 0.2 s and peaks at 0.85 s, so with the default lead
  * its bright part begins as the tree pops and peaks in the particle burst.
  * It is the only "done" sound; the vanilla chime it replaced is gone. The
@@ -28,11 +33,20 @@ import net.minecraft.world.phys.Vec3;
 public final class DruidSounds {
 
     /**
-     * Hum volume: full, as the file is already mixed soft (about half as loud
-     * as the enchanter's loop). Read by the client ({@code client/DruidCastSound}),
-     * so the command changes it in single player only.
+     * The tree magic accent: the old hum file, played once as the druid starts
+     * and faded out after a few seconds. At 100% it was the whole hum (the file
+     * is mixed soft, about half as loud as the enchanter's loop); at 50% it is
+     * 6 dB under that, a quiet swell under the tune. Read by the client
+     * ({@code client/DruidCastSound}), so the command changes it in single
+     * player only; 0 drops it.
      */
-    public static final int DEFAULT_LOOP_PERCENT = 100;
+    public static final int DEFAULT_LOOP_PERCENT = 50;
+    /**
+     * The hummed tune's volume, for every job. A villager's own mumble at full
+     * volume is about 7 dB louder than the old hum; at 45% the tune's notes sit
+     * about level with it, and well under the finish sounds. Client side.
+     */
+    public static final int DEFAULT_TUNE_PERCENT = 45;
     /** Finish volume: at 60% its loudest moment matches the enchanter loop's loudest, about 7 dB over the druid's own loop. */
     public static final int DEFAULT_FINISH_PERCENT = 60;
     /** Ticks before the tree appears that the finish sound starts: 0.5 s. */
@@ -61,12 +75,13 @@ public final class DruidSounds {
     public static final int DEFAULT_MINE_FINISH_PERCENT = 16;
     /** The mine finish is silent for its first 0.24 s: 0.3 s lead starts its loud part as the block appears. */
     public static final int DEFAULT_MINE_LEAD_TICKS = 6;
-    /** Crop hum: the file is 7 dB louder than the tree's; at 50% it sits level with the tree hum at 100%. Client side. */
-    public static final int DEFAULT_CROP_LOOP_PERCENT = 50;
-    /** Mine hum: the file is 24 dB louder than the tree's; at 7% it sits level with the tree hum at 100%. Client side. */
-    public static final int DEFAULT_MINE_LOOP_PERCENT = 7;
+    /** Crop accent: the file is 7 dB louder than the tree's; at 25% it sits level with the tree accent at 50%. Client side. */
+    public static final int DEFAULT_CROP_LOOP_PERCENT = 25;
+    /** Mine accent: the file is 24 dB louder than the tree's; at 4% it sits about level with the tree accent at 50%. Client side. */
+    public static final int DEFAULT_MINE_LOOP_PERCENT = 4;
 
     private static volatile int loopPercent = DEFAULT_LOOP_PERCENT;
+    private static volatile int tunePercent = DEFAULT_TUNE_PERCENT;
     private static volatile int finishPercent = DEFAULT_FINISH_PERCENT;
     private static volatile int leadTicks = DEFAULT_LEAD_TICKS;
     private static volatile int rustlePercent = DEFAULT_RUSTLE_PERCENT;
@@ -85,6 +100,14 @@ public final class DruidSounds {
 
     public static void setLoopPercent(int percent) {
         loopPercent = Math.clamp(percent, 0, 100);
+    }
+
+    public static int tunePercent() {
+        return tunePercent;
+    }
+
+    public static void setTunePercent(int percent) {
+        tunePercent = Math.clamp(percent, 0, 100);
     }
 
     public static int finishPercent() {

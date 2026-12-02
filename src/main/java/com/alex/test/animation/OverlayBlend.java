@@ -60,6 +60,11 @@ public final class OverlayBlend {
         return phase == Phase.OUT;
     }
 
+    /** Whether this overlay's own clip was on last frame (not easing out, not stopped). */
+    public boolean playing() {
+        return phase == Phase.PLAYING;
+    }
+
     /**
      * The overlay controller's handler.
      *

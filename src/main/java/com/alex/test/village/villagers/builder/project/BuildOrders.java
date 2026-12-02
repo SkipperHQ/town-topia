@@ -1,6 +1,7 @@
 package com.alex.test.village.villagers.builder.project;
 
 import com.alex.test.DynamicVillages;
+import com.alex.test.Tr;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.network.BuildOrderPayloads;
 import com.alex.test.ui.BuilderDeskMenu;
@@ -11,17 +12,21 @@ import com.alex.test.village.villagers.builder.blueprint.BlueprintException;
 import com.alex.test.village.villagers.builder.blueprint.BlueprintMaterials;
 import com.alex.test.village.villagers.builder.blueprint.BlueprintReader;
 import com.alex.test.village.villagers.builder.blueprint.BlueprintWriter;
+import com.alex.test.village.villagers.builder.craft.MaterialPlanner;
+import com.alex.test.village.villagers.builder.craft.RecipeBook;
 import com.alex.test.village.villagers.builder.plan.BuilderPlans;
 import com.alex.test.village.villagers.core.Profession;
 import com.alex.test.village.villagers.tradesman.settings.TradesmanSalePolicy;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -354,9 +359,10 @@ public final class BuildOrders {
     // =========================================================================
 
     /**
-     * A player right-clicks the Builder holding blocks an order of its village still needs: the
-     * Builder takes what is still missing into the village's {@link GivenBlocks} (they stay the
-     * player's). False when it takes nothing; the villager screen opens as usual then.
+     * A player right-clicks the Builder holding blocks an order of its village still needs, or the
+     * block of stairs or slabs an order still lacks: the Builder takes what is still missing into
+     * the village's {@link GivenBlocks} (they stay the player's) and makes the stairs from them
+     * itself. False when it takes nothing; the villager screen opens as usual then.
      */
     public static boolean giveFromHand(NpcEntity builder, ServerPlayer player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
@@ -374,7 +380,13 @@ public final class BuildOrders {
             if (still > 0 && first == null) first = project;
             needed += still;
         }
-        if (first == null) {
+        // Also as the block of stairs or slabs the orders lack: the Builder makes those from it.
+        ServerLevel level = player.serverLevel();
+        Map<Item, Integer> all = orders.isEmpty() || !(item instanceof BlockItem) ? Map.of()
+                : ordersStillNeed(server, village.getVillageId(), null);
+        int forMaking = forMaking(level, village, builder, all, item);
+        Item makes = forMaking > 0 ? madeFrom(level, village, builder, all, item) : null;
+        if (first == null && makes == null) {
             // Only a block gets an answer: with a sword or bread in hand the screen just opens.
             if (!orders.isEmpty() && item instanceof BlockItem) say(player, "The Builder doesn't need " + name + " for any order");
             return false;
@@ -388,7 +400,7 @@ public final class BuildOrders {
             return false;
         }
         GivenBlocks given = GivenBlocks.get(server);
-        int missing = needed - given.count(village.getVillageId(), item) - carried(builder, item);
+        int missing = needed + forMaking - given.count(village.getVillageId(), item) - carried(builder, item);
         if (missing <= 0) {
             say(player, "The Builder already has enough " + name + " for its orders");
             return false;
@@ -396,14 +408,80 @@ public final class BuildOrders {
         int amount = Math.min(missing, held.getCount());
         held.shrink(amount);
         given.add(village.getVillageId(), player.getUUID(), item, amount);
-        say(player, "The Builder took " + amount + " " + name + " for " + first.name
-                + (missing > amount ? " (needs " + (missing - amount) + " more)" : ""));
+        if (first != null) {
+            say(player, "The Builder took " + amount + " " + name + " for " + first.name
+                    + (missing > amount ? " (needs " + (missing - amount) + " more)" : ""));
+        } else {
+            MutableComponent line = Tr.c("chat.dynamicvillages.builder.took_to_make", "The Builder took %1$s %2$s to make %3$s",
+                    amount, name, new ItemStack(makes).getHoverName());
+            if (missing > amount) {
+                line.append(Tr.c("chat.dynamicvillages.builder.needs_more", " (needs %s more)", missing - amount));
+            }
+            player.displayClientMessage(line, true);
+        }
         player.level().playSound(null, builder.getX(), builder.getY(), builder.getZ(), SoundEvents.ITEM_PICKUP,
                 SoundSource.NEUTRAL, 0.4F, 1.2F);
         DynamicVillages.LOGGER.info("[Builder] {} gave {} {} for {}", player.getGameProfile().getName(), amount,
-                name, first.name);
+                name, first != null ? first.name : "making " + RecipeBook.id(makes));
         changed(server, village.getVillageId());
         return true;
+    }
+
+    // =========================================================================
+    // The block of stairs and slabs
+    // =========================================================================
+
+    /** Stairs and slabs: a player may give their block instead, and the Builder makes them from it. */
+    private static boolean madeOfOneBlock(Item item) {
+        ItemStack stack = new ItemStack(item);
+        return stack.is(ItemTags.STAIRS) || stack.is(ItemTags.SLABS);
+    }
+
+    /**
+     * Of stairs or slab {@code item}, what the orders ({@code all}, still needed by item) lack that
+     * nobody gave, the Builder doesn't carry and storage doesn't hold: what it would make from a
+     * player's given blocks (BuildSiteWork makes from given blocks before the village's goods).
+     */
+    private static int lacking(ServerLevel level, VillageManager village, @Nullable NpcEntity builder,
+                               Map<Item, Integer> all, Item item) {
+        return all.getOrDefault(item, 0) - GivenBlocks.get(level.getServer()).count(village.getVillageId(), item)
+                - (builder == null ? 0 : carried(builder, item)) - stored(village, level, item);
+    }
+
+    /**
+     * How many of {@code base} would make the stairs and slabs the orders lack, at vanilla ratios
+     * by the storage rooms' stations (6 for 4 stairs at the table, 1 for 1 at a stonecutter; slabs
+     * 3 for 6, 1 for 2). Not counted: what is needed as {@code base} itself, nor what was given.
+     * None of what the Builder never makes blocks from (food, valuables, the mod's items).
+     */
+    private static int forMaking(ServerLevel level, VillageManager village, @Nullable NpcEntity builder,
+                                 Map<Item, Integer> all, Item base) {
+        if (all.isEmpty() || RecipeBook.never(base) || RecipeBook.valuable(base)) return 0;
+        MaterialPlanner.Book book = RecipeBook.withoutSmelting(level.getServer());
+        MaterialPlanner.Stations stations = RecipeBook.stations(village);
+        String baseId = RecipeBook.id(base);
+        int total = 0;
+        for (Item item : all.keySet()) {
+            if (!madeOfOneBlock(item)) continue;
+            total += MaterialPlanner.baseFor(book, stations, RecipeBook.id(item), baseId,
+                    lacking(level, village, builder, all, item));
+        }
+        return total;
+    }
+
+    /** The first stairs or slab the orders lack that {@code base} makes, for the player's message; or null. */
+    @Nullable
+    private static Item madeFrom(ServerLevel level, VillageManager village, @Nullable NpcEntity builder,
+                                 Map<Item, Integer> all, Item base) {
+        MaterialPlanner.Book book = RecipeBook.withoutSmelting(level.getServer());
+        MaterialPlanner.Stations stations = RecipeBook.stations(village);
+        for (Item item : all.keySet()) {
+            if (madeOfOneBlock(item) && MaterialPlanner.baseFor(book, stations, RecipeBook.id(item), RecipeBook.id(base),
+                    lacking(level, village, builder, all, item)) > 0) {
+                return item;
+            }
+        }
+        return null;
     }
 
     /** What a give took, per item, and whether the orders still lacked any of those blocks at all. */
@@ -476,8 +554,11 @@ public final class BuildOrders {
         }
         Gave gave = giveFromInventory(player, village, builder, project, Map.of(item, Math.min(still, amount)));
         if (gave.total() > 0) {
-            notice(player, true, String.format(java.util.Locale.ROOT, "Gave the Builder %,d %s for %s",
-                    gave.total(), name, project.name));
+            boolean asItIs = gave.items().size() == 1 && gave.items().containsKey(item);
+            notice(player, true, asItIs ? String.format(java.util.Locale.ROOT, "Gave the Builder %,d %s for %s",
+                    gave.total(), name, project.name)
+                    : Tr.s("screen.dynamicvillages.builder.gave_to_make", "Gave the Builder %1$s for %2$s, to make %3$s",
+                            gave.list(), project.name, name));
             player.level().playSound(null, builder.getX(), builder.getY(), builder.getZ(), SoundEvents.ITEM_PICKUP,
                     SoundSource.NEUTRAL, 0.4F, 1.2F);
             changed(player.server, villageId);
@@ -516,6 +597,7 @@ public final class BuildOrders {
             took.put(item, amount);
             total += amount;
         }
+        total += giveBlocksToMakeFrom(player, village, builder, all, needs, took);
         if (total > 0) {
             player.getInventory().setChanged();
             sendChangedSlots(player, before);
@@ -523,6 +605,44 @@ public final class BuildOrders {
                     player.getGameProfile().getName(), total, order.name);
         }
         return new Gave(took, total, wanted);
+    }
+
+    /**
+     * After {@link #giveFromInventory} took what the player carries as it is: for the stairs and
+     * slabs of {@code needs} still lacking, their block, as much as the orders can use of it
+     * ({@link #forMaking}, plus its own need, less what was given). Into {@code took}; how many.
+     */
+    private static int giveBlocksToMakeFrom(ServerPlayer player, VillageManager village, @Nullable NpcEntity builder,
+                                            Map<Item, Integer> all, Map<Item, Integer> needs, Map<Item, Integer> took) {
+        ServerLevel level = player.serverLevel();
+        GivenBlocks given = GivenBlocks.get(player.server);
+        UUID villageId = village.getVillageId();
+        MaterialPlanner.Book book = RecipeBook.withoutSmelting(player.server);
+        MaterialPlanner.Stations stations = RecipeBook.stations(village);
+        Map<Item, Integer> room = new HashMap<>();
+        int total = 0;
+        for (Map.Entry<Item, Integer> need : needs.entrySet()) {
+            Item item = need.getKey();
+            if (!madeOfOneBlock(item)) continue;
+            int lack = Math.min(need.getValue(), lacking(level, village, builder, all, item));
+            for (String baseId : MaterialPlanner.bases(book, stations, RecipeBook.id(item))) {
+                if (lack <= 0) break;
+                Item base = RecipeBook.item(baseId);
+                MaterialPlanner.Recipe way = MaterialPlanner.baseWay(book, stations, RecipeBook.id(item), baseId);
+                if (way == null || RecipeBook.never(base) || RecipeBook.valuable(base)) continue;
+                int left = room.computeIfAbsent(base, b -> all.getOrDefault(b, 0) + forMaking(level, village, builder, all, b)
+                        - given.count(villageId, b) - (builder == null ? 0 : carried(builder, b)));
+                int amount = takePlain(player, base,
+                        Math.min(left, MaterialPlanner.baseFor(book, stations, RecipeBook.id(item), baseId, lack)));
+                if (amount <= 0) continue;
+                given.add(villageId, player.getUUID(), base, amount);
+                took.merge(base, amount, Integer::sum);
+                total += amount;
+                room.put(base, left - amount);
+                lack -= amount / way.slots().size() * way.count();
+            }
+        }
+        return total;
     }
 
     private static List<ItemStack> inventoryCopy(ServerPlayer player) {

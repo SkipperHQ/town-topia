@@ -6,11 +6,13 @@ import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.entity.NpcEntity.DruidCast;
 import com.alex.test.village.villagers.druid.behavior.DruidSounds;
+import com.alex.test.village.villagers.druid.behavior.DruidTune;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -32,23 +34,26 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * The soft hum a druid makes while it dances a sapling into a tree, tends a
- * crop or regrows a mine. Started on this client for the nearest druids whose
- * {@link NpcEntity#getDruidCast()} is set; follows the druid, and fades out
+ * What a druid sounds like while it dances a sapling into a tree, tends a
+ * crop or regrows a mine: it hums a little tune of villager voices
+ * ({@link DruidTune}), short phrases with rests between them, and as it
+ * starts, that job's magic sound plays once and fades out under the first
+ * phrase. Started on this client for the nearest druids whose
+ * {@link NpcEntity#getDruidCast()} is set; follows the druid, and goes quiet
  * when that goes off (a moment before a tree or ripe crop, as the finish
  * sound takes over), when the druid stops dancing or is gone, or when the
  * player walks away.
  *
- * <p>The tree and crop files fade in and out, so on plain repeat they would
- * drop to near silence every 9.7 s. Instead each hum plays copies of the
- * file, the next starting a little before the last one ends: the two fades
- * overlap and the seam sounds like the file's own soft dips. The mine file
- * has no fades (overlapping it would double it), so it plays once on
- * Minecraft's own gapless repeat.
+ * <p>The magic files used to play on repeat for the whole job, and the same
+ * 9.7 s heard over and over grated. Each druid keeps its own place in its
+ * tune ({@link DruidTune.Singer}) from one job to the next, so a rest carries
+ * over a short walk to the next crop, and only one of the druids heard sings
+ * a phrase at a time: one that is due waits for the other to finish, then
+ * answers it.
  */
 @EventBusSubscriber(modid = DynamicVillages.MODID, value = Dist.CLIENT)
 public final class DruidCastSound {
-    /** Started within this range: the sound itself is heard 12 blocks (sounds.json). */
+    /** Started within this range: the magic sound itself is heard 12 blocks (sounds.json). */
     private static final double START_RANGE = 12.0;
     /** Dropped past this, so a player walking off does not keep it running silent. */
     private static final double STOP_RANGE = 16.0;
@@ -58,26 +63,31 @@ public final class DruidCastSound {
     /** As long as the tree finish sound's default lead, so the hum is gone as the tree appears. */
     private static final int FADE_OUT_TICKS = 10;
     private static final int SCAN_INTERVAL = 10;
+    /** The magic sound plays at full for 2 s, then fades out by 4 s, under the first phrase. */
+    private static final int ACCENT_HOLD_TICKS = 40;
+    private static final int ACCENT_TICKS = 80;
+    /**
+     * A note's recording runs on this long past the note while it fades, so
+     * the notes join up; the voices are longer than a quick note (0.4 to
+     * 1 s), and left to ring they blurred into each other.
+     */
+    private static final int NOTE_TAIL_TICKS = 3;
+    /** A druid not heard for this long starts its tune afresh next time: 30 s. */
+    private static final long SINGER_FORGET_TICKS = 600L;
 
-    /** Which file each job hums, how its copies follow on, and how loud. */
+    /** Which magic sound each job starts with, and how loud. */
     private enum Kind {
-        /** Copies 9.1 s apart: the file's 9.69 s with its 0.6 s fades overlapping. */
-        TREE(DruidCast.TREE, ModSounds.DRUID_CASTING_TREE, 182, DruidSounds::loopPercent),
-        /** Copies 9.4 s apart: the file fades in over 0.5 s and drops softly over its last 0.3 s. */
-        CROPS(DruidCast.CROPS, ModSounds.DRUID_CASTING_CROPS, 188, DruidSounds::cropLoopPercent),
-        /** One copy, repeated by the sound engine. */
-        MINE(DruidCast.MINE, ModSounds.DRUID_CASTING_SHAFT, 0, DruidSounds::mineLoopPercent);
+        TREE(DruidCast.TREE, ModSounds.DRUID_CASTING_TREE, DruidSounds::loopPercent),
+        CROPS(DruidCast.CROPS, ModSounds.DRUID_CASTING_CROPS, DruidSounds::cropLoopPercent),
+        MINE(DruidCast.MINE, ModSounds.DRUID_CASTING_SHAFT, DruidSounds::mineLoopPercent);
 
         final DruidCast cast;
         final Supplier<SoundEvent> sound;
-        /** From one copy's start to the next; 0 = one copy on repeat. */
-        final int copyTicks;
         final IntSupplier percent;
 
-        Kind(DruidCast cast, Supplier<SoundEvent> sound, int copyTicks, IntSupplier percent) {
+        Kind(DruidCast cast, Supplier<SoundEvent> sound, IntSupplier percent) {
             this.cast = cast;
             this.sound = sound;
-            this.copyTicks = copyTicks;
             this.percent = percent;
         }
 
@@ -90,6 +100,8 @@ public final class DruidCastSound {
     }
 
     private static final Map<UUID, Hum> HUMS = new HashMap<>();
+    /** Each druid's place in its tune, kept between its jobs; forgotten after {@link #SINGER_FORGET_TICKS}. */
+    private static final Map<UUID, Kept> SINGERS = new HashMap<>();
 
     private DruidCastSound() {}
 
@@ -106,8 +118,8 @@ public final class DruidCastSound {
         if (level.getGameTime() % SCAN_INTERVAL == 0) scan(level, player);
         for (Iterator<Hum> it = HUMS.values().iterator(); it.hasNext(); ) {
             Hum hum = it.next();
-            if (!hum.tick(minecraft, level, player)) {
-                hum.done = true;
+            if (!hum.tick(minecraft, level, player, !someoneElseSinging(hum))) {
+                hum.drop();
                 it.remove();
             }
         }
@@ -121,11 +133,20 @@ public final class DruidCastSound {
     private static void stopAll() {
         for (Hum hum : HUMS.values()) hum.done = true;
         HUMS.clear();
+        SINGERS.clear();
     }
 
     /** Dancing on a job, and that job's finish sound has not started yet. */
     private static boolean isHumming(NpcEntity npc) {
         return npc.getDruidCast() != DruidCast.NONE && npc.getAnimation() == VillagerAnimationState.DANCE;
+    }
+
+    /** Another druid heard here is mid-phrase. */
+    private static boolean someoneElseSinging(Hum hum) {
+        for (Hum other : HUMS.values()) {
+            if (other != hum && other.kept.singer.singing()) return true;
+        }
+        return false;
     }
 
     /**
@@ -143,42 +164,65 @@ public final class DruidCastSound {
                 });
         near.sort(Comparator.comparingDouble(npc -> npc.distanceToSqr(player)));
         Set<UUID> chosen = new HashSet<>();
+        long now = level.getGameTime();
         for (NpcEntity npc : near) {
             if (chosen.size() >= MAX_HUMS) break;
             Kind kind = Kind.of(npc.getDruidCast());
             if (kind == null) continue;
             chosen.add(npc.getUUID());
-            HUMS.computeIfAbsent(npc.getUUID(), id -> new Hum(npc, level, kind));
+            HUMS.computeIfAbsent(npc.getUUID(), id -> new Hum(npc, level, kind,
+                    SINGERS.computeIfAbsent(id, key -> new Kept(key))));
         }
         for (Hum hum : HUMS.values()) hum.chosen = chosen.contains(hum.druidId);
+        SINGERS.entrySet().removeIf(entry -> !HUMS.containsKey(entry.getKey())
+                && (now - entry.getValue().heardAt > SINGER_FORGET_TICKS || entry.getValue().heardAt > now));
     }
 
-    /** One druid's hum: its fade, where it plays from, and when the next copy starts. */
+    /** One druid's tune, and when this client last heard it. */
+    private static final class Kept {
+        final DruidTune.Singer singer;
+        long heardAt;
+
+        Kept(UUID druidId) {
+            singer = new DruidTune.Singer(druidId.getMostSignificantBits()
+                    ^ druidId.getLeastSignificantBits() ^ System.nanoTime());
+        }
+    }
+
+    /** One druid's sound on one job: its fade, where it plays from, its magic sound and its notes. */
     private static final class Hum {
         final UUID druidId;
         final int entityId;
         final ClientLevel level;
         final Kind kind;
+        final Kept kept;
         /** One of the nearest humming druids at the last scan. */
         boolean chosen = true;
-        /** Set once dropped; its copies stop on their next tick. */
+        /** Set once dropped; its sounds stop on their next tick. */
         boolean done;
         /** 0..1; climbs while wanted, falls once not. */
         float fade;
-        float volume;
-        int ticksToNextCopy;
+        float accentVolume;
+        float noteVolume;
+        int ticks;
+        boolean accentStarted;
         double x, y, z;
 
-        Hum(NpcEntity druid, ClientLevel level, Kind kind) {
+        Hum(NpcEntity druid, ClientLevel level, Kind kind, Kept kept) {
             this.druidId = druid.getUUID();
             this.entityId = druid.getId();
             this.level = level;
             this.kind = kind;
+            this.kept = kept;
             follow(druid);
         }
 
-        /** One tick; false once it has faded out or the druid is gone. */
-        boolean tick(Minecraft minecraft, ClientLevel current, LocalPlayer player) {
+        /**
+         * One tick; false once it has faded out or the druid is gone.
+         *
+         * @param mayStart no other druid heard here is mid-phrase
+         */
+        boolean tick(Minecraft minecraft, ClientLevel current, LocalPlayer player, boolean mayStart) {
             Entity entity = level.getEntity(entityId);
             if (current != level || !(entity instanceof NpcEntity druid) || !druid.isAlive()
                     || !druid.getUUID().equals(druidId)) {
@@ -187,20 +231,34 @@ public final class DruidCastSound {
             follow(druid);
             boolean wanted = chosen && isHumming(druid) && druid.getDruidCast() == kind.cast
                     && druid.distanceToSqr(player) <= STOP_RANGE * STOP_RANGE;
-            // A one-tick blip in the flag only dips the hum; it does not restart it.
+            // A one-tick blip in the flag only dips the hum and holds the tune
+            // back a tick; it does not restart either.
             if (wanted) {
                 fade = Math.min(1.0f, fade + 1.0f / FADE_IN_TICKS);
             } else {
                 fade -= 1.0f / FADE_OUT_TICKS;
                 if (fade <= 0.0f) return false;
             }
-            volume = kind.percent.getAsInt() / 100.0f * fade;
-            if (--ticksToNextCopy <= 0) {
-                // One copy on repeat never needs a next one.
-                ticksToNextCopy = kind.copyTicks > 0 ? kind.copyTicks : Integer.MAX_VALUE;
-                minecraft.getSoundManager().play(new Copy(this));
+            ticks++;
+            accentVolume = kind.percent.getAsInt() / 100.0f * fade * accentShape(ticks);
+            noteVolume = DruidSounds.tunePercent() / 100.0f * fade;
+            if (!accentStarted) {
+                accentStarted = true;
+                // Once per job, at its start; none if the volume is set to 0.
+                if (kind.percent.getAsInt() > 0) minecraft.getSoundManager().play(new Accent(this));
+            }
+            kept.heardAt = current.getGameTime();
+            DruidTune.Note note = kept.singer.tick(wanted, mayStart);
+            if (note != null && noteVolume > 0.0f) {
+                minecraft.getSoundManager().play(new Sung(this, note, kept.singer.voiceSeed()));
             }
             return true;
+        }
+
+        /** Dropped: its sounds stop, and a phrase cut off here is not picked up again on the next job. */
+        void drop() {
+            done = true;
+            kept.singer.interrupt();
         }
 
         void follow(NpcEntity druid) {
@@ -210,14 +268,28 @@ public final class DruidCastSound {
         }
     }
 
-    /** One play-through of the file (or the file on repeat), following its hum; ends when the hum is dropped. */
-    private static final class Copy extends AbstractTickableSoundInstance {
+    /** The magic sound's level over its life: full, then down to nothing by {@link #ACCENT_TICKS}. */
+    private static float accentShape(int ticks) {
+        if (ticks <= ACCENT_HOLD_TICKS) return 1.0f;
+        return Math.max(0.0f, 1.0f - (ticks - ACCENT_HOLD_TICKS) / (float) (ACCENT_TICKS - ACCENT_HOLD_TICKS));
+    }
+
+    private static SoundEvent voice(DruidTune.Voice voice) {
+        return switch (voice) {
+            case HMM -> SoundEvents.VILLAGER_AMBIENT;
+            case HUH -> SoundEvents.VILLAGER_TRADE;
+            case YES -> SoundEvents.VILLAGER_YES;
+        };
+    }
+
+    /** The job's magic sound, once, following its hum; ends when faded out or the hum is dropped. */
+    private static final class Accent extends AbstractTickableSoundInstance {
         private final Hum hum;
 
-        Copy(Hum hum) {
+        Accent(Hum hum) {
             super(hum.kind.sound.get(), SoundSource.NEUTRAL, RandomSource.create());
             this.hum = hum;
-            this.looping = hum.kind.copyTicks <= 0;
+            this.looping = false;
             this.delay = 0;
             copyHum();
         }
@@ -229,7 +301,7 @@ public final class DruidCastSound {
 
         @Override
         public void tick() {
-            if (hum.done) {
+            if (hum.done || hum.ticks >= ACCENT_TICKS) {
                 stop();
                 return;
             }
@@ -240,7 +312,44 @@ public final class DruidCastSound {
             x = hum.x;
             y = hum.y;
             z = hum.z;
-            volume = hum.volume;
+            volume = hum.accentVolume;
+        }
+    }
+
+    /**
+     * One hummed note: a villager voice at the note's pitch, faded out once
+     * the note's time is up. Every note of a phrase is seeded alike, so all
+     * of them pick the same recording of their voice.
+     */
+    private static final class Sung extends AbstractTickableSoundInstance {
+        private final Hum hum;
+        private final int length;
+        private int age;
+
+        Sung(Hum hum, DruidTune.Note note, long voiceSeed) {
+            super(voice(note.voice()), SoundSource.NEUTRAL, RandomSource.create(voiceSeed));
+            this.hum = hum;
+            this.length = note.ticks();
+            this.pitch = note.pitch();
+            this.looping = false;
+            this.delay = 0;
+            copyHum(1.0f);
+        }
+
+        @Override
+        public void tick() {
+            if (hum.done || ++age >= length + NOTE_TAIL_TICKS) {
+                stop();
+                return;
+            }
+            copyHum(age < length ? 1.0f : 1.0f - (age - length + 1) / (float) (NOTE_TAIL_TICKS + 1));
+        }
+
+        private void copyHum(float tail) {
+            x = hum.x;
+            y = hum.y;
+            z = hum.z;
+            volume = hum.noteVolume * tail;
         }
     }
 }

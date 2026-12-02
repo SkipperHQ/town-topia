@@ -53,11 +53,17 @@ public final class FetchFoodActivity extends FetchFromStorageActivity {
         return true;
     }
 
-    /** Fill the reserve up to the target rather than adding a fixed handful on top. */
+    /**
+     * Fill the reserve up to the target rather than adding a fixed handful on top, and
+     * only a fair share of it while the shelves are short (StorageSupplyRestocker.fairFoodTarget):
+     * this one-chest fallback used to take a full 16 past the share the restock had just kept to.
+     */
     @Override
     protected int amountToTake(Context ctx) {
-        return Math.max(1, ProfessionSupplyRules.FOOD_TARGET
-                - StorageSupplyRestocker.countCarriedFood(ctx));
+        int target = storage != null
+                ? StorageSupplyRestocker.fairFoodTarget(ctx, storage)
+                : ProfessionSupplyRules.FOOD_TARGET;
+        return Math.max(1, target - StorageSupplyRestocker.countCarriedFood(ctx));
     }
 
     @Override

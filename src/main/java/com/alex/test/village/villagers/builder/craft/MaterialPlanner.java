@@ -197,6 +197,49 @@ public final class MaterialPlanner {
                 Collections.unmodifiableMap(best.fuelTaken), Collections.unmodifiableMap(leftover), why);
     }
 
+    // =========================================================================
+    // Made from one block (stairs, slabs)
+    // =========================================================================
+
+    /**
+     * The items {@code item} can be made of alone at {@code stations}, best way first: stairs from
+     * their block, slabs too, and at a stonecutter also from the block that block is cut from.
+     * No furnace recipes (those take fuel as well).
+     */
+    public static List<String> bases(Book book, Stations stations, String item) {
+        List<String> out = new ArrayList<>();
+        for (Recipe way : ways(book, item)) {
+            if (way.kind() == Kind.SMELT || !stations.has(way.kind()) || way.slots().isEmpty()) continue;
+            for (String base : way.slots().get(0)) {
+                if (!out.contains(base) && way.slots().stream().allMatch(slot -> slot.contains(base))) out.add(base);
+            }
+        }
+        return out;
+    }
+
+    /** The way {@link #plan} would make {@code item} of {@code base} alone at {@code stations}, or null. */
+    public static Recipe baseWay(Book book, Stations stations, String item, String base) {
+        for (Recipe way : ways(book, item)) {
+            if (way.kind() == Kind.SMELT || !stations.has(way.kind()) || way.slots().isEmpty() || way.count() <= 0) {
+                continue;
+            }
+            if (way.slots().stream().allMatch(slot -> slot.contains(base))) return way;
+        }
+        return null;
+    }
+
+    /**
+     * How many {@code base} make {@code wanted} of {@code item} by {@link #baseWay}: vanilla stairs
+     * take 6 for 4 at the table and 1 for 1 at the stonecutter, slabs 3 for 6 and 1 for 2. 0 when
+     * there is no such way or none are wanted.
+     */
+    public static int baseFor(Book book, Stations stations, String item, String base, int wanted) {
+        Recipe way = wanted <= 0 ? null : baseWay(book, stations, item, base);
+        if (way == null) return 0;
+        int runs = (wanted + way.count() - 1) / way.count();
+        return runs * way.slots().size();
+    }
+
     /** The ways to make {@code item}, best first: cut, craft, smelt, then fewest items in per item out. */
     static List<Recipe> ways(Book book, String item) {
         List<Recipe> ways = new ArrayList<>(book.recipesFor(item));

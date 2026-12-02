@@ -206,7 +206,7 @@ public final class VillageDamageAlerts {
 
     /**
      * A player the owner listed as Hostile came inside the village (village claims round 11a): "Bob (hostile)
-     * entered Anna's village". Everyone in town hears it, and the owner and Officers wherever they are; never
+     * entered Oakvale" (or "the Village of Evergreen" before it is named). Everyone in town hears it, and the owner and Officers wherever they are; never
      * the Hostile player. {@code HostileWatch} spaces the lines out.
      */
     public static void announceHostileEntered(VillageManager manager, ServerLevel level, ServerPlayer hostile) {
@@ -221,9 +221,10 @@ public final class VillageDamageAlerts {
         audience.remove(hostile);
         if (audience.isEmpty()) return;
         send(audience, alerts -> alerts.hearsImportant(), () -> line(level, MARK_WARNING, ChatFormatting.RED,
-                gray(Tr.c("chat.dynamicvillages.alert.hostile_entered", "%1$s (hostile) entered %2$s's village",
+                gray(Tr.c("chat.dynamicvillages.alert.hostile_entered", "%1$s (hostile) entered %2$s",
                         Component.literal(hostile.getGameProfile().getName()).withStyle(ChatFormatting.YELLOW),
-                        claim.ownerName())), hostile.blockPosition()));
+                        com.alex.test.village.names.VillageNames.get(manager,
+                                com.alex.test.village.names.VillageNames.Form.IN_SENTENCE))), hostile.blockPosition()));
     }
 
     /** A guard ran to the village bell and rang it for a raid nobody had warned the village of. */
@@ -425,7 +426,7 @@ public final class VillageDamageAlerts {
     }
 
     /** Players standing inside this town (not a neighbouring one), in its level. */
-    static List<ServerPlayer> playersInsideTown(VillageManager manager, ServerLevel level) {
+    public static List<ServerPlayer> playersInsideTown(VillageManager manager, ServerLevel level) {
         if (manager.getLevel() != level) return List.of();
 
         VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());

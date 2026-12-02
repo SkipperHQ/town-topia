@@ -25,13 +25,34 @@ public record MayorStatsSnapshot(
         /** Village rule: a lookout's alarm ends once the village is clear of monsters. */
         boolean towerAlarmEndsWhenClear,
         /** Village rules and Professions: how the defenders split up to fight. */
-        com.alex.test.village.DefenderTeamRules defenderTeams
+        com.alex.test.village.DefenderTeamRules defenderTeams,
+        /** For the Overview tab: what needs sorting out and the raid record. */
+        OverviewFacts overview
 ) {
+    /**
+     * The Overview tab's numbers: villagers with no bed, villagers hungry enough to lose wellbeing
+     * ({@code HungerSystem.LOW_HUNGER_WELLBEING_THRESHOLD}), and raids won and lost over the village's life.
+     */
+    public record OverviewFacts(int homeless, int hungry, int raidsWon, int raidsLost) {
+        public static final OverviewFacts NONE = new OverviewFacts(0, 0, 0, 0);
+
+        void write(RegistryFriendlyByteBuf buffer) {
+            buffer.writeVarInt(homeless);
+            buffer.writeVarInt(hungry);
+            buffer.writeVarInt(raidsWon);
+            buffer.writeVarInt(raidsLost);
+        }
+
+        static OverviewFacts read(RegistryFriendlyByteBuf buffer) {
+            return new OverviewFacts(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt());
+        }
+    }
+
     public static final MayorStatsSnapshot EMPTY =
             new MayorStatsSnapshot(0, List.of(), List.of(), 0, List.of(), 0, List.of(), true,
                     MinerSettingsSchema.DEFAULT_SIDE_BRANCH_DISTANCE,
                     com.alex.test.village.VillageRules.PlayerHurtBell.DEFAULT.ordinal(), true,
-                    com.alex.test.village.DefenderTeamRules.DEFAULT);
+                    com.alex.test.village.DefenderTeamRules.DEFAULT, OverviewFacts.NONE);
 
     public void write(RegistryFriendlyByteBuf buffer) {
         buffer.writeVarInt(buildingCount);
@@ -46,6 +67,7 @@ public record MayorStatsSnapshot(
         buffer.writeVarInt(playerHurtBell);
         buffer.writeBoolean(towerAlarmEndsWhenClear);
         defenderTeams.write(buffer);
+        overview.write(buffer);
     }
 
     public static MayorStatsSnapshot read(RegistryFriendlyByteBuf buffer) {
@@ -65,10 +87,11 @@ public record MayorStatsSnapshot(
         int playerHurtBell = buffer.readVarInt();
         boolean towerAlarmEndsWhenClear = buffer.readBoolean();
         com.alex.test.village.DefenderTeamRules defenderTeams = com.alex.test.village.DefenderTeamRules.read(buffer);
+        OverviewFacts overview = OverviewFacts.read(buffer);
         return new MayorStatsSnapshot(
                 buildingCount, List.copyOf(buildings), List.copyOf(buildingInstances),
                 villagerCount, List.copyOf(villagers),
                 villageSize, List.copyOf(offers), birthsEnabled,
-                minerSideBranchDistance, playerHurtBell, towerAlarmEndsWhenClear, defenderTeams);
+                minerSideBranchDistance, playerHurtBell, towerAlarmEndsWhenClear, defenderTeams, overview);
     }
 }

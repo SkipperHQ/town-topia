@@ -52,6 +52,7 @@ public final class VillageClaims {
         if (claim.isOwner(player.getUUID())) return ClaimResult.ALREADY_YOURS;
         if (claim.hasOwner()) return ClaimResult.TAKEN;
         claim.setOwner(player.getUUID(), player.getGameProfile().getName());
+        com.alex.test.village.names.VillageNames.noteFounded(village);
         village.markPersistentDataDirty();
         LOGGER.info("[Claims] Village {} claimed at the Mayor by {}.",
                 village.getVillageId().toString().substring(0, 8), player.getGameProfile().getName());

@@ -65,8 +65,11 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         }
     }
 
-    /** Another village whose square shows on the map: its owner's name ("" for none) and whether it is paused. */
-    public record Neighbour(Square square, String ownerName, boolean paused) {}
+    /**
+     * Another village whose square shows on the map: its name as a title ("" when it has none of its own),
+     * its owner's name ("" for none) and whether it is paused.
+     */
+    public record Neighbour(Square square, String villageName, String ownerName, boolean paused) {}
 
     /** A player the owner listed (round 4), never the owner. */
     public record Person(UUID id, String name, ClaimRank rank) {}
@@ -108,7 +111,10 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
                     || !other.getLevel().dimension().equals(level.dimension())) continue;
             Square theirs = Square.of(other.landChunks());
             if (theirs == null || !theirs.overlaps(view)) continue;
-            neighbours.add(new Neighbour(theirs, other.claim().ownerName(),
+            String name = com.alex.test.village.names.VillageNames.hasCustomName(other)
+                    ? com.alex.test.village.names.VillageNames.plain(other, com.alex.test.village.names.VillageNames.Form.TITLE)
+                    : "";
+            neighbours.add(new Neighbour(theirs, name, other.claim().ownerName(),
                     registry.isVillageInactive(other.getVillageId())));
             if (neighbours.size() >= MAX_NEIGHBOURS) break;
         }
@@ -130,6 +136,7 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         buf.writeVarInt(neighbours.size());
         for (Neighbour neighbour : neighbours) {
             neighbour.square().write(buf);
+            buf.writeUtf(neighbour.villageName());
             buf.writeUtf(neighbour.ownerName());
             buf.writeBoolean(neighbour.paused());
         }
@@ -152,7 +159,7 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         int count = buf.readVarInt();
         List<Neighbour> neighbours = new ArrayList<>(Math.min(count, MAX_NEIGHBOURS));
         for (int i = 0; i < count; i++) {
-            neighbours.add(new Neighbour(Square.read(buf), buf.readUtf(), buf.readBoolean()));
+            neighbours.add(new Neighbour(Square.read(buf), buf.readUtf(), buf.readUtf(), buf.readBoolean()));
         }
         int peopleCount = buf.readVarInt();
         List<Person> people = new ArrayList<>(Math.min(peopleCount, VillageClaim.MAX_MEMBERS));

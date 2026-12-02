@@ -114,6 +114,8 @@ public final class TownStatsService {
         }
 
         List<VillagerStatsEntry> villagers = new ArrayList<>();
+        int homeless = 0;
+        int hungry = 0;
         for (VillagerModel model : manager.getVillagers()) {
             var npc = model.puppet();
             if (npc != null && (!npc.isAlive() || npc.isRemoved())) continue;
@@ -126,6 +128,8 @@ public final class TownStatsService {
             BlockPos bed = manager.getAssignedBed(model.npcId);
             String home = homeForBed(manager.getAssignedBedBuilding(model.npcId));
             String bedDescription = bed == null ? "Not claimed" : position(bed);
+            if (bed == null) homeless++;
+            if (npc != null && needs.hunger < com.alex.test.village.stats.HungerSystem.LOW_HUNGER_WELLBEING_THRESHOLD) hungry++;
 
             villagers.add(new VillagerStatsEntry(
                     model.npcId,
@@ -161,7 +165,9 @@ public final class TownStatsService {
                 manager.minerSideBranchDistance(),
                 manager.rules().playerHurtBell().ordinal(),
                 manager.rules().towerAlarmEndsWhenClear(),
-                manager.rules().defenderTeams());
+                manager.rules().defenderTeams(),
+                new MayorStatsSnapshot.OverviewFacts(homeless, hungry,
+                        manager.raids().raidsWon(), manager.raids().raidsLost()));
     }
 
     /**

@@ -271,6 +271,8 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.ClaimLock.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.LandGuard.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.HostileWatch.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.names.VillageNameSync.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.names.VillageWelcome.class);
         NeoForge.EVENT_BUS.register(com.alex.test.command.ConsoleChatRelay.class);
         NeoForge.EVENT_BUS.register(com.alex.test.command.SpawnedVillagers.class);
         // Automated-testing kit: /vtest commands plus the behaviour timeline sampler.
@@ -336,5 +338,6 @@ public class DynamicVillages {
         com.alex.test.command.PianoOwnerCommand.register(event.getDispatcher()); // development runs only
         TestCommands.register(event.getDispatcher());
         com.alex.test.village.villagers.teacher.SchoolCommands.register(event.getDispatcher());
+        com.alex.test.command.VillageNameCommands.register(event.getDispatcher());
     }
 }

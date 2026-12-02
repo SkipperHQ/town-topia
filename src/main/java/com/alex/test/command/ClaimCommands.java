@@ -110,6 +110,7 @@ public final class ClaimCommands {
         }
         GameProfile profile = profiles.iterator().next();
         village.claim().setOwner(profile.getId(), profile.getName());
+        com.alex.test.village.names.VillageNames.noteFounded(village);
         village.markPersistentDataDirty();
         source.sendSuccess(() -> Component.literal(profile.getName() + " now owns village "
                 + shortId(village) + "."), true);
@@ -135,11 +136,16 @@ public final class ClaimCommands {
         return 1;
     }
 
-    /** "Village 1a2b3c4d, Town Hall at 10, 64, -20: owned by Anna" (paused / no owner yet as they apply). */
+    /**
+     * "Village 1a2b3c4d "Oakvale", Town Hall at 10, 64, -20: owned by Anna" (paused and no owner yet as they
+     * apply; a village not named by its owner shows its first name, "Village of Evergreen").
+     */
     private static String describe(VillageManager village, VillageManagerRegistry registry) {
         BlockPos hall = village.getBellPos();
         VillageClaim claim = village.claim();
-        return "Village " + shortId(village) + ", Town Hall at " + hall.getX() + ", " + hall.getY() + ", "
+        String name = com.alex.test.village.names.VillageNames.plain(village,
+                com.alex.test.village.names.VillageNames.Form.TITLE);
+        return "Village " + shortId(village) + " \"" + name + "\", Town Hall at " + hall.getX() + ", " + hall.getY() + ", "
                 + hall.getZ() + (registry.isVillageInactive(village.getVillageId()) ? " (paused)" : "") + ": "
                 + (claim.hasOwner() ? "owned by " + claim.ownerName() : "no owner yet");
     }

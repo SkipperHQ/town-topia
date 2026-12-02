@@ -49,7 +49,7 @@ public final class ClientConfig {
             BUILDER
                     .comment(
                             "Which set of villager skins you see.",
-                            "CLASSIC: \"Victorian English\" on the Theme tab. Farmers, guards, archers,",
+                            "CLASSIC: \"Victorian English\" on Mayor > Settings > Theme. Farmers, guards, archers,",
                             "lumberjacks, the Mayor and nomads in Victorian English clothes; other jobs keep their first look.",
                             "LONDON: \"Victorian London\": every job in sooty, foggy London dress, with its own 3D pieces.",
                             "MODERN: bright skins in today's clothes, by @Mello, the default.",
@@ -94,7 +94,19 @@ public final class ClientConfig {
                             "Only you see it.")
                     .define("showTips", true);
 
+    private static final ModConfigSpec.BooleanValue SHOW_VILLAGE_WELCOME =
+            BUILDER
+                    .comment(
+                            "Show a village's name when you walk into it, and \"Leaving ...\" when you walk out.",
+                            "Only you see it.")
+                    .define("showVillageWelcome", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Whether this player sees village welcome and leaving lines; on until the config has loaded. */
+    public static boolean showVillageWelcome() {
+        return !SPEC.isLoaded() || SHOW_VILLAGE_WELCOME.get();
+    }
 
     private ClientConfig() {}
 

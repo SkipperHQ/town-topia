@@ -145,6 +145,30 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
         return peopleReplyName;
     }
 
+    /** The last rename answer (client): counts up with each, so the rename panel sees a new one. */
+    private int renameReplies;
+    private boolean renameDone;
+    private net.minecraft.network.chat.Component renameMessage = net.minecraft.network.chat.Component.empty();
+
+    public int renameReplies() {
+        return renameReplies;
+    }
+
+    public boolean renameDone() {
+        return renameDone;
+    }
+
+    public net.minecraft.network.chat.Component renameMessage() {
+        return renameMessage;
+    }
+
+    /** The server answered a rename: done or not, and the line to show. */
+    public void applyRenameReply(boolean done, net.minecraft.network.chat.Component message) {
+        renameDone = done;
+        renameMessage = message;
+        renameReplies++;
+    }
+
     /** The server answered a People change: the line to show, and the land and people as they are now. */
     public void applyPeopleResult(int reply, String name,
                                   @Nullable com.alex.test.village.claims.LandView land) {
@@ -219,7 +243,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(), enabled,
                 snapshot.minerSideBranchDistance(), snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams());
+                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams(), snapshot.overview());
     }
 
     public void setMinerSideBranchDistanceLocally(int distance) {
@@ -228,7 +252,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(),
                 snapshot.birthsEnabled(), distance, snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams());
+                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams(), snapshot.overview());
     }
 
     /** The two watchtower bell rules, on the client's copy, as with births. */
@@ -238,7 +262,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(),
                 snapshot.birthsEnabled(), snapshot.minerSideBranchDistance(), playerHurtBell,
-                towerAlarmEndsWhenClear, snapshot.defenderTeams());
+                towerAlarmEndsWhenClear, snapshot.defenderTeams(), snapshot.overview());
     }
 
     /** The defender team rules, on the client's copy, as with births. */
@@ -248,7 +272,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 snapshot.villageSize(), snapshot.offers(),
                 snapshot.birthsEnabled(), snapshot.minerSideBranchDistance(), snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), rules);
+                snapshot.towerAlarmEndsWhenClear(), rules, snapshot.overview());
     }
 
     /** Applies a purchase reply: new prices, new size, and a line to show. */
@@ -259,7 +283,7 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
                 snapshot.villagerCount(), snapshot.villagers(),
                 villageSize, offers, snapshot.birthsEnabled(),
                 snapshot.minerSideBranchDistance(), snapshot.playerHurtBell(),
-                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams());
+                snapshot.towerAlarmEndsWhenClear(), snapshot.defenderTeams(), snapshot.overview());
         this.status = message;
         this.statusSuccess = success;
     }

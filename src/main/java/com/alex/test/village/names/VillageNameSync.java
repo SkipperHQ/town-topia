@@ -1,0 +1,130 @@
+package com.alex.test.village.names;
+
+import com.alex.test.DynamicVillages;
+import com.alex.test.village.VillageManager;
+import com.alex.test.village.VillageManagerRegistry;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Every village's name, sent to every player's game: at login, and again whenever one changes (a rename, a
+ * new owner, a new village, another mod's style). Already written out on the server, so a game never has to
+ * ask: the Mayor's title and rename panel read it, and other mods' screens may too ({@code ClientVillageNames}).
+ * Worked out again every {@link #CHECK_TICKS}, and the next tick after {@link #markChanged}; sent only when
+ * something differs.
+ */
+public final class VillageNameSync {
+
+    private static final int CHECK_TICKS = 100;
+    /** More than this many villages are not sent (a game only needs the ones near it, and this is plenty). */
+    private static final int MAX_SENT = 4096;
+
+    private static volatile boolean changed = true;
+    private static List<Entry> last = List.of();
+
+    private VillageNameSync() {}
+
+    /**
+     * One village: the name the owner gave it ("" for none), and its name as a title and inside a sentence
+     * (written by any formatter, or the owner's default when it has no name), and when a player first claimed
+     * or founded it (real-life ms since 1970, 0 for not yet).
+     */
+    public record Entry(UUID villageId, String name, Component title, Component inSentence, long foundedAt) {
+        public boolean custom() {
+            return !name.isEmpty();
+        }
+    }
+
+    public static void markChanged() {
+        changed = true;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (!changed && server.getTickCount() % CHECK_TICKS != 0) return;
+        changed = false;
+        List<Entry> now = entries(server);
+        if (now.equals(last)) return;
+        last = now;
+        PacketDistributor.sendToAllPlayers(new Names(now));
+    }
+
+    @SubscribeEvent
+    public static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        List<Entry> now = entries(player.server);
+        last = now;
+        PacketDistributor.sendToPlayer(player, new Names(now));
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        last = List.of();
+        changed = true;
+    }
+
+    private static List<Entry> entries(MinecraftServer server) {
+        List<Entry> out = new ArrayList<>();
+        for (VillageManager village : VillageManagerRegistry.get(server).all()) {
+            if (out.size() >= MAX_SENT) break;
+            // Owned before founding dates were kept: its count starts now.
+            if (village.claim().hasOwner()) VillageNames.noteFounded(village);
+            out.add(new Entry(village.getVillageId(), VillageNames.customName(village),
+                    VillageNames.get(village, VillageNames.Form.TITLE),
+                    VillageNames.get(village, VillageNames.Form.IN_SENTENCE), VillageNames.foundedAt(village)));
+        }
+        return List.copyOf(out);
+    }
+
+    /** The whole list; the game replaces what it had. */
+    public record Names(List<Entry> entries) implements CustomPacketPayload {
+        public static final Type<Names> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(
+                DynamicVillages.MODID, "village_names"));
+        private static final StreamCodec<RegistryFriendlyByteBuf, Component> TEXT = ComponentSerialization.TRUSTED_STREAM_CODEC;
+        public static final StreamCodec<RegistryFriendlyByteBuf, Names> CODEC = new StreamCodec<>() {
+            @Override
+            public Names decode(RegistryFriendlyByteBuf buffer) {
+                int count = Math.min(buffer.readVarInt(), MAX_SENT);
+                List<Entry> entries = new ArrayList<>(count);
+                for (int i = 0; i < count; i++) {
+                    entries.add(new Entry(buffer.readUUID(), buffer.readUtf(VillageNames.MAX_LENGTH * 4),
+                            TEXT.decode(buffer), TEXT.decode(buffer), buffer.readVarLong()));
+                }
+                return new Names(List.copyOf(entries));
+            }
+
+            @Override
+            public void encode(RegistryFriendlyByteBuf buffer, Names payload) {
+                buffer.writeVarInt(payload.entries().size());
+                for (Entry entry : payload.entries()) {
+                    buffer.writeUUID(entry.villageId());
+                    buffer.writeUtf(entry.name(), VillageNames.MAX_LENGTH * 4);
+                    TEXT.encode(buffer, entry.title());
+                    TEXT.encode(buffer, entry.inSentence());
+                    buffer.writeVarLong(entry.foundedAt());
+                }
+            }
+        };
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+}

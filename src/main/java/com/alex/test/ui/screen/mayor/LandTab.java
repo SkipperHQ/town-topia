@@ -380,6 +380,9 @@ final class LandTab extends MayorPart {
             LandView.Neighbour neighbour = neighbourAt(land, chunkX, chunkZ);
             if (neighbour != null) {
                 lines.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.land.tip_other", "Another village's land")));
+                if (!neighbour.villageName().isEmpty()) {
+                    lines.add(Component.literal(neighbour.villageName()).withStyle(ChatFormatting.YELLOW));
+                }
                 lines.add(ownerLine(neighbour.ownerName()));
                 if (neighbour.paused()) lines.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.land.tip_paused",
                         "Paused: its Town Hall token is out")).withStyle(ChatFormatting.GRAY));

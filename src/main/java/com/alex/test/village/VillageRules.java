@@ -62,6 +62,9 @@ public final class VillageRules {
     private static final String TAG_RAID_STATE = "raidState";
     private static final String TAG_DEFENDER_TEAMS = "defenderTeams";
     private static final String TAG_VILLAGE_LOG = "villageLog";
+    private static final String TAG_NAME = "name";
+    private static final String TAG_GENERATED_NAME = "generatedName";
+    private static final String TAG_FOUNDED_AT = "foundedAt";
 
     private PlayerHurtBell playerHurtBell = PlayerHurtBell.DEFAULT;
     private boolean towerAlarmEndsWhenClear = true;
@@ -77,6 +80,51 @@ public final class VillageRules {
     private CompoundTag raidState = new CompoundTag();
     /** What happened in the village (Mayor > Village Log). */
     private final VillageLog log = new VillageLog();
+    /**
+     * The name the owner gave the village, "" for none ({@link com.alex.test.village.names.VillageNames}). Kept
+     * here so it stays with the village when it changes hands, loses its owner or pauses.
+     */
+    private String name = "";
+
+    public String name() {
+        return name;
+    }
+
+    /** Only through {@link com.alex.test.village.names.VillageNames#rename}, which checks the name first. */
+    public void setName(@Nullable String value) {
+        name = value == null ? "" : value;
+    }
+
+    /**
+     * The name the village was given when it was founded ("Evergreen", shown as "Village of Evergreen") and
+     * goes by until the owner names it; a reset goes back to it. "" until one is made (older saves get theirs
+     * the first time the name is needed).
+     */
+    private String generatedName = "";
+
+    public String generatedName() {
+        return generatedName;
+    }
+
+    /** Only through {@link com.alex.test.village.names.VillageNames}, which makes sure no other village has it. */
+    public void setGeneratedName(@Nullable String value) {
+        generatedName = value == null ? "" : value;
+    }
+
+    /**
+     * When a player first claimed the village or founded it with a Town Hall token, as real-life time (ms since
+     * 1970); 0 until then. Not when the world made it, and never reset, so a village given up and claimed again
+     * keeps its first date ({@link com.alex.test.village.names.VillageNames#noteFounded}).
+     */
+    private long foundedAt;
+
+    public long foundedAt() {
+        return foundedAt;
+    }
+
+    public void setFoundedAt(long value) {
+        foundedAt = Math.max(0L, value);
+    }
 
     public VillageLog log() {
         return log;
@@ -147,6 +195,9 @@ public final class VillageRules {
         if (!raidState.isEmpty()) tag.put(TAG_RAID_STATE, raidState.copy());
         tag.put(TAG_DEFENDER_TEAMS, defenderTeams.save());
         if (!log.isEmpty()) tag.put(TAG_VILLAGE_LOG, log.save());
+        if (!name.isEmpty()) tag.putString(TAG_NAME, name);
+        if (!generatedName.isEmpty()) tag.putString(TAG_GENERATED_NAME, generatedName);
+        if (foundedAt > 0) tag.putLong(TAG_FOUNDED_AT, foundedAt);
         return tag;
     }
 
@@ -174,5 +225,19 @@ public final class VillageRules {
         raidState = tag.contains(TAG_RAID_STATE, net.minecraft.nbt.Tag.TAG_COMPOUND)
                 ? tag.getCompound(TAG_RAID_STATE).copy() : new CompoundTag();
         log.load(tag.contains(TAG_VILLAGE_LOG, net.minecraft.nbt.Tag.TAG_COMPOUND) ? tag.getCompound(TAG_VILLAGE_LOG) : null);
+        // Older saves have none: the village goes by its owner's name.
+        name = tag.getString(TAG_NAME);
+        generatedName = tag.getString(TAG_GENERATED_NAME);
+        foundedAt = Math.max(0L, tag.getLong(TAG_FOUNDED_AT));
+    }
+
+    /** The name in saved rules, for a village whose dimension has not loaded yet; "" for none. */
+    public static String savedName(@Nullable CompoundTag tag) {
+        return tag == null ? "" : tag.getString(TAG_NAME);
+    }
+
+    /** The generated name in saved rules, as {@link #savedName}. */
+    public static String savedGeneratedName(@Nullable CompoundTag tag) {
+        return tag == null ? "" : tag.getString(TAG_GENERATED_NAME);
     }
 }

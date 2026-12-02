@@ -32,16 +32,16 @@ import static com.alex.test.ui.screen.mayor.MayorLook.*;
 /**
  * Minecraft-style village management screen opened by the Mayor. This file is the window: its frame,
  * title, Wiki button and tabs, fitting a small screen, and handing drawing, clicks and scrolling to the
- * open tab ({@link InfoTab}, {@link ShopTab}, {@link SettingsTab}, {@link ThemeTab}, {@link PerformanceTab},
+ * open tab ({@link InfoTab}, {@link ShopTab}, {@link SettingsTab} with its Theme and Performance sections,
  * {@link LogTab}, {@link LandTab}).
  */
 public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMenu> {
 
     /** The tabs along the top, in their order; a player sees {@link #tabs} of them. */
-    enum Tab { INFO, SHOP, SETTINGS, LAND, THEME, PERFORMANCE, LOG }
+    enum Tab { OVERVIEW, INFO, SHOP, SETTINGS, LAND, LOG }
 
     /** What the body shows right now; each fits a small screen its own way. */
-    enum Page { BUILDINGS, BUILDING_DETAIL, VILLAGERS, VILLAGER_DETAIL, SHOP, RULES, PROFESSIONS, MINER, LAND, THEME, THEME_SET, PERFORMANCE, LOG, WIKI }
+    enum Page { OVERVIEW, BUILDINGS, BUILDING_DETAIL, VILLAGERS, VILLAGER_DETAIL, SHOP, RULES, PROFESSIONS, MINER, LAND, THEME, THEME_SET, PERFORMANCE, LOG, WIKI }
 
     /** Set by the house screen's "Back to Mayor", so the Mayor reopens on that house. */
     private record ReturnTarget(int mayorId, java.util.UUID buildingId, long madeAt) {}
@@ -81,9 +81,9 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         return w - w % 2;
     }
 
-    /** The Theme tab and a set's page are wider than the other tabs. */
+    /** Settings > Theme and a set's page are wider than the other tabs. */
     private boolean themeWide() {
-        return tab == Tab.THEME || themeSet.isOpen();
+        return (tab == Tab.SETTINGS && settings.section() == SettingsTab.Section.THEME) || themeSet.isOpen();
     }
 
     private static final int TAB_Y = 24;
@@ -110,11 +110,12 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     private static final int TIP_BORDER = 4;
     private static final int TIP_MOUSE_GAP = 12;
 
-    private Tab tab = Tab.INFO;
+    private Tab tab = Tab.OVERVIEW;
     /** The tabs this player sees, in row order (Info always first); see {@link #visibleTabs}. */
     private List<Tab> tabs;
     /** {@code menu.landChanges()} when {@link #tabs} was last worked out: a People answer can change the rank. */
     private int tabsLandChanges;
+    private final OverviewTab overview;
     private final InfoTab info;
     private final ShopTab shop;
     private final SettingsTab settings;
@@ -144,12 +145,16 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     /** While true the Wiki view has the whole window and the tabs are hidden. */
     private boolean wikiOpen;
     private WikiPanel wiki;
+    /** Village rules > Name > Rename: while open it has the whole window, as the Wiki view. */
+    private final VillageRenamePanel rename;
+    private EditBox renameBox;
 
     public MayorStatsScreen(MayorStatsMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = MIN_WIDTH;
         imageHeight = HEIGHT;
         inventoryLabelY = 1000;
+        overview = new OverviewTab(this);
         info = new InfoTab(this);
         shop = new ShopTab(this);
         settings = new SettingsTab(this);
@@ -158,6 +163,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         performance = new PerformanceTab(this);
         logTab = new LogTab(this);
         land = new LandTab(this);
+        rename = new VillageRenamePanel(menu, net.minecraft.client.Minecraft.getInstance().font);
         tabs = visibleTabs(menu);
         scrollLists = List.of(info.buildings().list, info.buildings().detail, info.villagers().list,
                 shop.list, settings.professions().list, logTab.list, land.peopleList);
@@ -184,6 +190,9 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         buildingSearch = addRenderableWidget(info.buildings().makeSearch());
         landNameBox = addRenderableWidget(land.makeNameBox());
         landNameBox.visible = false;
+        renameBox = addRenderableWidget(rename.makeBox(leftPos + CONTENT_X + 6, topPos + 56, innerW()));
+        if (rename.isOpen()) setFocused(renameBox);
+        if (tab == Tab.OVERVIEW) overview.opened();
 
         wiki = new WikiPanel(font, windowW, CONTENT_X);
 
@@ -235,6 +244,16 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         return scrolls ? innerW() - SHOP_SCROLLBAR_GAP - SHOP_SCROLLBAR_W : innerW();
     }
 
+    /** Settings > Theme (the screen keeps it: a skin set's page and the window width go by it). */
+    ThemeTab theme() {
+        return theme;
+    }
+
+    /** Settings > Performance. */
+    PerformanceTab performance() {
+        return performance;
+    }
+
     Tab tab() {
         return tab;
     }
@@ -269,6 +288,62 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     }
 
     /**
+     * Customise (the Overview's button, or Village rules > Name): the Overview tab with the Customise panel open,
+     * for the owner or an operator. Closing it leaves the Overview showing.
+     */
+    void openCustomise() {
+        if (!VillageRenamePanel.mayRename(menu)) return;
+        switchTab(Tab.OVERVIEW);
+        openRename();
+    }
+
+    /** Opens a tab as clicking it does (a card or link on the Overview). */
+    void switchTab(Tab target) {
+        if (!tabs.contains(target)) return;
+        boolean opened = target != tab;
+        tab = target;
+        draggingScrollbar = null;
+        if (opened) tabOpened();
+    }
+
+    /** Info with its Buildings or Villagers list showing (an Overview card or problem). */
+    void showInfo(InfoTab.Section section) {
+        switchTab(Tab.INFO);
+        info.showList(section);
+    }
+
+    /** Settings > Village rules > Raids (the Overview's Raids card). */
+    void showRaids() {
+        if (!tabs.contains(Tab.SETTINGS)) return;
+        switchTab(Tab.SETTINGS);
+        settings.showRaids();
+    }
+
+    /** A tab was just opened: those that ask the server ask at once. */
+    private void tabOpened() {
+        if (tab == Tab.OVERVIEW) overview.opened();
+        if (tab == Tab.SETTINGS) settings.opened();
+        if (tab == Tab.LOG) logTab.opened();
+        if (tab == Tab.LAND) land.opened();
+    }
+
+    /** The Customise panel itself (the name box and what other mods add). */
+    void openRename() {
+        if (!VillageRenamePanel.mayRename(menu)) return;
+        draggingScrollbar = null;
+        villagerSearch.setFocused(false);
+        buildingSearch.setFocused(false);
+        landNameBox.setFocused(false);
+        rename.open();
+        setFocused(renameBox);
+    }
+
+    private void closeRename() {
+        rename.close();
+        setFocused(null);
+    }
+
+    /**
      * Sets the scroll of the page shown now; call it after the click that opened that page. It also marks
      * this page as the one drawn last, so the next frame does not see a new page and reset the scroll to 0.
      */
@@ -283,6 +358,15 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        if (rename.isOpen() && (menu.pausedTownHall() != null || menu.unclaimed())) rename.close();
+        if (rename.isOpen()) {
+            villagerSearch.visible = false;
+            buildingSearch.visible = false;
+            landNameBox.visible = false;
+            rename.render(graphics, leftPos, topPos, windowW, frameHeight, mouseX, mouseY);
+            return;
+        }
+        renameBox.visible = false;
         // A village paused without its Town Hall token gets only the paused page.
         if (menu.pausedTownHall() != null) {
             villagerSearch.visible = false;
@@ -348,7 +432,13 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         graphics.fill(x + CONTENT_X, y + BODY_Y,
                 x + CONTENT_X + contentW(), y + bodyBottom(), PANEL_DARK);
 
-        graphics.drawString(font, Tr.s("screen.dynamicvillages.mayor.mayor_village_management", "Mayor - Village Management"), x + tabX(tabs.get(0)), y + 8, TEXT, false);
+        // The village's current name (its own, or the one it was founded with) in place of "Mayor", trimmed to
+        // end before the Wiki button. "Mayor" only until the server has sent the names.
+        Component named = com.alex.test.client.ClientVillageNames.title(menu.villageId());
+        String title = named != null
+                ? Tr.s("screen.dynamicvillages.mayor.named_village_management", "%s - Village Management", named.getString())
+                : Tr.s("screen.dynamicvillages.mayor.mayor_village_management", "Mayor - Village Management");
+        graphics.drawString(font, trim(title, wikiButtonX() - tabX(tabs.get(0)) - 6), x + tabX(tabs.get(0)), y + 8, TEXT, false);
         drawWikiButton(graphics, x, y, mouseX, mouseY);
         for (Tab target : tabs) drawTab(graphics, target, x + tabX(target), y + TAB_Y, mouseX, mouseY);
 
@@ -363,12 +453,11 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         }
         try {
             switch (tab) {
+                case OVERVIEW -> overview.render(graphics, mouseX, mouseY);
                 case INFO -> info.render(graphics, mouseX, mouseY);
                 case SHOP -> shop.render(graphics, mouseX, mouseY);
                 case SETTINGS -> settings.render(graphics, mouseX, mouseY);
-                case PERFORMANCE -> performance.render(graphics, mouseX, mouseY);
                 case LOG -> logTab.render(graphics, mouseX, mouseY);
-                case THEME -> theme.render(graphics, mouseX, mouseY);
                 case LAND -> land.render(graphics, mouseX, mouseY);
             }
         } finally {
@@ -391,11 +480,11 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Into or out of the Theme tab (or a set's page): the window takes its other width, centred again with its
+        // Into or out of Settings > Theme (or a set's page): the window takes its other width, centred again with its
         // search boxes, before it is drawn. As a game window resize does.
         if (windowWidthFor(width, themeWide()) != windowW) rebuildWidgets();
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (panelOnly()) return;
+        if (panelOnly() || rename.isOpen()) return;
         if (wikiOpen) {
             wiki.renderTooltip(graphics, leftPos, topPos, mouseX, mouseY);
             return;
@@ -524,7 +613,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         List<Tab> out = new java.util.ArrayList<>();
         for (Tab each : Tab.values()) {
             if (each == Tab.LAND && menu.land() == null) continue;
-            boolean lookOnly = each == Tab.INFO || each == Tab.LAND || each == Tab.LOG;
+            boolean lookOnly = each == Tab.OVERVIEW || each == Tab.INFO || each == Tab.LAND || each == Tab.LOG;
             if (everything || lookOnly || (each == Tab.SHOP && shop)) out.add(each);
         }
         return List.copyOf(out);
@@ -559,24 +648,22 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     private static String tabLabel(Tab target) {
         return switch (target) {
+            case OVERVIEW -> Tr.s("screen.dynamicvillages.mayor.tab.overview", "Overview");
             case INFO -> Tr.s("screen.dynamicvillages.mayor.tab.info", "Village Info");
             case SHOP -> Tr.s("screen.dynamicvillages.mayor.tab.shop", "Shop");
             case SETTINGS -> Tr.s("screen.dynamicvillages.mayor.tab.settings", "Settings");
             case LAND -> Tr.s("screen.dynamicvillages.mayor.tab.land", "Land");
-            case THEME -> Tr.s("screen.dynamicvillages.mayor.tab.theme", "Theme");
-            case PERFORMANCE -> Tr.s("screen.dynamicvillages.mayor.tab.performance", "Performance");
             case LOG -> Tr.s("screen.dynamicvillages.mayor.tab.log", "Village Log");
         };
     }
 
     private static Item tabIcon(Tab target) {
         return switch (target) {
+            case OVERVIEW -> Items.BELL;
             case INFO -> Items.WRITABLE_BOOK;
             case SHOP -> Items.EMERALD;
             case SETTINGS -> Items.COMPARATOR;
             case LAND -> Items.FILLED_MAP;
-            case THEME -> Items.PAINTING;
-            case PERFORMANCE -> Items.CLOCK;
             case LOG -> Items.LECTERN;
         };
     }
@@ -620,12 +707,11 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         if (wikiOpen) return Page.WIKI;
         if (themeSet.isOpen()) return Page.THEME_SET;
         return switch (tab) {
+            case OVERVIEW -> Page.OVERVIEW;
             case INFO -> info.page();
             case SHOP -> Page.SHOP;
             case SETTINGS -> settings.page();
-            case PERFORMANCE -> Page.PERFORMANCE;
             case LOG -> Page.LOG;
-            case THEME -> Page.THEME;
             case LAND -> Page.LAND;
         };
     }
@@ -655,7 +741,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
             case LOG -> logTab.listCut();
             case PROFESSIONS -> settings.professions().listCut();
             // The Wiki view, the Theme tab, a skin set's page and the Land map (its cells shrink) fit the shortest window.
-            case VILLAGER_DETAIL, RULES, MINER, LAND, THEME, THEME_SET, PERFORMANCE, WIKI -> need();
+            case OVERVIEW, VILLAGER_DETAIL, RULES, MINER, LAND, THEME, THEME_SET, PERFORMANCE, WIKI -> need();
         };
     }
 
@@ -672,6 +758,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     private int pageScrollMax() {
         int contentBottom = switch (page()) {
             case VILLAGER_DETAIL -> DETAIL_Y + info.villagers().cardH();
+            case OVERVIEW -> overview.pageBottom();
             case RULES -> settings.pageBottom();
             case MINER -> INFO_BOTTOM;
             case THEME -> theme.pageBottom();
@@ -686,7 +773,22 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     // ---------------------------------------------------------------------
 
     @Override
+    public boolean charTyped(char typed, int modifiers) {
+        if (rename.isOpen() && rename.sectionHasKeys()) return rename.sectionChar(typed, modifiers);
+        return super.charTyped(typed, modifiers);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (rename.isOpen()) {
+            // Esc goes back to the Overview; Enter saves the name; the rest is typing (in another mod's box while it
+            // has the keyboard).
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) closeRename();
+            else if (rename.sectionHasKeys()) rename.sectionKey(keyCode, scanCode, modifiers);
+            else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) rename.save();
+            else renameBox.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
         if (wikiOpen && !panelOnly()) {
             // Esc goes back to the village instead of closing the Mayor at once.
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -695,7 +797,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
             }
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
-        // Esc on a skin set's page goes back to the Theme tab, as from the Wiki view.
+        // Esc on a skin set's page goes back to Settings > Theme, as from the Wiki view.
         if (themeSet.isOpen() && !panelOnly() && keyCode == GLFW.GLFW_KEY_ESCAPE) {
             themeSet.close();
             return true;
@@ -721,6 +823,14 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (rename.isOpen()) {
+            if (button == 0) {
+                rename.mouseClicked(mouseX, mouseY, leftPos, topPos);
+                if (rename.isOpen() && !rename.sectionHasKeys()) setFocused(renameBox);
+                else setFocused(null);
+            }
+            return true;
+        }
         if (menu.pausedTownHall() != null) {
             return MayorPausedPanel.mouseClicked(menu, leftPos, topPos, windowW, mouseX, mouseY)
                     || super.mouseClicked(mouseX, mouseY, button);
@@ -777,20 +887,17 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
             boolean opened = clickedTab != tab;
             tab = clickedTab;
             draggingScrollbar = null;
-            if (opened && tab == Tab.PERFORMANCE) performance.opened();
-            if (opened && tab == Tab.LOG) logTab.opened();
-            if (opened && tab == Tab.LAND) land.opened();
+            if (opened) tabOpened();
             return true;
         }
 
         // The open tab first; what it does not use goes to the screen's widgets.
         boolean used = switch (tab) {
+            case OVERVIEW -> overview.mouseClicked(mouseX, mouseY, button);
             case INFO -> info.mouseClicked(mouseX, mouseY, button);
             case SHOP -> shop.mouseClicked(mouseX, mouseY);
             case SETTINGS -> settings.mouseClicked(mouseX, mouseY, button);
-            case PERFORMANCE -> performance.mouseClicked(mouseX, mouseY);
             case LOG -> logTab.mouseClicked(mouseX, mouseY);
-            case THEME -> theme.mouseClicked(mouseX, mouseY, button);
             case LAND -> land.mouseClicked(mouseX, mouseY);
         };
         return used || super.mouseClicked(mouseX, mouseY, button);
@@ -820,6 +927,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (rename.isOpen()) return true;
         if (wikiOpen) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         if (themeSet.isOpen()) {
             return themeSet.mouseScrolled(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -897,13 +1005,13 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     @Override
     protected void containerTick() {
         super.containerTick();
-        // The open Performance tab asks the server again every 2 s, the Village Log every 5 s; the Theme
-        // tab's and a skin set page's preview villagers age, so their idle clip plays.
+        // Settings > Performance asks the server again every 2 s, the Village Log every 5 s; Settings > Theme's
+        // and a skin set page's preview villagers age, so their idle clip plays.
         if (wikiOpen || panelOnly()) return;
         if (themeSet.isOpen()) themeSet.tick();
-        else if (tab == Tab.PERFORMANCE) performance.tick();
+        else if (tab == Tab.OVERVIEW) overview.tick();
+        else if (tab == Tab.SETTINGS) settings.tick();
         else if (tab == Tab.LOG) logTab.tick();
-        else if (tab == Tab.THEME) theme.tick();
         else if (tab == Tab.LAND) land.tick();
     }
 }

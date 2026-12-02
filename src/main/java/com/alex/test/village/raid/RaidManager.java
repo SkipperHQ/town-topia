@@ -362,6 +362,18 @@ public final class RaidManager {
 
     public int fame() { return fame; }
 
+    /** Raids this village has won over its whole life (the Overview's Raids card). */
+    public int raidsWon() {
+        ensureLoaded();
+        return raidsWon;
+    }
+
+    /** Raids this village has lost over its whole life. */
+    public int raidsLost() {
+        ensureLoaded();
+        return raidsSeen - raidsWon;
+    }
+
     /** Fame draws visitors: fame/4 percent more chance of nomads each morning. */
     public double fameNomadBonus() {
         ensureLoaded();

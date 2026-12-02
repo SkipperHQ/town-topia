@@ -66,7 +66,41 @@ public final class Config {
                             "the mod moves them itself. Turned off, they stand still out there like before.")
                     .define("farVillagersAwake", true);
 
+    private static final ModConfigSpec.BooleanValue VILLAGE_WELCOME =
+            BUILDER
+                    .comment(
+                            "Show a player the village's name when they walk into a village",
+                            "(\"Welcome to Oakvale\"). Each player can also turn it off for themselves.")
+                    .define("villageWelcome", true);
+
+    private static final ModConfigSpec.BooleanValue VILLAGE_LEAVING =
+            BUILDER
+                    .comment("Show \"Leaving Oakvale\" above the hotbar when a player walks out of a village.")
+                    .define("villageLeaving", true);
+
+    private static final ModConfigSpec.IntValue VILLAGE_WELCOME_REPEAT_SECONDS =
+            BUILDER
+                    .comment(
+                            "Seconds before the same village shows a player its welcome (or leaving line) again,",
+                            "so walking along its border does not repeat it.")
+                    .defineInRange("villageWelcomeRepeatSeconds", 30, 0, 600);
+
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Whether players see a village's name when they walk in. */
+    public static boolean villageWelcome() {
+        return !SPEC.isLoaded() || VILLAGE_WELCOME.getAsBoolean();
+    }
+
+    /** Whether players see "Leaving ..." when they walk out. */
+    public static boolean villageLeaving() {
+        return !SPEC.isLoaded() || VILLAGE_LEAVING.getAsBoolean();
+    }
+
+    /** Seconds before the same village welcomes a player again. */
+    public static int villageWelcomeRepeatSeconds() {
+        return SPEC.isLoaded() ? Math.clamp(VILLAGE_WELCOME_REPEAT_SECONDS.getAsInt(), 0, 600) : 30;
+    }
 
     /** Whether raids may start by themselves anywhere on this server. */
     public static boolean raidsEnabled() {

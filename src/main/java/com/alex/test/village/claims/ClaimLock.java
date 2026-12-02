@@ -8,6 +8,7 @@ import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillageManagerRegistry;
 import com.alex.test.village.building.Building;
 import com.alex.test.village.building.RanchBuilding;
+import com.alex.test.village.names.VillageNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -244,11 +245,11 @@ public final class ClaimLock {
     public static void tellTravellerRefused(ServerPlayer player, VillageManager village, boolean merchant) {
         player.sendSystemMessage(merchant
                 ? Tr.c("chat.dynamicvillages.claim.merchant_hostile",
-                        "The merchant will not trade with you: %s's village does not want you here.",
-                        village.claim().ownerName())
+                        "The merchant will not trade with you: %s does not want you here.",
+                        VillageNames.get(village, VillageNames.Form.IN_SENTENCE))
                 : Tr.c("chat.dynamicvillages.claim.nomad_hostile",
-                        "The nomad will not talk to you: %s's village does not want you here.",
-                        village.claim().ownerName()));
+                        "The nomad will not talk to you: %s does not want you here.",
+                        VillageNames.get(village, VillageNames.Form.IN_SENTENCE)));
     }
 
     /** The owned village whose square holds this spot, paused or running; null for none. */
@@ -268,8 +269,9 @@ public final class ClaimLock {
     }
 
     /**
-     * Both sides: the owner's name when this player may not do this here, else null. A game knows only its own
-     * player, and only from what the server last sent.
+     * Both sides: non-null when this player may not do this here, else null. On the server it is the village's
+     * name as {@link #tell} says it ("Oakvale", "the Village of Evergreen"); on a game, the owner's name from what the
+     * server last sent (a game knows only its own player, and never says it).
      */
     @Nullable
     private static String lockedOwner(@Nullable Player player, Level level, BlockPos pos, Act act) {
@@ -284,7 +286,7 @@ public final class ClaimLock {
             return null;
         }
         VillageManager village = lockedFor(player, level, pos, act);
-        return village != null ? village.claim().ownerName() : null;
+        return village != null ? VillageNames.plain(village, VillageNames.Form.IN_SENTENCE) : null;
     }
 
     // ---------------------------------------------------------------------
@@ -293,8 +295,8 @@ public final class ClaimLock {
 
     private static final Map<UUID, Integer> lastTold = new HashMap<>();
 
-    private static void tell(@Nullable Player player, String ownerName) {
-        tellLine(player, Tr.c("chat.dynamicvillages.claim.locked", "This land belongs to %s's village.", ownerName));
+    private static void tell(@Nullable Player player, String villageName) {
+        tellLine(player, Tr.c("chat.dynamicvillages.claim.locked", "This land belongs to %s.", villageName));
     }
 
     /** Above the hotbar, at most once a second per player. */

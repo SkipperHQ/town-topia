@@ -145,6 +145,30 @@ public final class MayorStatsMenu extends AbstractContainerMenu implements NpcUi
         return peopleReplyName;
     }
 
+    /** The last rename answer (client): counts up with each, so the rename panel sees a new one. */
+    private int renameReplies;
+    private boolean renameDone;
+    private net.minecraft.network.chat.Component renameMessage = net.minecraft.network.chat.Component.empty();
+
+    public int renameReplies() {
+        return renameReplies;
+    }
+
+    public boolean renameDone() {
+        return renameDone;
+    }
+
+    public net.minecraft.network.chat.Component renameMessage() {
+        return renameMessage;
+    }
+
+    /** The server answered a rename: done or not, and the line to show. */
+    public void applyRenameReply(boolean done, net.minecraft.network.chat.Component message) {
+        renameDone = done;
+        renameMessage = message;
+        renameReplies++;
+    }
+
     /** The server answered a People change: the line to show, and the land and people as they are now. */
     public void applyPeopleResult(int reply, String name,
                                   @Nullable com.alex.test.village.claims.LandView land) {

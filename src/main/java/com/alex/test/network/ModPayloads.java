@@ -713,6 +713,7 @@ public final class ModPayloads {
                     }
                 }));
         RaidPayloads.register(registrar);
+        VillageNamePayloads.register(registrar);
         PerformancePayloads.register(registrar);
         VillageLogPayloads.register(registrar);
     }

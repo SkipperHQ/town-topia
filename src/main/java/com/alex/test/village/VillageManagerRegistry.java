@@ -427,6 +427,7 @@ public final class VillageManagerRegistry extends SavedData {
         var founder = townHallHangers.take(frameId, level.getServer().getTickCount());
         if (founder != null) {
             mgr.claim().setOwner(founder.playerId(), founder.name());
+            com.alex.test.village.names.VillageNames.noteFounded(mgr);
             LOGGER.info("[Claims] Village {} is owned by its founder {}.", shortId(villageId), founder.name());
         }
         // Founded on a drawn map, only the Town Hall was registered; a player
@@ -1582,6 +1583,30 @@ public final class VillageManagerRegistry extends SavedData {
         claimsEnabled = enabled;
         setDirty();
         com.alex.test.village.claims.ClaimLock.markDirty();
+    }
+
+    /** One village's own name ("" for none), the name it was founded with ("" for none yet) and its owner's ("" for none). */
+    public record NameOf(UUID villageId, String name, String generatedName, String ownerName) {}
+
+    /**
+     * Every village's name and owner, running, paused or still waiting for its dimension to load, so a name
+     * is never given twice ({@link com.alex.test.village.names.VillageNames}).
+     */
+    public List<NameOf> villageNames() {
+        List<NameOf> out = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        for (VillageManager mgr : villages.values()) {
+            if (!seen.add(mgr.getVillageId())) continue;
+            out.add(new NameOf(mgr.getVillageId(), mgr.rules().name(), mgr.rules().generatedName(),
+                    mgr.claim().hasOwner() ? mgr.claim().ownerName() : ""));
+        }
+        for (SavedVillage saved : pending) {
+            if (!seen.add(saved.id())) continue;
+            out.add(new NameOf(saved.id(), VillageRules.savedName(saved.villageRules()),
+                    VillageRules.savedGeneratedName(saved.villageRules()),
+                    saved.claim() == null ? "" : saved.claim().getString("ownerName")));
+        }
+        return out;
     }
 
     /** A player who owns or is listed in villages logged in under a new name: the villages say the new one. */

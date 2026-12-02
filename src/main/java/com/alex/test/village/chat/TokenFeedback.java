@@ -182,6 +182,9 @@ public final class TokenFeedback {
         announce(level, pos, Tr.c("chat.dynamicvillages.village.founded.mayor",
                 "Talk to the Mayor to buy building and job tokens for emeralds.")
                 .withStyle(ChatFormatting.GRAY));
+        announce(level, pos, Tr.c("chat.dynamicvillages.village.founded.name",
+                "The owner can name the village at the Mayor: Settings > Village rules > Name.")
+                .withStyle(ChatFormatting.GRAY));
         for (Component message : BuildingRegistrationMessages.featureLines(TokenType.TOWN_HALL)) {
             announce(level, pos, message);
         }

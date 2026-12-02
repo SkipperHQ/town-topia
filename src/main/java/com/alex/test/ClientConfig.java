@@ -94,7 +94,19 @@ public final class ClientConfig {
                             "Only you see it.")
                     .define("showTips", true);
 
+    private static final ModConfigSpec.BooleanValue SHOW_VILLAGE_WELCOME =
+            BUILDER
+                    .comment(
+                            "Show a village's name when you walk into it, and \"Leaving ...\" when you walk out.",
+                            "Only you see it.")
+                    .define("showVillageWelcome", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Whether this player sees village welcome and leaving lines; on until the config has loaded. */
+    public static boolean showVillageWelcome() {
+        return !SPEC.isLoaded() || SHOW_VILLAGE_WELCOME.get();
+    }
 
     private ClientConfig() {}
 

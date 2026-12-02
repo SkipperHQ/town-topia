@@ -144,6 +144,9 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
     /** While true the Wiki view has the whole window and the tabs are hidden. */
     private boolean wikiOpen;
     private WikiPanel wiki;
+    /** Village rules > Name > Rename: while open it has the whole window, as the Wiki view. */
+    private final VillageRenamePanel rename;
+    private EditBox renameBox;
 
     public MayorStatsScreen(MayorStatsMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -158,6 +161,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         performance = new PerformanceTab(this);
         logTab = new LogTab(this);
         land = new LandTab(this);
+        rename = new VillageRenamePanel(menu, net.minecraft.client.Minecraft.getInstance().font);
         tabs = visibleTabs(menu);
         scrollLists = List.of(info.buildings().list, info.buildings().detail, info.villagers().list,
                 shop.list, settings.professions().list, logTab.list, land.peopleList);
@@ -184,6 +188,8 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         buildingSearch = addRenderableWidget(info.buildings().makeSearch());
         landNameBox = addRenderableWidget(land.makeNameBox());
         landNameBox.visible = false;
+        renameBox = addRenderableWidget(rename.makeBox(leftPos + CONTENT_X + 6, topPos + 56, innerW()));
+        if (rename.isOpen()) setFocused(renameBox);
 
         wiki = new WikiPanel(font, windowW, CONTENT_X);
 
@@ -268,6 +274,22 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         return pageScroll;
     }
 
+    /** Village rules > Name > Rename: the rename panel, for the owner or an operator. */
+    void openRename() {
+        if (!VillageRenamePanel.mayRename(menu)) return;
+        draggingScrollbar = null;
+        villagerSearch.setFocused(false);
+        buildingSearch.setFocused(false);
+        landNameBox.setFocused(false);
+        rename.open();
+        setFocused(renameBox);
+    }
+
+    private void closeRename() {
+        rename.close();
+        setFocused(null);
+    }
+
     /**
      * Sets the scroll of the page shown now; call it after the click that opened that page. It also marks
      * this page as the one drawn last, so the next frame does not see a new page and reset the scroll to 0.
@@ -283,6 +305,15 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        if (rename.isOpen() && (menu.pausedTownHall() != null || menu.unclaimed())) rename.close();
+        if (rename.isOpen()) {
+            villagerSearch.visible = false;
+            buildingSearch.visible = false;
+            landNameBox.visible = false;
+            rename.render(graphics, leftPos, topPos, windowW, frameHeight, mouseX, mouseY);
+            return;
+        }
+        renameBox.visible = false;
         // A village paused without its Town Hall token gets only the paused page.
         if (menu.pausedTownHall() != null) {
             villagerSearch.visible = false;
@@ -348,7 +379,13 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         graphics.fill(x + CONTENT_X, y + BODY_Y,
                 x + CONTENT_X + contentW(), y + bodyBottom(), PANEL_DARK);
 
-        graphics.drawString(font, Tr.s("screen.dynamicvillages.mayor.mayor_village_management", "Mayor - Village Management"), x + tabX(tabs.get(0)), y + 8, TEXT, false);
+        // The village's current name (its own, or the one it was founded with) in place of "Mayor", trimmed to
+        // end before the Wiki button. "Mayor" only until the server has sent the names.
+        Component named = com.alex.test.client.ClientVillageNames.title(menu.villageId());
+        String title = named != null
+                ? Tr.s("screen.dynamicvillages.mayor.named_village_management", "%s - Village Management", named.getString())
+                : Tr.s("screen.dynamicvillages.mayor.mayor_village_management", "Mayor - Village Management");
+        graphics.drawString(font, trim(title, wikiButtonX() - tabX(tabs.get(0)) - 6), x + tabX(tabs.get(0)), y + 8, TEXT, false);
         drawWikiButton(graphics, x, y, mouseX, mouseY);
         for (Tab target : tabs) drawTab(graphics, target, x + tabX(target), y + TAB_Y, mouseX, mouseY);
 
@@ -395,7 +432,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
         // search boxes, before it is drawn. As a game window resize does.
         if (windowWidthFor(width, themeWide()) != windowW) rebuildWidgets();
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (panelOnly()) return;
+        if (panelOnly() || rename.isOpen()) return;
         if (wikiOpen) {
             wiki.renderTooltip(graphics, leftPos, topPos, mouseX, mouseY);
             return;
@@ -687,6 +724,13 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (rename.isOpen()) {
+            // Esc goes back to the village rules; Enter saves; the rest is typing.
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) closeRename();
+            else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) rename.save();
+            else renameBox.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
         if (wikiOpen && !panelOnly()) {
             // Esc goes back to the village instead of closing the Mayor at once.
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -721,6 +765,14 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (rename.isOpen()) {
+            if (button == 0) {
+                rename.mouseClicked(mouseX, mouseY, leftPos, topPos);
+                if (rename.isOpen()) setFocused(renameBox);
+                else setFocused(null);
+            }
+            return true;
+        }
         if (menu.pausedTownHall() != null) {
             return MayorPausedPanel.mouseClicked(menu, leftPos, topPos, windowW, mouseX, mouseY)
                     || super.mouseClicked(mouseX, mouseY, button);
@@ -820,6 +872,7 @@ public final class MayorStatsScreen extends AbstractContainerScreen<MayorStatsMe
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (rename.isOpen()) return true;
         if (wikiOpen) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         if (themeSet.isOpen()) {
             return themeSet.mouseScrolled(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

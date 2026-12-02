@@ -57,6 +57,7 @@ public class DynamicVillagesClient {
         NeoForge.EVENT_BUS.register(com.alex.test.client.ConstructionSiteOutline.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.ClaimLandClient.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.JoinTips.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.client.ClientVillageNames.class);
     }
 
     @SubscribeEvent

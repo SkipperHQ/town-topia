@@ -221,7 +221,11 @@ public final class GuardThreatEvents {
         boolean wasAlarmed = GuardAlertSystem.isVillageAlarmed(manager, level);
         GuardAlertSystem.soundAlarm(manager, level);
         int revealed = revealHostiles(manager, level, event.getPos());
-        if (revealed > 0) {
+        int raiders = revealRaiders(manager, level, event.getPos());
+        if (raiders > 0) {
+            event.getEntity().displayClientMessage(com.alex.test.Tr.c("chat.dynamicvillages.alert.alarm_raiders",
+                    "Raid! %s raider(s) are glowing.", raiders), true);
+        } else if (revealed > 0) {
             event.getEntity().displayClientMessage(com.alex.test.Tr.c("chat.dynamicvillages.alert.alarm_revealed",
                     "Alarm! %s hostile mob(s) inside the village are glowing.", revealed), true);
         } else if (!wasAlarmed) {
@@ -237,6 +241,38 @@ public final class GuardThreatEvents {
     private static final int BELL_REVEAL_TICKS = 200;
     /** Half the side of the square searched around the bell: wider than any village. */
     private static final int BELL_REVEAL_REACH = 176;
+    /** How long the bell keeps a raid's raiders glowing (20 s): they can be far off, still on their way. */
+    private static final int BELL_RAID_REVEAL_TICKS = 400;
+
+    /**
+     * In a raid, the bell shows the whole raid: every one of its raiders glows,
+     * wherever it is, not only the ones already inside the border. Otherwise a
+     * raid walking in stays hidden until it is in town, too late to see which
+     * way it is coming from. Covers our own raids, the Bad Omen raid we run, and
+     * a vanilla raid at the bell. Outside raids, nothing more glows.
+     */
+    private static int revealRaiders(VillageManager manager, ServerLevel level, net.minecraft.core.BlockPos bell) {
+        java.util.Set<net.minecraft.world.entity.LivingEntity> raiders = new java.util.LinkedHashSet<>();
+        com.alex.test.village.raid.RaidManager raid = manager.raids();
+        if (raid != null && raid.inProgress()) {
+            for (net.minecraft.world.entity.Entity entity : level.getAllEntities()) {
+                if (entity instanceof net.minecraft.world.entity.LivingEntity mob && mob.isAlive() && raid.isRaider(mob)) {
+                    raiders.add(mob);
+                }
+            }
+        }
+        net.minecraft.world.entity.raid.Raid vanilla = level.getRaidAt(bell);
+        if (vanilla != null && vanilla.isActive()) {
+            for (net.minecraft.world.entity.raid.Raider raider : vanilla.getAllRaiders()) {
+                if (raider.isAlive() && raider.level() == level) raiders.add(raider);
+            }
+        }
+        for (net.minecraft.world.entity.LivingEntity mob : raiders) {
+            mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.GLOWING, BELL_RAID_REVEAL_TICKS, 0, false, false));
+        }
+        return raiders.size();
+    }
 
     /**
      * The bell shows where the danger is: every mob the village counts as

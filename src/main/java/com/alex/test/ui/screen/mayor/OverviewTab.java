@@ -204,7 +204,9 @@ final class OverviewTab extends MayorPart {
             int chunks = land.square().widthChunks() * land.square().depthChunks();
             out.add(new Card(new ItemStack(Items.FILLED_MAP),
                     Tr.s("screen.dynamicvillages.mayor.overview.land", "Land"),
-                    Tr.s("screen.dynamicvillages.mayor.overview.chunks", "%s chunks", chunks), List.of(),
+                    String.valueOf(chunks),
+                    List.of(Component.literal(Tr.s("screen.dynamicvillages.mayor.overview.tip.land",
+                            "%1$s chunks (%2$s x %3$s)", chunks, land.square().widthChunks(), land.square().depthChunks()))),
                     () -> screen.switchTab(MayorStatsScreen.Tab.LAND), true));
         }
         out.add(new Card(new ItemStack(Items.CROSSBOW),

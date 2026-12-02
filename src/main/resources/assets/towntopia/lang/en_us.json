@@ -2924,7 +2924,6 @@
   "screen.dynamicvillages.mayor.overview.villagers": "Villagers",
   "screen.dynamicvillages.mayor.overview.buildings": "Buildings",
   "screen.dynamicvillages.mayor.overview.land": "Land",
-  "screen.dynamicvillages.mayor.overview.chunks": "%s chunks",
   "screen.dynamicvillages.mayor.overview.raids": "Raids won",
   "screen.dynamicvillages.mayor.overview.tip.raids": "%1$s won, %2$s lost",
   "screen.dynamicvillages.mayor.overview.link.villagers": "Villagers",
@@ -2966,5 +2965,6 @@
   "village.dynamicvillages.month.9": "September",
   "village.dynamicvillages.month.10": "October",
   "village.dynamicvillages.month.11": "November",
-  "village.dynamicvillages.month.12": "December"
+  "village.dynamicvillages.month.12": "December",
+  "screen.dynamicvillages.mayor.overview.tip.land": "%1$s chunks (%2$s x %3$s)"
 }

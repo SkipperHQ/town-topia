@@ -51,7 +51,7 @@ public final class JoinTips {
             () -> Tr.c("tip.dynamicvillages.guide",
                     "Lost? The guide book explains every building and job, and the wiki at town-topia.com/wiki has more."),
             () -> Tr.c("tip.dynamicvillages.theme",
-                    "The Mayor's Theme tab changes how your villagers dress: Modern, Rustic or Victorian, or your own mix."));
+                    "Mayor > Settings > Theme changes how your villagers dress: Modern, Rustic or Victorian, or your own mix."));
 
     private static final Random RANDOM = new Random();
     private static int countdown = -1;

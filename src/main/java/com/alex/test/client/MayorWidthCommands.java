@@ -59,7 +59,7 @@ public final class MayorWidthCommands {
     private static int report(CommandSourceStack source) {
         int screen = Minecraft.getInstance().getWindow().getGuiScaledWidth();
         String text = String.format(Locale.ROOT,
-                "Mayor window: %d wide, Theme tab %d (on this screen %d and %d). Shows the next time the Mayor opens.",
+                "Mayor window: %d wide, Settings > Theme %d (on this screen %d and %d). Shows the next time the Mayor opens.",
                 MayorStatsScreen.wantedWidth(false), MayorStatsScreen.wantedWidth(true),
                 MayorStatsScreen.windowWidthFor(screen, false), MayorStatsScreen.windowWidthFor(screen, true));
         source.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.AQUA), false);

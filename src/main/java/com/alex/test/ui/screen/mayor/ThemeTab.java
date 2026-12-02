@@ -13,7 +13,7 @@ import java.util.List;
 import static com.alex.test.ui.screen.mayor.MayorLook.*;
 
 /**
- * The Theme tab: which set of villager skins this computer draws ({@link VillagerTheme}, saved in the client
+ * Settings > Theme (a tab of its own before): which set of villager skins this computer draws ({@link VillagerTheme}, saved in the client
  * config, never in the world). Tall cards side by side: first "Your look" (every skin as seen in the world now: the
  * set in use with the player's changes, and how many changes), then one per set: its name, who made it, small villagers
  * in it, how far it is painted, and a Use button, or an "In use" badge on the set in use. Clicking a card opens its page
@@ -23,7 +23,8 @@ final class ThemeTab extends MayorPart {
 
     /** The cards' column, where the Performance tab's buttons start too. */
     private static final int PAGE_X = CONTENT_X + 6;
-    private static final int CARDS_Y = INFO_SELECTOR_Y;
+    /** Under the Settings tab's section buttons (Theme was a tab of its own before). */
+    private static final int CARDS_Y = SettingsTab.PAGE_Y;
     private static final int CARD_GAP = 6;
     /**
      * The row under the icon and name: "Your look"'s tagline, or a set's credit (a set has no tagline since 10-23).

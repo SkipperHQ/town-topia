@@ -70,8 +70,9 @@ import java.util.UUID;
  *       pay from those ticks ({@code onMinerBlockMined}; old bug M6); then {@code sealHazardsAround},
  *       {@code collectVein} (by skill) and {@code maybeLightCorridor}.</li>
  *   <li>Torches: a cell with light 8 or less gets one on its floor: carried, or made from coal or
- *       charcoal and a stick; at a stint's start, or when it is dark, fetched (torches 16, else sticks 4,
- *       else coal 2), two trips a stint ({@code fetchTorchMakings}; old bug M7).</li>
+ *       charcoal and a stick. Banked torches first: topped up to {@code TORCH_STOCK} at a stint's start,
+ *       and fetched again when it runs out in the dark; with none banked, sticks 4, else coal 2, two
+ *       trips a stint ({@code fetchTorchMakings}; old bug M7).</li>
  *   <li>Stints: {@code stintBlocks} blocks or no empty slot, then the holes filled and a bank
  *       ({@code finishSession}); a block whose drops do not fit is banked for first.</li>
  * </ul>
@@ -650,21 +651,33 @@ public final class MinerAway implements AwayJob {
             return true;
         }
 
-        /** At a stint's start, or in a dark cell, with nothing to light it: a storage trip ({@code fetchTorchMakings}). */
+        /**
+         * At a stint's start, a top-up of banked torches; in a dark cell with nothing to light it, a
+         * storage trip ({@code fetchTorchMakings}). Banked torches always come before crafting.
+         */
         private void supplyTorches() {
             MineShaftPlan.Cell cell = plan.cell(mine.cursor());
             if (!stintStart && (cell == null || !dark(cell))) return;
-            if (count(Items.TORCH) > 0) return;
+            int carried = count(Items.TORCH);
+            int wanted = stintStart ? MinerActivity.TORCH_STOCK - carried
+                    : (carried > 0 ? 0 : MinerActivity.TORCH_STOCK);
+            if (wanted <= 0) return;
+            if (supplyTrips >= MinerActivity.MAX_TORCH_SUPPLY_TRIPS || t < nextTorchLook) return;
+            if (ctx.countInStorage(Items.TORCH, Profession.MINER) > 0) {
+                supplyTrips++;
+                fetch(Items.TORCH, wanted);
+                return;
+            }
             boolean fuel = count(Items.COAL) > 0 || count(Items.CHARCOAL) > 0;
             boolean sticks = count(Items.STICK) > 0;
-            if (fuel && sticks) return;
-            if (supplyTrips >= MinerActivity.MAX_TORCH_SUPPLY_TRIPS || t < nextTorchLook) return;
+            // None banked: as live, it lights on with what it carries or crafts, and the next look waits.
+            if (carried > 0 || (fuel && sticks)) {
+                nextTorchLook = t + MinerActivity.TORCH_LOOK_WAIT_TICKS;
+                return;
+            }
             Item item = null;
             int amount = 0;
-            if (ctx.countInStorage(Items.TORCH, Profession.MINER) > 0) {
-                item = Items.TORCH;
-                amount = 16;
-            } else if (fuel) {
+            if (fuel) {
                 if (ctx.countInStorage(Items.STICK, Profession.MINER) > 0) {
                     item = Items.STICK;
                     amount = 4;

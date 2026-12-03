@@ -83,8 +83,8 @@ import java.util.UUID;
  *       it in the wall,</li>
  *   <li>walls off lava, water and open cave mouths as it meets them, so the
  *       corridor stays a corridor and nothing follows it home,</li>
- *   <li>lights the corridor, crafting torches from the coal and sticks the
- *       village already has,</li>
+ *   <li>lights the corridor with the village's banked torches first, then
+ *       torches crafted from the coal and sticks it carries,</li>
  *   <li>and refuses to dig any block another building is standing on.</li>
  * </ul>
  *
@@ -310,6 +310,8 @@ public final class MinerActivity extends WorkActivity {
     public static final int TORCH_LOOK_WAIT_TICKS = 30 * 20;
     /** Game time of the next look for torch makings; reset each stint. */
     private long torchLookAfter = Long.MIN_VALUE;
+    /** A miner tops up to this many of the village's banked torches at a shift's start. */
+    public static final int TORCH_STOCK = 64;
 
     /** Ore blocks found next to something just broken, still to be taken. */
     private final Deque<BlockPos> vein = new ArrayDeque<>();
@@ -2685,10 +2687,17 @@ public final class MinerActivity extends WorkActivity {
     // =========================================================================
 
     /**
-     * Makes sure the miner has something to light the mine with, when a torch
-     * is due and it carries none.
+     * Makes sure the miner has something to light the mine with: at a shift's
+     * start, up to {@link #TORCH_STOCK} torches; later, when a torch is due and
+     * it carries none.
      *
-     * <p>In order: the village's own banked torches; then, if it already has
+     * <p>The village's banked torches always come first, even when the miner
+     * could craft its own from the coal it carries. Torches come back out of
+     * the mine (a druid keeps them when it regrows it), and a miner that
+     * crafted from the coal it had just dug never touched them: one village
+     * banked 1,400 while its miner went on making new ones.
+     *
+     * <p>With none banked: if it already has
      * coal or charcoal but no sticks, sticks from storage or cut from a log;
      * otherwise a batch made from scratch at a storage room with a furnace --
      * logs burned into charcoal, planks cut into sticks, sixteen torches (see
@@ -2712,31 +2721,39 @@ public final class MinerActivity extends WorkActivity {
         // trip back up the whole corridor for torches is the costly kind.
         boolean shiftStart = blocksThisSession == 0 && !workedThisSession;
         if (!shiftStart && torchCell(ctx) == null) return null;
-        if (countItem(ctx, Items.TORCH) > 0) return null;
-        boolean hasFuel = countItem(ctx, Items.COAL) > 0 || countItem(ctx, Items.CHARCOAL) > 0;
-        boolean hasSticks = countItem(ctx, Items.STICK) > 0;
-        if (hasFuel && hasSticks) return null;   // maybeLightCorridor crafts on the next block
+        int carried = countItem(ctx, Items.TORCH);
+        int wanted = shiftStart ? TORCH_STOCK - carried : (carried > 0 ? 0 : TORCH_STOCK);
+        if (wanted <= 0) return null;
         // Two trips at most: coal first, then its sticks.
         if (torchSupplyTrips >= MAX_TORCH_SUPPLY_TRIPS) return null;
         long now = ctx.level().getGameTime();
         if (now < torchLookAfter) return null;
-        Activity trip = torchTrip(ctx, hasFuel);
+        if (storageHasItem(ctx, Items.TORCH)) {
+            return startTorchTrip(FetchFromStorageActivity.forItem(
+                    new ItemStack(Items.TORCH), wanted, "fetch_torches"));
+        }
+        boolean hasFuel = countItem(ctx, Items.COAL) > 0 || countItem(ctx, Items.CHARCOAL) > 0;
+        boolean hasSticks = countItem(ctx, Items.STICK) > 0;
+        // None banked: it lights on with the torches it carries, or crafts on
+        // the next block (maybeLightCorridor). The next look for banked ones waits.
+        Activity trip = carried > 0 || (hasFuel && hasSticks) ? null : torchTrip(ctx, hasFuel);
         if (trip == null) {
             torchLookAfter = now + TORCH_LOOK_WAIT_TICKS;
             return null;
         }
+        return startTorchTrip(trip);
+    }
+
+    private Status startTorchTrip(Activity trip) {
         torchSupplyTrips++;
         subEndsSession = false;
         sub = trip;
         return Status.RUNNING;
     }
 
-    /** The trip that gets this miner something to light with, or null when storage has nothing for it. */
+    /** With no torches banked, the trip that gets this miner torch makings, or null when there are none. */
     @Nullable
     private static Activity torchTrip(Context ctx, boolean hasFuel) {
-        if (storageHasItem(ctx, Items.TORCH)) {
-            return FetchFromStorageActivity.forItem(new ItemStack(Items.TORCH), 16, "fetch_torches");
-        }
         if (hasFuel) {
             if (storageHasItem(ctx, Items.STICK)) {
                 return FetchFromStorageActivity.forItem(new ItemStack(Items.STICK), 4, "fetch_sticks");

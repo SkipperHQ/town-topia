@@ -109,13 +109,12 @@ import java.util.Set;
 public final class VanillaVillageTakeover {
 
     /**
-     * Chunks a generated village claims each way around its Town Hall door:
-     * 13 by 13 chunks, about 208 blocks across, against 19 by 19 for a village
-     * founded by hand. A vanilla village is 100 to 160 blocks across; this
-     * leaves a ring of land around it, and the land to load and map before it
-     * can wake is about half.
+     * Chunks a generated village claims each way around its Town Hall door: the
+     * same 19 by 19 chunks as a village founded by hand. It was 6 (13 by 13)
+     * until 2026-12-03; {@code VillageRegistryCodec} grows
+     * the villages saved at that size where there is room.
      */
-    static final int GENERATED_VILLAGE_RADIUS = 6;
+    static final int GENERATED_VILLAGE_RADIUS = VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS;
 
     /** Houses marked at most, Town Hall and Storage room not counted. */
     private static final int MAX_HOMES = 4;

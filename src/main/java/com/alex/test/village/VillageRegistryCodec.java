@@ -1,5 +1,6 @@
 package com.alex.test.village;
 
+import com.alex.test.DynamicVillages;
 import com.alex.test.village.VillageManager.SavedBedAssignment;
 import com.alex.test.village.VillageManager.SavedBuilding;
 import com.alex.test.village.visitors.NomadSpawnManager;
@@ -36,6 +37,8 @@ import java.util.UUID;
 final class VillageRegistryCodec {
 
     static final int DATA_VERSION = 8;
+    /** The size generated villages were given until 2026-12-03 (13 by 13 chunks). */
+    private static final int OLD_GENERATED_RADIUS = 6;
     private static final String TAG_DATA_VERSION = "dataVersion";
     private static final String TAG_ENTRIES = "entries";
     private static final String TAG_UUID    = "uuid";
@@ -172,7 +175,16 @@ final class VillageRegistryCodec {
             /** Away bookkeeping: empty-server and village clocks at dormancy, a catch-up part done. */
             CompoundTag dormancyExtra,
             /** Who owns the village, as {@code VillageClaim.save} wrote it; empty when nobody does. */
-            CompoundTag claim) {}
+            CompoundTag claim) {
+
+        SavedVillage withRadius(int newRadius) {
+            return new SavedVillage(id, dimension, bell, newRadius, townHallFrameVillage, townHallFrameId,
+                    inactive, missingSince, dormant, reconciling, dormantSince, mayorId, villagerIds, buildings,
+                    bedAssignments, nomadSchedule, legacyNomadWelcome, activeNomads, merchantState, farmState,
+                    minerSideBranchDistance, villageRules, mineSettings, townHallTokenGeneration, captainIds,
+                    knownNames, lastSeenSpots, lastSeenDimensions, dormancyExtra, claim);
+        }
+    }
 
     /**
      * What {@link #read} found: the villages in file order, whether anything
@@ -480,7 +492,50 @@ final class VillageRegistryCodec {
                     entry.contains(TAG_CLAIM, Tag.TAG_COMPOUND)
                             ? entry.getCompound(TAG_CLAIM) : new CompoundTag()));
         }
+        if (growOldGeneratedVillages(villages)) migrated = true;
         return new Loaded(villages, migrated, loadedVillagers);
+    }
+
+    /**
+     * Gives the villages still saved at the old generated size the full size,
+     * each only if its bigger square then touches no other village's square in
+     * its dimension, paused villages included. One that has no room keeps its
+     * size and is looked at again at the next load.
+     *
+     * @return true when any village grew
+     */
+    private static boolean growOldGeneratedVillages(List<SavedVillage> villages) {
+        int full = VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS;
+        boolean grew = false;
+        for (int i = 0; i < villages.size(); i++) {
+            SavedVillage village = villages.get(i);
+            if (village.radius() != OLD_GENERATED_RADIUS) continue;
+            // Against the others as they are now, so two neighbours never both grow into each other.
+            SavedVillage neighbour = null;
+            for (int j = 0; j < villages.size() && neighbour == null; j++) {
+                SavedVillage other = villages.get(j);
+                if (j != i && squaresTouch(village, full, other)) neighbour = other;
+            }
+            String id = village.id().toString().substring(0, 8);
+            if (neighbour != null) {
+                DynamicVillages.LOGGER.info("[Registry] Village {} keeps its smaller border: the full one would "
+                        + "overlap village {}.", id, neighbour.id().toString().substring(0, 8));
+                continue;
+            }
+            villages.set(i, village.withRadius(full));
+            grew = true;
+            DynamicVillages.LOGGER.info("[Registry] Village {} border grown from {} to {} chunks each way.",
+                    id, OLD_GENERATED_RADIUS, full);
+        }
+        return grew;
+    }
+
+    /** True when {@code village}, claiming {@code radius} chunks each way, would share a chunk with {@code other}. */
+    private static boolean squaresTouch(SavedVillage village, int radius, SavedVillage other) {
+        if (!village.dimension().equals(other.dimension())) return false;
+        int reach = radius + other.radius();
+        return Math.abs((village.bell().getX() >> 4) - (other.bell().getX() >> 4)) <= reach
+                && Math.abs((village.bell().getZ() >> 4) - (other.bell().getZ() >> 4)) <= reach;
     }
 
     @Nullable

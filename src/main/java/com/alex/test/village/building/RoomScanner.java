@@ -61,8 +61,20 @@ public final class  RoomScanner {
      * sixty-four-block square. Reaching this number means the scan has escaped
      * into open terrain, which is a failure and is reported as one rather than
      * quietly becoming a very large building.
+     *
+     * <p>Only the tiles of the building being scanned count towards it. The
+     * same search also floods every other registered building's floor from its
+     * own door (so two rooms never share a tile), and those tiles used to count
+     * too: once a village's rooms added up to more than this, every new
+     * building failed as "too large", however small it was.
      */
     public static final int MAX_ROOM_NODES = 4096;
+
+    /**
+     * Safety valve on the whole search, every rival building's floor included,
+     * so a very large village can't make one scan walk without end.
+     */
+    public static final int MAX_SCAN_NODES = MAX_ROOM_NODES * 8;
 
     /** Number of blocks above a floor tile to search for a solid ceiling. */
     public static final int MAX_CEILING_DIST = 30;
@@ -241,10 +253,17 @@ public final class  RoomScanner {
         Set<BlockPos> entryFloor = runPass(level, navGraph, doorBase, interiorDirection,
                 rivalEntries, floorPass);
         if (floorPass.overflowed) {
-            DynamicVillages.LOGGER.warn(
-                    "[RoomScanner] Room scan from door {} passed {} tiles without finding "
-                    + "a boundary, so it has escaped into open ground. No room registered.",
-                    doorBase.toShortString(), MAX_ROOM_NODES);
+            if (floorPass.overflowedSearch) {
+                DynamicVillages.LOGGER.warn(
+                        "[RoomScanner] Room scan from door {} walked {} tiles across the village's "
+                        + "rooms without finishing. No room registered.",
+                        doorBase.toShortString(), MAX_SCAN_NODES);
+            } else {
+                DynamicVillages.LOGGER.warn(
+                        "[RoomScanner] Room scan from door {} passed {} tiles without finding "
+                        + "a boundary, so it has escaped into open ground. No room registered.",
+                        doorBase.toShortString(), MAX_ROOM_NODES);
+            }
             return new ScanResult(null, RegistrationFailure.ROOM_TOO_LARGE);
         }
         if (entryFloor == null || entryFloor.isEmpty()) {
@@ -345,7 +364,7 @@ public final class  RoomScanner {
             queue.add(new Queued(rivalStart, rivalClaim));
         }
 
-        int expanded = 0;
+        int expanded = 0, ownExpanded = 0;
         while (!queue.isEmpty()) {
             Queued queued = queue.poll();
             NavNode cur = queued.node();
@@ -355,8 +374,12 @@ public final class  RoomScanner {
             // Already known to be outdoors: no need to wander further out.
             if (pass.isOutdoors(claim.segment())) continue;
 
-            if (++expanded > MAX_ROOM_NODES) {
+            // Our own tiles against the room limit; everyone's against the search limit.
+            expanded++;
+            if (claim.owner() == OURS) ownExpanded++;
+            if (ownExpanded > MAX_ROOM_NODES || expanded > MAX_SCAN_NODES) {
                 pass.overflowed = true;
+                pass.overflowedSearch = ownExpanded <= MAX_ROOM_NODES;
                 pass.failure = RegistrationFailure.ROOM_TOO_LARGE;
                 return null;
             }
@@ -637,8 +660,10 @@ public final class  RoomScanner {
         Map<Integer, Footprint> footprints;
         /** Whether the BFS came across a ladder or stair at all. */
         boolean sawConnector;
-        /** Whether the BFS ran into {@link #MAX_ROOM_NODES}. */
+        /** Whether the BFS ran into {@link #MAX_ROOM_NODES} or {@link #MAX_SCAN_NODES}. */
         boolean overflowed;
+        /** Whether it was the whole search ({@link #MAX_SCAN_NODES}) rather than our own room. */
+        boolean overflowedSearch;
         RegistrationFailure failure;
         /** Doors that belong to a building token, ours or a rival's: never crossed. */
         final Set<Long> registeredDoors;

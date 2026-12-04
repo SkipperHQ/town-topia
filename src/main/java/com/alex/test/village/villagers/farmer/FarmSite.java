@@ -41,6 +41,13 @@ final class FarmSite {
     /** Untilled soil beside pumpkin/melon stems that has no stem partner and must stay soil. */
     final Set<BlockPos> heldSoil = new LinkedHashSet<>();
     final Map<BlockPos, CropDefinition> inferredCrop = new HashMap<>();
+    /**
+     * The field crop last seen growing on each farmland tile. A harvested tile
+     * is replanted with this, whatever its neighbours hold, so alternating
+     * rows and mixed beds stay as the player laid them out. Not saved: the
+     * first survey after a load fills it in again from what is planted.
+     */
+    final Map<BlockPos, CropDefinition> lastGrown = new HashMap<>();
     final Map<UUID, FarmerManager.Job> activeJobs = new LinkedHashMap<>();
     long lastScan;
     long lastValidation;

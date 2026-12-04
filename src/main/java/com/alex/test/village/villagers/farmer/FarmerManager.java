@@ -696,6 +696,7 @@ public final class FarmerManager {
                 // reserved a moment ago could be released and tilled over.
                 site.fruitSpaces.putAll(prior.fruitSpaces);
                 site.inferredCrop.putAll(prior.inferredCrop);
+                site.lastGrown.putAll(prior.lastGrown);
                 site.lastActivity = prior.lastActivity;
             }
             for (int waterIndex : waterByComponent.get(componentIndex)) site.water.add(water.get(waterIndex));
@@ -2548,7 +2549,13 @@ public final class FarmerManager {
             site.lastActivity = level.getGameTime();
             if (job.type() == JobType.HARVEST && job.plantingItem() != null) {
                 CropDefinition harvested = CropDefinitionRegistry.byPlantingItem(job.plantingItem());
-                if (harvested != null) site.inferredCrop.put(job.target().immutable(), harvested);
+                if (harvested != null) {
+                    site.inferredCrop.put(job.target().immutable(), harvested);
+                    if (harvested.planting() instanceof CropPlantingStrategy.Farmland
+                            && !(harvested.maturity() instanceof CropMaturity.AttachedFruit)) {
+                        site.lastGrown.put(job.target().immutable(), harvested);
+                    }
+                }
             }
             FarmSiteSurvey.refreshTile(level, village, site, job.target());
             // A harvest can turn farmland back to dirt. The single-tile refresh

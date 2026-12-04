@@ -1,5 +1,6 @@
 package com.alex.test.village.villagers.butcher.lead;
 
+import com.alex.test.village.villagers.rancher.PenSide;
 import com.alex.test.DynamicVillages;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.NavGraph;
@@ -79,7 +80,7 @@ public final class RanchStrays {
      */
     public static void letGo(RanchBuilding ranch, Animal animal, long now) {
         if (!animal.isAlive() || !(animal.level() instanceof ServerLevel level)) return;
-        if (!ranch.isPenTile(level, animal.blockPosition())) ranch.addLetGoStray(animal.getUUID(), now);
+        if (!ranch.isPenTile(level, PenSide.of(animal))) ranch.addLetGoStray(animal.getUUID(), now);
     }
 
     /**
@@ -109,7 +110,7 @@ public final class RanchStrays {
                 if (!(level.getEntity(id) instanceof Animal animal) || !fetchable(ranch, animal)) continue;
                 if (!wanted.test(animal)) continue;
                 if (!RanchClaims.isFree(id, me, now)) continue;
-                if (!ctx.model().canReach(graph, animal.blockPosition())) continue;
+                if (!ctx.model().canReach(graph, PenSide.of(animal))) continue;
                 double dist = ctx.npc().distanceToSqr(animal);
                 if (dist < bestDist) {
                     bestDist = dist;
@@ -130,7 +131,7 @@ public final class RanchStrays {
         return animal.isAlive() && !animal.isBaby() && !animal.isLeashed() && !LedAnimals.isLed(animal)
                 && !isSaddled(animal)
                 && animal.distanceToSqr(ranch.getGatePos().getCenter()) <= range * range
-                && !ranch.isPenTile((ServerLevel) animal.level(), animal.blockPosition());
+                && !ranch.isPenTile((ServerLevel) animal.level(), PenSide.of(animal));
     }
 
     /** A player's ride: no villager leads, rounds up or pushes back a saddled animal. */
@@ -156,7 +157,7 @@ public final class RanchStrays {
         for (Animal animal : level.getEntitiesOfClass(Animal.class, area, Entity::isAlive)) {
             if (LedAnimals.isLed(animal)) continue;
             if (!ranch.isMember(animal.getUUID(), now)) continue;
-            if (!ranch.isPenTile(level, animal.blockPosition())) ranch.addStray(animal.getUUID(), now);
+            if (!ranch.isPenTile(level, PenSide.of(animal))) ranch.addStray(animal.getUUID(), now);
         }
         List<UUID> forgotten = new ArrayList<>();
         for (Iterator<Map.Entry<UUID, Long>> it = ranch.strays().entrySet().iterator(); it.hasNext(); ) {

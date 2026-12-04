@@ -1,5 +1,6 @@
 package com.alex.test.village.villagers.butcher.lead;
 
+import com.alex.test.village.villagers.rancher.PenSide;
 import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillageManagerRegistry;
 import com.alex.test.village.building.Building;
@@ -70,7 +71,7 @@ public final class RanchGateGuard {
                 putBackInside(level, ranch, animal, gate.relative(inward));
                 continue;
             }
-            boolean onPen = ranch.isPenTile(level, animal.blockPosition());
+            boolean onPen = ranch.isPenTile(level, PenSide.of(animal));
             if (onPen && animal.position().distanceTo(gateCenter) <= PUSH_RANGE + 0.5) push(animal, inward);
         }
     }

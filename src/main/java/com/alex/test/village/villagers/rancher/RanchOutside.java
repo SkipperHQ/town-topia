@@ -98,7 +98,7 @@ public final class RanchOutside {
         Vec3 gate = ranch.getGatePos().getCenter();
         List<Animal> out = new ArrayList<>();
         for (Animal animal : found.values()) {
-            if (ranch.isPenTile(level, animal.blockPosition()) || inButchery(village, animal)) continue;
+            if (ranch.isPenTile(level, PenSide.of(animal)) || inButchery(village, animal)) continue;
             if (ranch.isMember(animal.getUUID(), now) || looseHere(level, ranches, animal, now)) out.add(animal);
         }
         out.sort(Comparator.comparing((Animal animal) -> !ranch.isMember(animal.getUUID(), now))
@@ -117,7 +117,7 @@ public final class RanchOutside {
     /** Loose, as the round-up counts it: in no pen and no pen's member. */
     private static boolean looseHere(ServerLevel level, List<RanchBuilding> ranches, Animal animal, long now) {
         for (RanchBuilding other : ranches) {
-            if (other.isMember(animal.getUUID(), now) || other.isPenTile(level, animal.blockPosition())) return false;
+            if (other.isMember(animal.getUUID(), now) || other.isPenTile(level, PenSide.of(animal))) return false;
         }
         return true;
     }

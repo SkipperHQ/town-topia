@@ -2901,6 +2901,8 @@
   "towntopia.configuration.villageWelcomeRepeatSeconds.tooltip": "How long before the same village shows a player its welcome or leaving line again,\nso walking along its border does not repeat it.",
   "towntopia.configuration.showVillageWelcome": "Show village welcomes",
   "towntopia.configuration.showVillageWelcome.tooltip": "Shows a village's name when you walk into it, and \"Leaving ...\" when you walk out.\nOnly you see it.",
+  "towntopia.configuration.showCraftingBubbles": "Show what villagers are making",
+  "towntopia.configuration.showCraftingBubbles.tooltip": "Shows what a villager is making in a bubble above the crafting table, anvil, furnace or other station it works at, and for a few seconds after it is made.\nOnly you see it.",
   "chat.dynamicvillages.name.hostile_1": "You are not welcome in %s",
   "chat.dynamicvillages.name.hostile_2": "%s does not want you here",
   "chat.dynamicvillages.name.hostile_3": "Turn back: %s is closed to you",

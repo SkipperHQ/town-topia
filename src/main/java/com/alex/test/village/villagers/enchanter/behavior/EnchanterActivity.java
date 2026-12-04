@@ -10,6 +10,7 @@ import com.alex.test.village.villagers.enchanter.EnchanterTrance;
 import com.alex.test.entity.inventory.InventoryManager;
 import com.alex.test.village.VillageDays;
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.CraftingBubble;
 import com.alex.test.village.brain.DepositActivity;
 import com.alex.test.village.brain.FetchFromStorageActivity;
 import com.alex.test.village.brain.MoveActivity;
@@ -531,6 +532,10 @@ public final class EnchanterActivity extends WorkActivity {
         } else if (table != null) {
             look(ctx, table);
         }
+        if (step != null && step != Step.STUDY) {
+            CraftingBubble.working(ctx.level(), table, step == Step.ENCHANT ? Items.ENCHANTED_BOOK
+                    : step == Step.PAPER ? Items.PAPER : Items.BOOK);
+        }
         if (workTimer % PAGE_SOUND_INTERVAL == PAGE_SOUND_INTERVAL / 2
                 && (step == Step.STUDY || step == Step.ENCHANT)) {
             ctx.level().playSound(null, ctx.npc().blockPosition(), SoundEvents.BOOK_PAGE_TURN,
@@ -645,6 +650,7 @@ public final class EnchanterActivity extends WorkActivity {
         if (!ctx.npc().getInventory().addItem(book)) {
             com.alex.test.village.brain.ItemLossLog.drop(ctx.npc(), book, "enchanted book with a full pack");
         }
+        CraftingBubble.made(ctx.level(), table, book);
         countBook(ctx);
         workedThisSession = true;
         PLANS.remove(ctx.model().npcId);
@@ -670,6 +676,7 @@ public final class EnchanterActivity extends WorkActivity {
         if (countItem(ctx, Items.SUGAR_CANE) < 3) return;
         consumeItems(ctx, Items.SUGAR_CANE, 3);
         give(ctx, new ItemStack(Items.PAPER, 3));
+        CraftingBubble.made(ctx.level(), table, new ItemStack(Items.PAPER));
         ctx.level().playSound(null, ctx.npc().blockPosition(), SoundEvents.VILLAGER_WORK_CARTOGRAPHER,
                 SoundSource.NEUTRAL, 0.7f, 1.0f);
         ctx.brain().onEnchanterExperience(ctx, EnchanterBalance.EXPERIENCE_PER_BINDING);
@@ -682,6 +689,7 @@ public final class EnchanterActivity extends WorkActivity {
         consumeItems(ctx, Items.PAPER, 3);
         consumeItems(ctx, Items.LEATHER, 1);
         give(ctx, new ItemStack(Items.BOOK));
+        CraftingBubble.made(ctx.level(), table, new ItemStack(Items.BOOK));
         ctx.level().playSound(null, ctx.npc().blockPosition(), SoundEvents.VILLAGER_WORK_LIBRARIAN,
                 SoundSource.NEUTRAL, 0.7f, 1.0f);
         ctx.brain().onEnchanterExperience(ctx, EnchanterBalance.EXPERIENCE_PER_BINDING);

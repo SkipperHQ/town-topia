@@ -96,7 +96,7 @@ public final class RanchRoundUp {
                 if (whyNot(ctx, settings, ranches, ranch, animal, room) != null) continue;
                 double dist = ctx.npc().distanceToSqr(animal);
                 if (dist >= bestDist) continue;
-                if (!ctx.model().canReach(graph, animal.blockPosition())) continue;
+                if (!ctx.model().canReach(graph, PenSide.of(animal))) continue;
                 bestDist = dist;
                 best = new RanchStrays.Stray(ranch, animal);
             }
@@ -121,7 +121,7 @@ public final class RanchRoundUp {
         EntityType<?> type = animal.getType();
         if (RanchAnimals.breedFoodFor(type) == null) return Why.of(Reason.NOT_RANCH);
         if (!animal.isAlive()) return Why.of(Reason.DEAD);
-        if (ranch.isPenTile(level, animal.blockPosition())) return Why.of(Reason.IN_PEN);
+        if (ranch.isPenTile(level, PenSide.of(animal))) return Why.of(Reason.IN_PEN);
         if (!settings.getBool(RancherSettingsSchema.ROUNDUP_ENABLED)) return Why.of(Reason.ROUND_UP_OFF);
         if (animal.isBaby()) return Why.of(Reason.BABY);
         if (animal.hasCustomName()) return Why.of(Reason.NAMED);
@@ -129,7 +129,7 @@ public final class RanchRoundUp {
         if (animal.isLeashed() || LedAnimals.isLed(animal)) return Why.of(Reason.ON_LEAD);
         for (RanchBuilding other : ranches) {
             if (other.isMember(animal.getUUID(), now)) return Why.of(Reason.MEMBER);
-            if (other.isPenTile(level, animal.blockPosition())) return Why.of(Reason.OTHER_PEN);
+            if (other.isPenTile(level, PenSide.of(animal))) return Why.of(Reason.OTHER_PEN);
         }
         if (inButchery(ctx.mgr(), animal)) return Why.of(Reason.IN_BUTCHERY);
         if (!isAllowed(settings, type)) return Why.of(Reason.UNTICKED);
@@ -148,7 +148,7 @@ public final class RanchRoundUp {
     public static Why whyUnreachable(Activity.Context ctx, Animal animal) {
         NavGraph graph = ctx.mgr().getGraph();
         if (graph == null) return Why.of(Reason.NO_MAP);
-        BlockPos at = animal.blockPosition();
+        BlockPos at = PenSide.of(animal);
         if (!graph.isInsideBounds(at)) return Why.of(Reason.OUTSIDE_BORDER);
         if (ctx.model().isGoalBlacklisted(at)) return Why.of(Reason.WALK_FAILED);
         if (!ctx.model().canReach(graph, at)) return Why.of(Reason.NO_PATH);
@@ -203,7 +203,7 @@ public final class RanchRoundUp {
         return animal.isAlive() && !animal.isBaby() && !animal.isLeashed() && !LedAnimals.isLed(animal)
                 && !RanchStrays.isSaddled(animal)
                 && animal.distanceToSqr(ranch.getGatePos().getCenter()) <= range * range
-                && !ranch.isPenTile((ServerLevel) animal.level(), animal.blockPosition());
+                && !ranch.isPenTile((ServerLevel) animal.level(), PenSide.of(animal));
     }
 
     /**
@@ -243,7 +243,7 @@ public final class RanchRoundUp {
         long now = level.getGameTime();
         for (RanchBuilding ranch : ranches) {
             if (ranch.isMember(animal.getUUID(), now)) return false;
-            if (ranch.isPenTile(level, animal.blockPosition())) return false;
+            if (ranch.isPenTile(level, PenSide.of(animal))) return false;
         }
         return !inButchery(ctx.mgr(), animal);
     }
@@ -254,7 +254,7 @@ public final class RanchRoundUp {
      * bottom slab one of them is not the room tile. Also the Ranch window's test ({@code RanchOutside}).
      */
     public static boolean inButchery(VillageManager village, Animal animal) {
-        BlockPos raw = animal.blockPosition();
+        BlockPos raw = PenSide.of(animal);
         BlockPos feet = NavGraph.feetCell(animal);
         for (Building building : village.getBuildings()) {
             if (building instanceof ButcheryBuilding butchery

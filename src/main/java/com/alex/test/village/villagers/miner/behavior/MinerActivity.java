@@ -51,6 +51,7 @@ import net.neoforged.neoforge.common.Tags;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -1257,6 +1258,7 @@ public final class MinerActivity extends WorkActivity {
         // walk into it.
         ctx.mgr().noteBlockChanged(pos);
         dug.add(pos.immutable());
+        holdUpLooseAbove(ctx, pos);
 
         blocksThisSession++;
         workedThisSession = true;
@@ -2093,6 +2095,42 @@ public final class MinerActivity extends WorkActivity {
         level.playSound(null, pos, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 0.7f, 1.0f);
         diary(ctx, "MINE dug itself out of " + state.getBlock().getName().getString()
                 + " at " + pos.toShortString());
+        holdUpLooseAbove(ctx, pos);
+    }
+
+    /**
+     * Gravel or sand resting on a block the miner just opened. Left alone it falls a moment later, onto the miner
+     * or across the corridor, and every block dug out of the way lets the next one down: a miner under a gravel
+     * patch dug the same fall over and over, choking in it, until it was put back at the mine entrance. So, the
+     * same tick: loose blocks still inside the tunnel come out with this one, and the first loose block in the
+     * roof is swapped for cobblestone, which holds up the rest. Nothing falls.
+     *
+     * <p>Only natural gravel and sand ({@link #isDiggable}), never a building's blocks, and only where this mine
+     * may dig; anything else is left as it was.
+     */
+    private void holdUpLooseAbove(Context ctx, BlockPos opened) {
+        ServerLevel level = ctx.level();
+        BlockPos.MutableBlockPos at = opened.mutable();
+        for (int i = 0; i <= MineShaftPlan.TUNNEL_HEIGHT; i++) {
+            at.move(Direction.UP);
+            BlockPos pos = at.immutable();
+            BlockState state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof FallingBlock) || !isDiggable(state) || !permittedNow(ctx, pos)) return;
+            if (isPartOfShaft(pos)) {
+                // Tunnel the miner digs anyway: taken now, before it can drop.
+                keepDrops(ctx, yieldOf(ctx, pos, state, state, ItemStack.EMPTY));
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                ctx.mgr().noteBlockChanged(pos);
+                dug.add(pos);
+                continue;
+            }
+            level.setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), 3);
+            ctx.mgr().noteBlockChanged(pos);
+            level.playSound(null, pos, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.8f, 1.0f);
+            diary(ctx, "MINE propped up loose " + state.getBlock().getName().getString()
+                    + " over the tunnel at " + pos.toShortString());
+            return;
+        }
     }
 
     private void keepDrops(Context ctx, List<ItemStack> drops) {

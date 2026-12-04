@@ -1137,10 +1137,24 @@ public final class StorageBuilding extends Building {
                         break;
                     }
                 }
-                if (open) return true;
+                if (open && reachesFrom(level, pos, feetY)) return true;
             }
         }
         return false;
+    }
+
+    /**
+     * A container counts from a floor tile when a villager standing there can
+     * reach it, or when it tops a stack of containers that starts at that floor.
+     * One sitting higher with open air below it belongs to another floor (a sack
+     * on a loft or balcony over the storage room), not to this room.
+     */
+    private static boolean reachesFrom(ServerLevel level, BlockPos pos, int feetY) {
+        if (pos.getY() <= feetY + 2) return true;
+        for (int y = feetY; y < pos.getY(); y++) {
+            if (!StorageContainers.isStorageContainer(level, new BlockPos(pos.getX(), y, pos.getZ()))) return false;
+        }
+        return true;
     }
 
     /** A room-side service position also works for a high or blocked container. */

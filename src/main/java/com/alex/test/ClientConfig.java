@@ -101,11 +101,24 @@ public final class ClientConfig {
                             "Only you see it.")
                     .define("showVillageWelcome", true);
 
+    private static final ModConfigSpec.BooleanValue SHOW_CRAFTING_BUBBLES =
+            BUILDER
+                    .comment(
+                            "Show what a villager is making in a bubble above the crafting table, anvil, furnace",
+                            "or other station it works at, and for a few seconds after it is made.",
+                            "Only you see it.")
+                    .define("showCraftingBubbles", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     /** Whether this player sees village welcome and leaving lines; on until the config has loaded. */
     public static boolean showVillageWelcome() {
         return !SPEC.isLoaded() || SHOW_VILLAGE_WELCOME.get();
+    }
+
+    /** Whether this player sees what villagers are making above their stations; on until the config has loaded. */
+    public static boolean showCraftingBubbles() {
+        return !SPEC.isLoaded() || SHOW_CRAFTING_BUBBLES.get();
     }
 
     private ClientConfig() {}

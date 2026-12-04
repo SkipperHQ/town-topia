@@ -1059,6 +1059,7 @@ public final class FarmerActivity extends WorkActivity {
             level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(ctx.npc(), emptied));
             level.playSound(null, pos, SoundEvents.COMPOSTER_EMPTY, SoundSource.BLOCKS, 1f, 1f);
             ctx.npc().getInventory().addItem(meal);
+            com.alex.test.village.brain.CraftingBubble.made(level, pos, meal);
             compostDone = true;
             diary(ctx, "FARM emptied composter at " + pos.toShortString() + " -> 1 bone meal");
             return compostLeft > 0 ? FarmerCompost.TICKS_PER_ITEM : 0;

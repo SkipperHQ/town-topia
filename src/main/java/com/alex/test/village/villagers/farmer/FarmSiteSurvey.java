@@ -272,7 +272,17 @@ final class FarmSiteSurvey {
             site.tillable.removeAll(site.stackPlantable.keySet());
         }
         Map<BlockPos, Integer> plotOf = plotAssignments(site.everFarmland);
+        // Farmland that is gone (trampled, dug up, built over) forgets its crop.
+        site.lastGrown.keySet().removeIf(tile -> level.hasChunkAt(tile)
+                && !site.tilled.contains(tile) && !site.planted.contains(tile));
         for (BlockPos tile : site.tilled) {
+            // What grew here goes back here. The neighbours only decide for
+            // a tile that has not grown anything yet.
+            CropDefinition grown = site.lastGrown.get(tile);
+            if (grown != null) {
+                site.inferredCrop.put(tile, grown);
+                continue;
+            }
             CropDefinition previous = previousInferredCrop.get(tile);
             CropDefinition inferred = inferCrop(level, site, tile, previous, plotOf.get(tile), plotOf);
             // A just-harvested isolated crop leaves no blocks to vote. Keep its
@@ -547,6 +557,10 @@ final class FarmSiteSurvey {
             // A berry bush on farmland is the berry patch's, never a field crop.
             else if (planted != null && !planted.planting().perennial()) {
                 site.planted.add(feet.immutable());
+                // Stems are left to the fruit-slot plan, which pairs them with their fruit tiles.
+                if (!(planted.maturity() instanceof CropMaturity.AttachedFruit)) {
+                    site.lastGrown.put(feet.immutable(), planted);
+                }
                 if (CropDefinitionRegistry.isMature(level, feet, cropState, planted)) {
                     site.mature.add(feet.immutable());
                 }

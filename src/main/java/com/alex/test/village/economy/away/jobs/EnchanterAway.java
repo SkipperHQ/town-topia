@@ -46,8 +46,7 @@ import java.util.Map;
  *       away pace.</li>
  *   <li>The book: into storage, else the pack. One for the player's order is marked as theirs; the order
  *       hears of it at WRITE ({@code AwayOrders}).</li>
- *   <li>XP: each book, paper and binding ({@link AwayXp#enchanterPractice}); a session's intelligence
- *       for a day it wrote.</li>
+ *   <li>XP: each book, paper and binding ({@link AwayXp#enchanterPractice}).</li>
  * </ul>
  * Not done away: selling to the merchant (none visits a sleeping village), fitting the workers' books,
  * binding tomorrow's blank books in the evening.
@@ -108,7 +107,6 @@ public final class EnchanterAway implements AwayJob {
         int books = work == null ? 0 : work.books();
         if (books > 0) {
             EnchanterActivity.stampBooks(npc, day, already + books);
-            AwayXp.workSession(ctx);
         }
         Map<Item, Integer> made = work == null ? Map.of() : work.made();
         Map<Item, Integer> used = work == null ? Map.of() : work.used();

@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.archer;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.brain.Activity;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.archer.behavior.ArcherActivity;
@@ -34,8 +36,9 @@ public final class ArcherProfession {
     public static boolean hasImmediateWork(Activity.Context ctx) {
         if (!ProfessionSettings.of(ctx.npc(), ArcherSettingsSchema.SCHEMA)
                 .getBool(ArcherSettingsSchema.WORK_ENABLED)) {
+            WorkTrouble.say(ctx, false, WorkReason.WORK_SWITCHED_OFF, null, "ARCHER");
             return false;
         }
-        return GuardProfession.shouldWorkNow(ctx);
+        return GuardProfession.shiftWork(ctx, "ARCHER");
     }
 }

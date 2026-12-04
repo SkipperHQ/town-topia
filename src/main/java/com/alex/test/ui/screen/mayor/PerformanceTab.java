@@ -11,7 +11,8 @@ import static com.alex.test.ui.screen.mayor.MayorLook.*;
 /**
  * Settings > Performance (a tab of its own before): Server | This computer, under the Settings tab's own buttons. Server is
  * {@link MayorPerformancePage} (world-wide options, server owner only). This computer holds the settings saved
- * on this computer only ({@link ClientConfig}): today "Villager limbs" (moved here from Village rules, 10-22).
+ * on this computer only ({@link ClientConfig}): "Villager limbs" (moved here from Village rules, 10-22) and
+ * "Village border" (12-04: hides the blue wall at village edges).
  */
 final class PerformanceTab extends MayorPart {
 
@@ -21,6 +22,8 @@ final class PerformanceTab extends MayorPart {
     private static final int PAGE_Y = BUTTONS_Y + 27;
     /** This computer's first row, from the page's top: under two lines, as on the Server side. */
     private static final int CLIENT_ROWS_Y = 24;
+    /** The "Village border" row, under "Villager limbs", 2 px apart as on Village rules. */
+    private static final int BORDER_ROW_Y = CLIENT_ROWS_Y + RULE_ROW_H + 2;
 
     private Group section = Group.SERVER;
     /** Ticks since the Server page last asked the server. */
@@ -40,7 +43,7 @@ final class PerformanceTab extends MayorPart {
 
     /** The bottom of what the tab shows now, for the screen's page scroll. */
     int pageBottom() {
-        return section == Group.SERVER ? PAGE_Y + MayorPerformancePage.height() : PAGE_Y + CLIENT_ROWS_Y + RULE_ROW_H;
+        return section == Group.SERVER ? PAGE_Y + MayorPerformancePage.height() : PAGE_Y + BORDER_ROW_Y + RULE_ROW_H;
     }
 
     void render(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -71,6 +74,17 @@ final class PerformanceTab extends MayorPart {
         if (inside(mouseX, mouseY, x, rowY, width, RULE_ROW_H)) {
             screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.tip.limbs", "How villagers' arms and legs look.\nSmooth: they bend in a curve.\nBlocky: straight boxes, like\nclassic Minecraft. Only you see it."))));
         }
+        int borderY = y + BORDER_ROW_Y;
+        boolean border = ClientConfig.showVillageBorder();
+        drawRuleRow(graphics, x, borderY, width, Items.LIGHT_BLUE_STAINED_GLASS_PANE,
+                Tr.s("screen.dynamicvillages.mayor.rule.border", "Village border"),
+                border ? Tr.s("screen.dynamicvillages.mayor.rule.border.on", "Blue wall at the village edge")
+                        : Tr.s("screen.dynamicvillages.mayor.rule.border.off", "Hidden"),
+                ruleWord(border ? "On" : "Off"), border, mouseX, mouseY);
+        if (inside(mouseX, mouseY, x, borderY, width, RULE_ROW_H)) {
+            screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.tip.border",
+                    "The blue wall at the village edge,\nseen when you walk near it.\nOff hides it. Only you see it."))));
+        }
     }
 
     boolean mouseClicked(double mouseX, double mouseY) {
@@ -94,6 +108,11 @@ final class PerformanceTab extends MayorPart {
             // The row's button, where drawRuleRow puts it (as on Village rules, where this row was before).
             if (inside(mouseX, mouseY, x + width - RULE_TOGGLE_W - 6, y + PAGE_Y + CLIENT_ROWS_Y + 5, RULE_TOGGLE_W, 18)) {
                 ClientConfig.setLimbStyle(ClientConfig.limbStyle().next());
+                return true;
+            }
+            // The Village border row's button, one row lower.
+            if (inside(mouseX, mouseY, x + width - RULE_TOGGLE_W - 6, y + PAGE_Y + BORDER_ROW_Y + 5, RULE_TOGGLE_W, 18)) {
+                ClientConfig.setShowVillageBorder(!ClientConfig.showVillageBorder());
                 return true;
             }
             return false;

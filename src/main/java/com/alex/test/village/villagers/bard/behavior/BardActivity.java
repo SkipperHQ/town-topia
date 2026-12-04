@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.bard.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.ModSounds;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
@@ -1195,7 +1197,7 @@ public final class BardActivity extends WorkActivity {
     /** A bard needs a village route, but no tavern or separate instrument block. */
     public static boolean hasWork(Context ctx) {
         if (!ProfessionSettings.of(ctx.npc(), BardSettingsSchema.SCHEMA)
-                .getBool(BardSettingsSchema.WORK_ENABLED)) return false;
+                .getBool(BardSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
         if (!ProfessionSettings.of(ctx.npc(), BardSettingsSchema.SCHEMA)
                 .getBool(BardSettingsSchema.ROAM)) return true;
         NavGraph graph = ctx.mgr().getGraph();

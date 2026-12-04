@@ -102,18 +102,6 @@ public final class LumberjackBigTrees {
         return false;
     }
 
-    /**
-     * The job note on its villager screen: the first line sits beside the job
-     * name, the rest shows when the mouse is on it. Empty while there is
-     * nothing to say.
-     */
-    public static String workNote(NpcEntity npc, long gameTime) {
-        if (!waitingForAxe(npc, gameTime)) return "";
-        if (!bigTreeAxeAllowed(npc)) {
-            return "Weak axe\nSkips big 2x2 trees like dark oak.\n"
-                    + "Iron and better axes are switched\noff on its Equipment tab.";
-        }
-        return "Weak axe\nSkips big 2x2 trees like dark oak.\n"
-                + "Needs an iron axe or better.\nPut one in a storage chest.";
-    }
+    // Its villager screen line ("Weak axe") is WorkReason.WEAK_AXE / WEAK_AXE_SWITCHED_OFF since 12-04
+    // (WorkTrouble.why, from ThoughtState.NEEDS_BIG_AXE); the words are in ui.screen.WorkReasonText.
 }

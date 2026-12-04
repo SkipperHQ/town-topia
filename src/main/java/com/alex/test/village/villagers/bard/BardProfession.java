@@ -1,6 +1,7 @@
 package com.alex.test.village.villagers.bard;
 
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.bard.behavior.BardActivity;
 import com.alex.test.village.villagers.core.Profession;
@@ -17,6 +18,9 @@ public final class BardProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return BardActivity.hasWork(ctx);
+        WorkTrouble.startCheck();
+        boolean work = BardActivity.hasWork(ctx);
+        WorkTrouble.say(ctx, work, WorkTrouble.takeCheck(), BardActivity.class, "BARD");
+        return work;
     }
 }

@@ -54,7 +54,6 @@ public final class FarmerBalance {
     public static final int PRODUCTIVE_WORK_TICKS_PER_DAY = (int) (EveningSchedule.DAY_TICKS
             - EveningSchedule.WAKE_TIME + EveningSchedule.MEAN_END_WORK);
     public static final int ACTIONS_PER_WORK_SESSION = 24;
-    public static final float INTELLIGENCE_PER_WORK_SESSION = 0.1f;
     /** Six strokes initially, dropping by one at each quarter-century level (seven until 10-24). */
     public static final int FIVE_STROKE_LEVEL = 25;
     public static final int FOUR_STROKE_LEVEL = 50;

@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.rancher.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.LegacyModId;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
@@ -1075,12 +1077,12 @@ public final class RancherActivity extends WorkActivity {
     /** Cheap pre-check for brain scoring. */
     public static boolean hasWork(Context ctx) {
         ProfessionSettings settings = ProfessionSettings.of(ctx.npc(), RancherSettingsSchema.SCHEMA);
-        if (!settings.getBool(RancherSettingsSchema.WORK_ENABLED)) return false;
+        if (!settings.getBool(RancherSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
 
         boolean productCollectionEnabled = settings.getBool(RancherSettingsSchema.PRODUCT_COLLECTION_ENABLED);
         boolean breedingEnabled = settings.getBool(RancherSettingsSchema.BREEDING_ENABLED);
         if (leadJob(ctx, settings) != null) return true;
-        if (!productCollectionEnabled && !breedingEnabled) return false;
+        if (!productCollectionEnabled && !breedingEnabled) return WorkTrouble.because(WorkReason.TASK_SWITCHED_OFF);
 
         for (Building building : ctx.mgr().getBuildings()) {
             if (!(building instanceof RanchBuilding ranch) || !ranch.isValid()) continue;
@@ -1135,6 +1137,63 @@ public final class RancherActivity extends WorkActivity {
                 }
             }
         }
-        return false;
+        WorkReason why = whyIdle(ctx, settings, productCollectionEnabled, breedingEnabled);
+        // Round E: the feed it lacks is named on the screen.
+        return WorkTrouble.because(why, why == WorkReason.NEEDS_ANIMAL_FEED ? lastMissingFeed : null);
+    }
+
+    /**
+     * Why there is no ranch work, for the villager screen (round 11 of
+     * docs/features/village-life/2026-12-04-why-not-working-every-job.plan.md). Reads the same
+     * tests {@link #hasWork} does, once, after it said no; changes nothing.
+     */
+    /** The breeding food {@link #whyIdle} found missing, for round E. Server thread only. */
+    @Nullable private static Item lastMissingFeed;
+
+    private static WorkReason whyIdle(Context ctx, ProfessionSettings settings, boolean collect, boolean breed) {
+        lastMissingFeed = null;
+        boolean anyRanch = false, sheepNoShears = false, cowNoBucket = false, noFeed = false, full = false;
+        boolean shears = hasShears(ctx);
+        for (Building building : ctx.mgr().getBuildings()) {
+            if (!(building instanceof RanchBuilding ranch) || !ranch.isValid()) continue;
+            anyRanch = true;
+            List<Animal> animals = allowedAnimals(ranch, ctx, settings);
+            if (collect) {
+                for (Animal animal : animals) {
+                    if (!shears && animal instanceof Sheep sheep && sheep.readyForShearing() && free(ctx, animal)) {
+                        sheepNoShears = true;
+                    }
+                    if (animal instanceof Cow cow && !cow.isBaby() && free(ctx, animal)
+                            && countItem(ctx, Items.BUCKET) < 1 && bucketsFetchable(ctx) <= 0
+                            && BucketNeeds.milkWanted(ctx.mgr(), ctx.level()) > 0) {
+                        cowNoBucket = true;
+                    }
+                }
+            }
+            if (breed) {
+                Map<EntityType<?>, Integer> readyCount = new HashMap<>();
+                Map<EntityType<?>, Integer> counts = new HashMap<>();
+                for (Animal animal : animals) {
+                    counts.merge(animal.getType(), halfHeads(ctx, animal), Integer::sum);
+                    if (!animal.isBaby() && animal.getAge() == 0 && !animal.isInLove() && free(ctx, animal)) {
+                        readyCount.merge(animal.getType(), 1, Integer::sum);
+                    }
+                }
+                for (Map.Entry<EntityType<?>, Integer> entry : readyCount.entrySet()) {
+                    if (entry.getValue() < 2 || RanchAnimals.breedFoodFor(entry.getKey()) == null) continue;
+                    if (counts.getOrDefault(entry.getKey(), 0) >= 2 * ranch.capacityPerSpecies()) full = true;
+                    else {
+                        noFeed = true;
+                        if (lastMissingFeed == null) lastMissingFeed = RanchAnimals.breedFoodFor(entry.getKey());
+                    }
+                }
+            }
+        }
+        if (!anyRanch) return WorkReason.NO_RANCH;
+        if (sheepNoShears) return WorkReason.NEEDS_SHEARS;
+        if (cowNoBucket) return WorkReason.NEEDS_BUCKET;
+        if (noFeed) return WorkReason.NEEDS_ANIMAL_FEED;
+        if (full) return WorkReason.RANCH_FULL;
+        return WorkReason.NONE;
     }
 }

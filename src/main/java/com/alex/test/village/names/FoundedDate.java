@@ -34,7 +34,9 @@ public final class FoundedDate {
         int month = day.getMonthValue();
         return Tr.c("village.dynamicvillages.founded.date", "the %1$s of %2$s %3$s",
                 ordinal(day.getDayOfMonth()),
-                Tr.c("village.dynamicvillages.month." + month, MONTHS[month - 1]),
+                // A key made at run time: not through Tr, whose keys must be literals for
+                // tools/i18n/UpdateLang (the 12 month keys are already in en_us.json).
+                Component.translatableWithFallback("village.dynamicvillages.month." + month, MONTHS[month - 1]),
                 String.valueOf(day.getYear()));
     }
 

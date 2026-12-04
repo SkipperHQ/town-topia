@@ -1,6 +1,7 @@
 package com.alex.test.village.villagers.cook;
 
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.cook.behavior.CookActivity;
 import com.alex.test.village.villagers.core.Profession;
@@ -17,6 +18,9 @@ public final class CookProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return CookActivity.hasWork(ctx);
+        WorkTrouble.startCheck();
+        boolean work = CookActivity.hasWork(ctx);
+        WorkTrouble.say(ctx, work, WorkTrouble.takeCheck(), CookActivity.class, "COOK");
+        return work;
     }
 }

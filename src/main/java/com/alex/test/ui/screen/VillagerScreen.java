@@ -30,6 +30,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import com.alex.test.village.brain.WorkReason;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+
 import javax.annotation.Nullable;
 import java.util.List;
 
@@ -49,18 +53,20 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
 
     private static final int HEADER_HEIGHT = 28;
     private static final int PROFILE_Y = 32;
+    /** Profile / Diary tabs above the window (12-04, tabs round A), drawn like the panels. */
+    private static final int TAB_WIDTH = 26, TAB_HEIGHT = 24, TAB_GAP = 2, TAB_X = 6;
     private static final int PROFILE_HEIGHT = 92;
     private static final int PORTRAIT_WIDTH = 76;
     private static final int INFO_X = 80;
     private static final int INFO_WIDTH = WIDTH - INFO_X;
     private static final int ARMOR_CARD_X = 260;
     private static final int ARMOR_SLOT_X = 273;
-    private static final int ARMOR_SLOT_Y = 46;
+    private static final int ARMOR_SLOT_Y = PROFILE_Y + 14;
     private static final EquipmentSlot[] ARMOR_SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private static final int INVENTORY_CARD_PADDING = 3;
     private static final int VILLAGER_CARD_X = 44;
-    private static final int VILLAGER_CARD_Y = 130;
+    private static final int VILLAGER_CARD_Y = PROFILE_Y + 98;
     private static final int VILLAGER_CARD_WIDTH = InventoryManager.COLUMNS * 18
             + INVENTORY_CARD_PADDING * 2;
 
@@ -135,6 +141,15 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
     private static final int COL_POPUP_DIM = 0xA0000000;
 
     @Nullable private SkillProgressionPanel progression;
+    /** The tab shown: false the profile (portrait, needs, skills, pack), true the Diary. */
+    private static final int TAB_PROFILE = 0, TAB_DIARY = 1, TAB_LOGS = 2;
+    private int tab = TAB_PROFILE;
+    private DiaryPage diaryPage;
+    /** The Logs tab (operators only: the server said so in the opening data, and checks every request). */
+    @Nullable private LogsPage logsPage;
+    /** The "no" sound for a stuck villager was played (once per opening). */
+    private boolean saidNo;
+    private int ticksOpen;
 
     public VillagerScreen(VillagerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -148,9 +163,19 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
     @Override
     protected void init() {
         super.init();
+        if (menu.isProfessionReplacement()) return;
+        // The tabs stand above the window: keep them on screen on short windows.
+        topPos = Math.max(topPos, TAB_HEIGHT);
+        // Redesign round 4: a tab change that resized the window keeps the window's top (tabs and header stay put).
+        if (keptTop >= 0) topPos = Math.clamp(keptTop, TAB_HEIGHT, Math.max(TAB_HEIGHT, height - imageHeight));
+        keptTop = -1;
+        if (diaryPage == null) diaryPage = new DiaryPage(font, menu.getDiary(), menu.getGoodDays(), menu.getProfession(), menu.getVillagerId(),
+                menu.getLeanings(), menu.getDiaryNumber());
+        if (logsPage == null && menu.logsAllowed()) logsPage = new LogsPage(font, menu.getVillagerId());
         // Village claims round 7c: settings the ranks keep from this player show greyed, with whose they are.
         boolean claimLocked = !menu.settingsLockedBy().isEmpty();
-        if (!(menu.canAccessSettings() || claimLocked) || menu.isProfessionReplacement()) return;
+        boolean settingsShown = menu.canAccessSettings() || claimLocked;
+        if (!settingsShown) return;
         Profession profession = menu.getProfession();
         boolean tradesman = profession == Profession.TRADESMAN;
         boolean builder = profession == Profession.BUILDER;
@@ -218,6 +243,20 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
         graphics.fill(x + 1, y + HEADER_HEIGHT - 2,
                 x + imageWidth - 1, y + HEADER_HEIGHT, COL_ACCENT);
         drawHeader(graphics, x, y);
+        drawTabs(graphics, x, y, localMouseX, localMouseY);
+
+        if (tab != TAB_PROFILE) {
+            // One panel under the header, as tall as the profile and pack together.
+            int top = y + PROFILE_Y;
+            int panelHeight = imageHeight - PROFILE_Y - 2;
+            drawPanel(graphics, x, top, imageWidth, panelHeight, COL_PANEL);
+            if (tab == TAB_DIARY) {
+                diaryPage.render(graphics, x, top, imageWidth, panelHeight, menu.getWorkReason(), menu.getWorkItem(), menu.getWorkNote(), mouseX, mouseY);
+            } else if (logsPage != null) {
+                logsPage.render(graphics, x, top, imageWidth, panelHeight, mouseX, mouseY);
+            }
+            return;
+        }
 
         drawPanel(graphics, x, y + PROFILE_Y, PORTRAIT_WIDTH, PROFILE_HEIGHT, COL_PANEL);
         drawPortrait(graphics, x, y, mouseX, mouseY);
@@ -337,6 +376,15 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (progression == null && button == 0) {
+            int hit = tabAt((int) (mouseX - leftPos), (int) (mouseY - topPos));
+            if (hit >= 0) {
+                showTab(hit);
+                return true;
+            }
+            if (tab == TAB_DIARY && diaryPage != null && diaryPage.mouseClicked(mouseX, mouseY)) return true;
+            if (tab == TAB_LOGS && logsPage != null && logsPage.mouseClicked(mouseX, mouseY)) return true;
+        }
         if (progression != null) {
             // The window is modal: a click outside it closes it.
             if (!progression.contains(mouseX, mouseY)
@@ -358,7 +406,7 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
                 }
             }
         }
-        if (button == 0 && !menu.isProfessionReplacement()) {
+        if (button == 0 && !menu.isProfessionReplacement() && tab == TAB_PROFILE) {
             int tile = skillTileAt((int) (mouseX - leftPos), (int) (mouseY - topPos));
             List<ProfessionSkill> skills = menu.getProfessionSkills();
             if (tile >= 0 && tile < skills.size()) {
@@ -390,6 +438,11 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (tab != TAB_PROFILE && progression == null) {
+            if (tab == TAB_DIARY) diaryPage.mouseScrolled(scrollY, imageHeight - PROFILE_Y - 2);
+            else if (logsPage != null) logsPage.mouseScrolled(scrollY);
+            return true;
+        }
         if (progression != null) {
             if (progression.contains(mouseX, mouseY)) {
                 progression.mouseScrolled(mouseX, mouseY, scrollY, progressionLevel());
@@ -458,11 +511,13 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
                 x + 30, y + 4, COL_TEXT, false);
         String job = menu.getProfessionDisplayName().getString();
         graphics.drawString(font, fitText(job, maxWidth), x + 30, y + 15, COL_ACCENT, false);
-        String note = menu.getWorkNote();
         int jobWidth = font.width(job);
-        if (!note.isEmpty() && jobWidth + 20 < maxWidth) {
-            // What it is doing or waiting for, after the job; the whole note on hover.
-            // A note with line breaks shows only its first line here.
+        WorkReason why = menu.getWorkReason();
+        String note = menu.getWorkNote();
+        if (why != WorkReason.NONE) {
+            drawReasonAfterJob(graphics, why, x + 30 + jobWidth, y + 15, maxWidth - jobWidth);
+        } else if (!note.isEmpty() && jobWidth + 20 < maxWidth) {
+            // The job's own note (enchanter, mage); a note with line breaks shows its first line, the rest on hover.
             int lineEnd = note.indexOf('\n');
             String shown = lineEnd >= 0 ? note.substring(0, lineEnd) : note;
             graphics.drawString(font, fitText(" · " + shown, maxWidth - jobWidth),
@@ -476,6 +531,40 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
                             menu.getFavouriteJob().shownName()),
                     maxWidth - jobWidth - 18), fx + 11, y + 15, COL_FAVOURITE, false);
         }
+    }
+
+    /**
+     * Why it is not working, after the job ("Guard · Hungry"): coloured by how much it needs
+     * the player, with a small picture of the item it is about. When the words do not fit,
+     * only the picture stays; the hover box always has the words and the fix.
+     */
+    private void drawReasonAfterJob(GuiGraphics graphics, WorkReason why, int x, int y, int room) {
+        String text = " · " + WorkReasonText.title(why, menu.getProfession());
+        // The item the reason is about (round E: the very seed) beats the reason's own picture.
+        Item icon = menu.getWorkItem() != null ? menu.getWorkItem() : why.icon();
+        int iconRoom = icon != null ? 14 : 0;
+        int colour = WorkReasonText.colour(why);
+        if (font.width(text) + iconRoom <= room) {
+            graphics.drawString(font, text, x, y, colour, false);
+            if (icon != null) drawSmallItem(graphics, icon, x + font.width(text) + 2, y - 2);
+        } else if (icon != null && room >= 18) {
+            drawSmallItem(graphics, icon, x + 4, y - 2);
+        } else if (room > 20) {
+            graphics.drawString(font, fitText(text, room), x, y, colour, false);
+        }
+    }
+
+    private void drawSmallItem(GuiGraphics graphics, Item item, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0.0F);
+        graphics.pose().scale(0.75F, 0.75F, 1.0F);
+        graphics.renderFakeItem(new ItemStack(item), 0, 0);
+        graphics.pose().popPose();
+    }
+
+    /** The mouse is over the job line (and the reason after it): the reason's hover box. */
+    private boolean overReason(int localX, int localY) {
+        return inside(localX, localY, 30, 13, headerTextWidth(), 12);
     }
 
     /** The job line's width in the header, the same rule drawHeader fits it to. */
@@ -647,6 +736,64 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
         graphics.pose().popPose();
     }
 
+    /**
+     * The Profile, Diary and (operators) Logs tabs on the window's top edge, like the creative inventory's:
+     * the open one is the header's colour and joins it, the other sits a little lower and darker.
+     */
+    private void drawTabs(GuiGraphics graphics, int x, int y, int localMouseX, int localMouseY) {
+        for (int i = 0; i < tabCount(); i++) {
+            boolean open = i == tab;
+            int left = x + tabX(i);
+            int top = y - TAB_HEIGHT + (open ? 0 : 3);
+            int bottom = open ? y + 2 : y;
+            boolean hovered = !open && tabAt(localMouseX, localMouseY) == i;
+            graphics.fill(left - 1, top - 1, left + TAB_WIDTH + 1, open ? y + 1 : bottom, COL_OUTER);
+            graphics.fill(left, top, left + TAB_WIDTH, bottom - (open ? 0 : 1),
+                    open ? COL_PANEL_HIGH : hovered ? COL_SLOT_HOVER : COL_PANEL);
+            graphics.fill(left, top, left + TAB_WIDTH, top + 1, COL_OUTLINE);
+            graphics.renderFakeItem(new ItemStack(i == TAB_PROFILE ? Items.PLAYER_HEAD : i == TAB_DIARY ? Items.WRITABLE_BOOK : Items.COMMAND_BLOCK),
+                    left + (TAB_WIDTH - 16) / 2, top + (open ? 5 : 3));
+        }
+    }
+
+    private static int tabX(int tab) {
+        return TAB_X + tab * (TAB_WIDTH + TAB_GAP);
+    }
+
+    /** The tab under the mouse (window-local), or -1; none on the job choice screen. */
+    private int tabAt(int localX, int localY) {
+        if (menu.isProfessionReplacement()) return -1;
+        for (int i = 0; i < tabCount(); i++) {
+            if (inside(localX, localY, tabX(i), -TAB_HEIGHT, TAB_WIDTH, TAB_HEIGHT)) return i;
+        }
+        return -1;
+    }
+
+    private int tabCount() {
+        return logsPage != null ? 3 : 2;
+    }
+
+    /** Top to keep through a resize from {@link #showTab} (-1: centre as usual). */
+    private int keptTop = -1;
+
+    private void showTab(int shown) {
+        if (shown == tab) return;
+        tab = shown;
+        menu.setSlotsShown(shown == TAB_PROFILE);
+        if (shown != TAB_PROFILE) progression = null;
+        if (shown == TAB_LOGS && logsPage != null) logsPage.request();
+        // Redesign round 4: without the pack, the Diary and Logs tabs get the full window's height.
+        int wanted = !menu.hasInventoryView() && shown != TAB_PROFILE ? INVENTORY_HEIGHT : READ_ONLY_HEIGHT;
+        if (!menu.hasInventoryView() && !menu.isProfessionReplacement() && wanted != imageHeight) {
+            imageHeight = wanted;
+            keptTop = topPos;
+            rebuildWidgets();
+        }
+        if (minecraft != null) {
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+    }
+
     static void drawPanel(GuiGraphics graphics, int x, int y, int width, int height, int color) {
         graphics.fill(x + 2, y + 2, x + width + 2, y + height + 2, COL_SHADOW);
         graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, COL_OUTER);
@@ -678,6 +825,18 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
         super.containerTick();
         // Opened without its villager's data (VillagerMenu says when): nothing to show.
         if (menu.isMissingOpeningData()) onClose();
+        sayNoIfStuck();
+    }
+
+    /**
+     * A villager waiting on the player says the vanilla villager "no" once, in the
+     * first second the screen is open (the reason arrives a tick or two after opening).
+     */
+    private void sayNoIfStuck() {
+        if (saidNo || ticksOpen++ > 20 || minecraft == null) return;
+        if (menu.isProfessionReplacement() || menu.getWorkReason().tone() == WorkReason.Tone.DOING) return;
+        saidNo = true;
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.VILLAGER_NO, 1.0F, 0.6F));
     }
 
     @Override
@@ -711,7 +870,22 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
         int localX = mouseX - leftPos;
         int localY = mouseY - topPos;
 
-        if (guardProfile()) {
+        int hit = tabAt(localX, localY);
+        if (hit >= 0) {
+            graphics.renderComponentTooltip(font, hit == TAB_PROFILE
+                    ? List.of(Tr.c("screen.dynamicvillages.villager.tab.profile", "Profile"))
+                    : hit == TAB_LOGS ? List.of(Tr.c("screen.dynamicvillages.villager.tab.logs", "Logs"),
+                    Tr.c("screen.dynamicvillages.villager.tab.logs.tip", "Raw diary lines, for finding bugs.")
+                            .withStyle(ChatFormatting.GRAY),
+                    Tr.c("screen.dynamicvillages.villager.tab.logs.only_ops", "Only operators see this tab.")
+                            .withStyle(ChatFormatting.GRAY))
+                    : List.of(Tr.c("screen.dynamicvillages.diary.button", "Diary"),
+                    Tr.c("screen.dynamicvillages.villager.tab.diary.tip", "What held it up today and yesterday.")
+                            .withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+            return;
+        }
+
+        if (guardProfile() && tab == TAB_PROFILE) {
             for (int i = 0; i < ARMOR_SLOTS.length; i++) {
                 if (!inside(localX, localY, ARMOR_SLOT_X, ARMOR_SLOT_Y + i * 18, 16, 16)) continue;
                 LivingEntity guard = findDisplayedEntity();
@@ -748,10 +922,20 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
             return;
         }
 
+        WorkReason why = menu.getWorkReason();
+        if (why != WorkReason.NONE && overReason(localX, localY)) {
+            List<Component> lines = new java.util.ArrayList<>();
+            lines.add(Component.literal(WorkReasonText.title(why, menu.getProfession())).withColor(WorkReasonText.colour(why)));
+            for (Component line : WorkReasonText.fix(why, menu.getProfession())) lines.add(line.copy().withStyle(ChatFormatting.GRAY));
+            Item needed = menu.getWorkItem();
+            if (needed != null) lines.add(WorkReasonText.needed(needed));
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+            return;
+        }
         String note = menu.getWorkNote();
-        if (!note.isEmpty() && inside(localX, localY, 30, 14, headerTextWidth(), 10)) {
+        if (!note.isEmpty() && overReason(localX, localY)) {
             // One line: the whole note. Several: the first is the short label already
-            // shown beside the job, so the box explains with the rest.
+            // shown after the job, so the box explains with the rest.
             String[] noteLines = note.split("\n");
             List<Component> lines = new java.util.ArrayList<>();
             lines.add(Component.literal(menu.getProfessionDisplayName().getString()));
@@ -761,7 +945,7 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }
-        if (note.isEmpty() && menu.getProfession() == Profession.NONE
+        if (menu.getProfession() == Profession.NONE
                 && menu.getFavouriteJob() != Profession.NONE
                 && inside(localX, localY, 30, 14, headerTextWidth(), 10)) {
             List<Component> lines = new java.util.ArrayList<>(favouriteLines(menu.getFavouriteJob()));
@@ -770,6 +954,9 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }
+
+        // The Diary tab covers the traits, needs and skills below.
+        if (tab != TAB_PROFILE) return;
 
         List<PersonalityTraits.Trait> traits = menu.getTraits();
         for (int i = 0; i < traits.size(); i++) {

@@ -318,6 +318,7 @@ public class DynamicVillages {
 
     private static void onServerStarted(ServerStartedEvent event) {
         serverStopping = false;
+        com.alex.test.village.brain.VillagerDiary.onServerStarted(event.getServer());
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
@@ -332,6 +333,8 @@ public class DynamicVillages {
     private static void onServerStopped(ServerStoppedEvent event) {
         serverStopping = true;
         com.alex.test.village.brain.VillagerPause.clear();
+        // Let go of every diary file, so the world can be deleted or moved while the game runs.
+        com.alex.test.village.brain.VillagerDiary.closeAll();
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

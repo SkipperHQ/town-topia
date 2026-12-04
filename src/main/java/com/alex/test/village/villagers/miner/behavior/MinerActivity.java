@@ -15,6 +15,8 @@ import com.alex.test.village.building.Building;
 import com.alex.test.village.building.StorageBuilding;
 import com.alex.test.village.brain.FetchFromStorageActivity;
 import com.alex.test.village.building.MineBuilding;
+import com.alex.test.village.brain.WorkReason;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.villagers.druid.behavior.MinerHandoff;
 import com.alex.test.village.villagers.miner.MineShaftPlan;
 import com.alex.test.village.villagers.miner.MineReservations;
@@ -3582,8 +3584,8 @@ public final class MinerActivity extends WorkActivity {
     /** Cheap pre-check for brain scoring. */
     public static boolean hasWork(Context ctx) {
         if (!ProfessionSettings.of(ctx.npc(), MinerSettingsSchema.SCHEMA)
-                .getBool(MinerSettingsSchema.WORK_ENABLED)) return false;
-        if (!hasPickaxe(ctx) && !canGetPickaxe(ctx)) return false;
+                .getBool(MinerSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
+        if (!hasPickaxe(ctx) && !canGetPickaxe(ctx)) return WorkTrouble.because(WorkReason.NEEDS_PICKAXE);
         // Every free mine in the order claimMine tries them, until one has
         // work. Only the first free mine used to be looked at, so a worked-out
         // shaft early in the list kept the miner idle beside a second shaft
@@ -3607,6 +3609,26 @@ public final class MinerActivity extends WorkActivity {
             if (probe.nextPlanIndex(ctx, mine) >= 0) return true;
         }
         // Every shaft is taken. A druid regrowing one is worth walking over to.
-        return !anyFree && MinerHandoff.druidHoldsAMine(ctx);
+        if (!anyFree && MinerHandoff.druidHoldsAMine(ctx)) return true;
+        return WorkTrouble.because(whyNoMine(ctx, anyFree));
+    }
+
+    /**
+     * Why no mine has work, for the villager screen (round 7 of
+     * docs/features/village-life/2026-12-04-why-not-working-every-job.plan.md). Reads only;
+     * asked once when {@link #hasWork} already said no.
+     */
+    private static WorkReason whyNoMine(Context ctx, boolean anyFree) {
+        int mines = 0, paused = 0;
+        for (Building building : ctx.mgr().getBuildings()) {
+            if (!(building instanceof MineBuilding mine) || !mine.isValid()) continue;
+            mines++;
+            if (paused(ctx, mine)) paused++;
+        }
+        if (mines == 0) return WorkReason.NO_WORKPLACE;
+        if (paused == mines) return WorkReason.MINE_PAUSED;
+        if (!anyFree) return WorkReason.WORK_TAKEN;
+        // The free mines are dug out (or could not be planned). A druid regrowing one: wait for it.
+        return MinerHandoff.druidHoldsAMine(ctx) ? WorkReason.MINE_REGROWING : WorkReason.MINE_DUG_OUT;
     }
 }

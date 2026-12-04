@@ -3,7 +3,12 @@ package com.alex.test.village.brain;
 /**
  * Intelligence earned by reading in the library: {@value #PER_AWARD} for each
  * {@value #TICKS_PER_AWARD} ticks actually spent settled with a book open, at
- * most {@value #DAILY_AWARDS} awards (0.2) a day.
+ * most {@value #DAILY_AWARDS} awards (0.6) a day.
+ *
+ * <p>Paced so one Library evening pays 0.5 to 0.6 (12-04): even the shortest
+ * visit (a 1,200-tick stay, minus breaks and a browser's or watcher's start)
+ * has about 870 reading ticks, 26 awards; a normal visit reaches the limit
+ * after 990 reading ticks. Work and chats teach no intelligence.
  *
  * <p>The count of awards already paid today is saved with the villager, so an
  * interruption, a reload or a time change cannot pay twice. The daily budget
@@ -15,8 +20,8 @@ package com.alex.test.village.brain;
 public final class ReadingLedger {
 
     public static final float PER_AWARD = 0.02f;
-    public static final int   TICKS_PER_AWARD = 100;
-    public static final int   DAILY_AWARDS = 10;
+    public static final int   TICKS_PER_AWARD = 33;
+    public static final int   DAILY_AWARDS = 30;
 
     private long day = Long.MIN_VALUE;
     private int  awards;

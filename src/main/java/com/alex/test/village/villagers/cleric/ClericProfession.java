@@ -2,6 +2,7 @@ package com.alex.test.village.villagers.cleric;
 
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.brain.VillagerBrain;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.cleric.behavior.ClericActivity;
@@ -38,7 +39,10 @@ public final class ClericProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return ClericActivity.hasWork(ctx);
+        WorkTrouble.startCheck();
+        boolean work = ClericActivity.hasWork(ctx);
+        WorkTrouble.say(ctx, work, WorkTrouble.takeCheck(), ClericActivity.class, "CLERIC");
+        return work;
     }
 
     /** Someone hurt, or starving with nothing to eat: worth cutting leisure short for. */

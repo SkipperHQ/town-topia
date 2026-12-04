@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.teacher.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.NavGraph;
@@ -1283,18 +1285,24 @@ public final class TeacherActivity extends WorkActivity {
     public static String noWorkReason(Context ctx) {
         // First, so the teacher holds a lectern even while switched off or resting.
         SchoolClasses.ClassKey key = SchoolClasses.resolveTeacherClass(ctx, true);
-        if (!settings(ctx).getBool(TeacherSettingsSchema.WORK_ENABLED)) return "switched off";
-        if (key == null) return "no free lectern in any school";
+        if (!settings(ctx).getBool(TeacherSettingsSchema.WORK_ENABLED)) return no(WorkReason.WORK_SWITCHED_OFF, "switched off");
+        if (key == null) return no(WorkReason.NO_FREE_LECTERN, "no free lectern in any school");
         SchoolBuilding school = SchoolClasses.usableSchool(ctx, key);
-        if (school == null) return "cannot reach its school from " + ctx.npc().blockPosition().toShortString();
+        if (school == null) return no(WorkReason.WORK_UNREACHABLE, "cannot reach its school from ") + ctx.npc().blockPosition().toShortString();
         if (SchoolClasses.isQuiet(ctx.level(), ctx.model().npcId)) return "resting after the last try";
         SchoolDay.Phase phase = SchoolDay.phase(ctx.level().getDayTime(),
                 settings(ctx).getBool(TeacherSettingsSchema.RECESS));
         boolean pupils = SchoolClasses.anyPupilFor(ctx, school, key);
         if (phase.atSchool() && pupils) return null;
-        if (SchoolClasses.preparedOn(ctx.npc(), today(ctx))) return "lessons already prepared today";
+        if (SchoolClasses.preparedOn(ctx.npc(), today(ctx))) return no(pupils ? WorkReason.DONE_FOR_TODAY : WorkReason.NO_PUPILS, "lessons already prepared today");
         if (!pupils || phase == SchoolDay.Phase.AFTER) return null;
-        return "not school time (" + phase.name().toLowerCase(Locale.ROOT) + ")";
+        return no(WorkReason.OFF_DUTY, "not school time (" + phase.name().toLowerCase(Locale.ROOT) + ")");
+    }
+
+    /** Marks the villager screen's reason (round 13) and gives back the diary words. */
+    private static String no(WorkReason reason, String words) {
+        WorkTrouble.because(reason);
+        return words;
     }
 
     /**

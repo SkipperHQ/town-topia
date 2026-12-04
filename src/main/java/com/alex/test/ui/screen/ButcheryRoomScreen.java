@@ -582,7 +582,7 @@ public final class ButcheryRoomScreen extends AbstractContainerScreen<ButcheryRo
         List<ButcheryChecks.Butcher> rules = server.butchers().stream().filter(ButcheryChecks.Butcher::workOn).toList();
         if (rules.isEmpty()) {
             out.add(new Check(CHECK_NONE, Tr.s("screen.dynamicvillages.butchery.animals.default", "No working butcher nearby: counted with the usual setting, keeping %s of each.", server.defaultKeep())));
-            rules = List.of(new ButcheryChecks.Butcher("", "", true, server.defaultKeep(), List.of("*"), 0, 0,
+            rules = List.of(new ButcheryChecks.Butcher("", com.alex.test.village.brain.WorkReason.NONE, true, server.defaultKeep(), List.of("*"), 0, 0,
                     ButcheryChecks.Butcher.NO_SWORD, ButcheryChecks.Butcher.NEVER));
         }
         for (ButcheryChecks.Pen pen : server.pens()) {
@@ -699,8 +699,8 @@ public final class ButcheryRoomScreen extends AbstractContainerScreen<ButcheryRo
         for (ButcheryChecks.Butcher butcher : server.butchers()) {
             if (!butcher.workOn()) {
                 out.add(new Check(CHECK_TIP, Tr.s("screen.dynamicvillages.butchery.check.work_off", "%s: work is switched off", butcher.name())));
-            } else if (!butcher.status().isEmpty()) {
-                out.add(new Check(CHECK_BAD, Tr.s("screen.dynamicvillages.butchery.check.butcher_status", "%s: %s", butcher.name(), butcher.status())));
+            } else if (butcher.status() != com.alex.test.village.brain.WorkReason.NONE) {
+                out.add(new Check(CHECK_BAD, Tr.s("screen.dynamicvillages.butchery.check.butcher_status", "%s: %s", butcher.name(), WorkReasonText.title(butcher.status(), com.alex.test.village.villagers.core.Profession.BUTCHER))));
             } else {
                 out.add(new Check(CHECK_OK, Tr.s("screen.dynamicvillages.butchery.check.butcher_ok", "%s: ready to work", butcher.name())));
             }

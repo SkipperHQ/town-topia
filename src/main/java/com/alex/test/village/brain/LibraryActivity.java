@@ -33,11 +33,18 @@ import java.util.WeakHashMap;
  *       only while actually reading ({@link VillagerAnimationState#READ});
  *       short pauses put it away. Intelligence is paid per settled reading
  *       tick through {@link VillagerBrain#onLibraryReadingTick}.</li>
- *   <li><b>Browse</b>: stand at a shelf and look it over, then move to
- *       another. No book, no intelligence.</li>
+ *   <li><b>Browse</b>: stand at a shelf and look it over, one or two
+ *       shelves, then take a book to a free chair, or read standing at the
+ *       shelf when none is free.</li>
  *   <li><b>Sit and observe</b>: a chair, looking at the shelves and now and
- *       then at somebody else in the room. No book, no intelligence.</li>
+ *       then at somebody else in the room for 10 to 15 seconds, then open a
+ *       book there.</li>
  * </ul>
+ *
+ * <p>Since 12-04 every visitor reads for nearly the whole visit, so one
+ * Library evening pays 0.5 to 0.6 intelligence ({@link ReadingLedger}).
+ * Browsing and watching are short starts; while they last: no book, no
+ * intelligence.
  *
  * <p>Chairs use the shared {@link VillageChairs} claims; standing spots have
  * claims of their own here, so two villagers never share one. Only chairs
@@ -68,10 +75,15 @@ public final class LibraryActivity extends Activity {
     private boolean arrived;
     /** No free chair and no free standing spot: the library is full for this visitor. */
     private boolean full;
-    /** A browser who has taken its book to a chair and now reads there. */
-    private boolean seatedReading;
-    /** Shelf stops a browser makes before looking for a chair to read in. */
+    /**
+     * A browser or watcher that has picked up a book and now reads: in a
+     * chair, or standing at its shelf when no chair was free.
+     */
+    private boolean pickedUpBook;
+    /** Shelf stops a browser makes before it reads (1 or 2). */
     private int     browseStopsLeft;
+    /** Ticks a watcher looks around the room before it opens a book (10 to 15 s). */
+    private int     watchLeft;
     private int     walkFailures;
     private int     settledTicks;
     /** Readers sometimes look at a shelf first; set in {@link #start}. */
@@ -95,7 +107,7 @@ public final class LibraryActivity extends Activity {
     public int settledTicks()          { return settledTicks; }
     /** Whether the book is out right now. */
     public boolean isReading()         { return arrived && pauseTimer <= 0
-                                                 && ((action == LibraryPlan.Action.READ && !browseFirst) || seatedReading); }
+                                                 && ((action == LibraryPlan.Action.READ && !browseFirst) || pickedUpBook); }
     /** No chair and no spot was free: the brain treats the library as full tonight. */
     public boolean wasFull()           { return full; }
 
@@ -106,8 +118,10 @@ public final class LibraryActivity extends Activity {
         spots  = standingSpots(ctx, library);
         browseFirst = action == LibraryPlan.Action.READ && !spots.isEmpty()
                 && ctx.npc().getRandom().nextFloat() < 0.25f;
-        browseStopsLeft = 2 + ctx.npc().getRandom().nextInt(3);
-        stepTimer = 60 + ctx.npc().getRandom().nextInt(80);
+        // Short starts, so even the shortest visit leaves time for 0.5 (12-04).
+        browseStopsLeft = 1 + ctx.npc().getRandom().nextInt(2);
+        stepTimer = 60 + ctx.npc().getRandom().nextInt(41);
+        watchLeft = 200 + ctx.npc().getRandom().nextInt(101);
 
         // Back from an interruption and still on one of the library's chairs:
         // stay seated and carry on.
@@ -121,7 +135,7 @@ public final class LibraryActivity extends Activity {
                 target = c.approach();
                 arrived = true;
                 browseFirst = false;
-                if (action == LibraryPlan.Action.BROWSE) seatedReading = true;
+                if (action == LibraryPlan.Action.BROWSE) pickedUpBook = true;
                 ctx.brain().onEveningArrived(ctx, library);
                 return;
             }
@@ -152,7 +166,6 @@ public final class LibraryActivity extends Activity {
             if (chair != null && !sitDown(ctx)) {
                 // Could not sit after all: take a standing spot instead.
                 releaseAll(ctx);
-                seatedReading = false;
                 spot = freeSpot(ctx, null);
                 if (spot == null) {
                     full = true;
@@ -183,7 +196,7 @@ public final class LibraryActivity extends Activity {
         }
 
         settledTicks++;
-        if (seatedReading) {
+        if (pickedUpBook) {
             tickReader(ctx);
             return Status.RUNNING;
         }
@@ -271,21 +284,22 @@ public final class LibraryActivity extends Activity {
         showBook(ctx, false);
         lookAtShelf(ctx);
         if (--stepTimer > 0) return;
-        stepTimer = 80 + ctx.npc().getRandom().nextInt(120);
-        // After a few shelves, take the book to a free chair and read it there.
-        if (--browseStopsLeft <= 0 && !chairs.isEmpty()) {
-            VillageChairs.Chair seat = freeChair(ctx);
+        stepTimer = 60 + ctx.npc().getRandom().nextInt(41);
+        // After a shelf or two, take the book to a free chair and read it there;
+        // with no chair free, read standing right here at this shelf.
+        if (--browseStopsLeft <= 0) {
+            VillageChairs.Chair seat = chairs.isEmpty() ? null : freeChair(ctx);
             if (seat != null) {
                 releaseSpot(ctx);
                 chair = seat;
                 VillageChairs.claim(ctx.level(), seat.pos(), ctx.npc().getUUID());
                 shelf = shelfInView(ctx, seat);
                 target = seat.approach();
-                seatedReading = true;
                 arrived = false;
                 resetMove();
-                return;
             }
+            pickedUpBook = true;
+            return;
         }
         BlockPos next = freeSpot(ctx, spot);
         if (next == null) return;
@@ -298,6 +312,13 @@ public final class LibraryActivity extends Activity {
     }
 
     private void tickObserver(Context ctx) {
+        if (--watchLeft <= 0) {
+            // Watched the room long enough: open a book here, chair or shelf spot.
+            glanceTimer = 0;
+            glanceAt = null;
+            pickedUpBook = true;
+            return;
+        }
         showBook(ctx, false);
         if (glanceTimer > 0) {
             glanceTimer--;

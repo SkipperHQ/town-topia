@@ -157,7 +157,7 @@ public final class ButcheryRoomMenu extends AbstractContainerMenu implements Npc
         buffer.writeEnum(checks.path());
         buffer.writeCollection(checks.butchers(), (buf, butcher) -> {
             buf.writeUtf(butcher.name());
-            buf.writeUtf(butcher.status());
+            buf.writeVarInt(butcher.status().ordinal());
             buf.writeBoolean(butcher.workOn());
             buf.writeVarInt(butcher.keep());
             buf.writeCollection(butcher.allowed(), FriendlyByteBuf::writeUtf);
@@ -199,7 +199,8 @@ public final class ButcheryRoomMenu extends AbstractContainerMenu implements Npc
                 buffer.readList(buf -> buf.readBlockPos()), buffer.readList(buf -> buf.readBlockPos()),
                 buffer.readEnum(ButcheryChecks.RanchLink.class), buffer.readVarInt(), buffer.readVarInt(),
                 buffer.readEnum(ButcheryChecks.Path.class),
-                buffer.readList(buf -> new ButcheryChecks.Butcher(buf.readUtf(), buf.readUtf(), buf.readBoolean(),
+                buffer.readList(buf -> new ButcheryChecks.Butcher(buf.readUtf(),
+                        com.alex.test.village.brain.WorkReason.byId(buf.readVarInt()), buf.readBoolean(),
                         buf.readVarInt(), buf.readList(FriendlyByteBuf::readUtf), buf.readVarInt(), buf.readVarInt(),
                         buf.readVarInt(), buf.readVarInt())),
                 buffer.readList(buf -> new ButcheryChecks.Pen(buf.readVarInt(),

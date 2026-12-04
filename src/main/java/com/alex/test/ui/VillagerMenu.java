@@ -5,6 +5,7 @@ import com.alex.test.entity.NpcEntity;
 import com.alex.test.entity.inventory.InventoryManager;
 import com.alex.test.entity.inventory.VillagerInventoryContainer;
 import com.alex.test.village.brain.PersonalityTraits;
+import com.alex.test.village.brain.WorkJournal;
 import com.alex.test.village.stats.HungerSystem;
 import com.alex.test.village.stats.VillagerSkills;
 import com.alex.test.village.stats.WellbeingSystem;
@@ -40,9 +41,14 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
     public static final int STAT_INTELLIGENCE = 3;
 
     private static final int STAT_COUNT = 4;
-    private static final int DATA_COUNT = STAT_COUNT * 2;
+    /** After the stats and their maximums: why it is not working ({@code WorkReason} id), sent live. */
+    private static final int DATA_WORK_REASON = STAT_COUNT * 2;
+    /** Then the one item the reason is about (round E): item registry id + 1, 0 = none. Sent as a short. */
+    private static final int DATA_WORK_ITEM = DATA_WORK_REASON + 1;
+    private static final int DATA_COUNT = DATA_WORK_ITEM + 1;
     private static final int GUARD_INVENTORY_OFFSET = 23;
     private static final int VILLAGER_SLOT_X = 48;
+    /** Must equal VillagerScreen.VILLAGER_SLOT_Y (the screen draws the squares, these are the real slots). */
     private static final int VILLAGER_SLOT_Y = 134;
 
     private final int villagerId;
@@ -58,6 +64,10 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
     private final boolean favouritePending;
     /** Personality labels for the portrait badges; often empty. */
     private final List<PersonalityTraits.Trait> traits;
+    /** Diary polish round 3: work drive, sociability and work speed, so every villager has a voice. */
+    private final float[] leanings;
+    /** Diary polish round 17: a number that never changes for this villager (from its saved id), for the diary's word picks. */
+    private final int diaryNumber;
     private final boolean inventoryView;
     private final boolean settingsAccess;
     /** Village claims round 7c: the owner's name when the ranks keep this player from the settings; "" otherwise. */
@@ -65,6 +75,12 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
     private final boolean professionReplacement;
     private final Profession replacementTarget;
     @Nullable private final NpcEntity villager;
+    /** Its Diary book: what held it up today and yesterday, as it was when the screen opened. */
+    private final List<WorkJournal.Line> diary;
+    /** What went well today and yesterday (round G), as when the screen opened. */
+    private final List<WorkJournal.Good> goodDays;
+    /** Operators only (permission 2, decided on the server): the screen shows its Logs tab. */
+    private final boolean logsAllowed;
     private final ContainerData statsData;
     /** Client only: opened without our data (see the client constructor); nothing to show. */
     private final boolean missingOpeningData;
@@ -82,6 +98,8 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
         this.favouriteHeadStart = favourite != null ? villager.schoolHeadStart() : 0;
         this.favouritePending = favourite != null && villager.schoolHeadStartPending();
         this.traits = List.copyOf(PersonalityTraits.of(villager.personality()));
+        this.leanings = leaningsOf(villager);
+        this.diaryNumber = diaryNumberOf(villager);
         NpcEntity.PendingProfessionChange pending = player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
                 ? villager.pendingProfessionChange(serverPlayer) : null;
         this.professionReplacement = pending != null;
@@ -89,6 +107,9 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
         this.inventoryView = villager.canPlayerManage(player) && !professionReplacement;
         this.settingsAccess = villager.canPlayerAccessSettings(player) && !professionReplacement;
         this.settingsLockedBy = professionReplacement ? "" : villager.settingsClaimOwner(player);
+        this.diary = WorkJournal.read(villager, villager.level().getDayTime());
+        this.goodDays = WorkJournal.readGood(villager, villager.level().getDayTime());
+        this.logsAllowed = mayReadLogs(player);
         this.statsData = createStatsData(villager);
         addDataSlots(statsData);
         addInventoryViewSlots(new VillagerInventoryContainer(villager.getInventory()));
@@ -130,7 +151,13 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
             if (trait != null) traitList.add(trait);
         }
         this.traits = List.copyOf(traitList);
+        this.leanings = none ? new float[] {0.9f, 0.85f, 1.0f}
+                : new float[] {buffer.readFloat(), buffer.readFloat(), buffer.readFloat()};
+        this.diaryNumber = none ? 0 : buffer.readInt();
         this.settingsLockedBy = none ? "" : buffer.readUtf(64);
+        this.diary = none ? List.of() : WorkJournal.read(buffer);
+        this.goodDays = none ? List.of() : WorkJournal.readGood(buffer);
+        this.logsAllowed = !none && buffer.readBoolean();
         this.villager = null;
         this.statsData = new SimpleContainerData(DATA_COUNT);
         addDataSlots(statsData);
@@ -162,21 +189,29 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
         List<PersonalityTraits.Trait> traits = PersonalityTraits.of(villager.personality());
         buffer.writeVarInt(traits.size());
         for (PersonalityTraits.Trait trait : traits) buffer.writeVarInt(trait.ordinal());
+        for (float leaning : leaningsOf(villager)) buffer.writeFloat(leaning);
+        buffer.writeInt(diaryNumberOf(villager));
         buffer.writeUtf(pending != null ? "" : villager.settingsClaimOwner(player), 64);
+        WorkJournal.write(buffer, WorkJournal.read(villager, villager.level().getDayTime()));
+        WorkJournal.writeGood(buffer, WorkJournal.readGood(villager, villager.level().getDayTime()));
+        buffer.writeBoolean(mayReadLogs(player));
+    }
+
+    /** Who may read a villager's raw diary (the Logs tab): players allowed cheats. Asked again on every request. */
+    public static boolean mayReadLogs(Player player) {
+        return player.hasPermissions(2);
     }
 
     /**
-     * The job's own status line: the enchanter says what it writes, or why it waits.
-     * A note with line breaks shows only its first line beside the job; the rest is
-     * in the hover box.
+     * The job's own "what I am doing" line: the enchanter says what it writes, the
+     * mage its mana. Why a villager is NOT working is the live {@link #getWorkReason}
+     * (butcher and lumberjack moved there 12-04). A note with line breaks shows only
+     * its first line beside the job; the rest is in the hover box.
      */
     private static String workNote(NpcEntity villager) {
         String note = switch (villager.getProfession()) {
             case ENCHANTER -> com.alex.test.village.villagers.enchanter.behavior.EnchanterActivity.status(villager);
-            case BUTCHER -> com.alex.test.village.villagers.butcher.ButcherStatus.get(villager);
             case MAGE -> com.alex.test.village.villagers.mage.MageReagents.status(villager);
-            case LUMBERJACK -> com.alex.test.village.villagers.lumberjack.LumberjackBigTrees.workNote(
-                    villager, villager.level().getGameTime());
             default -> "";
         };
         return note.length() > 200 ? note.substring(0, 200) : note;
@@ -192,6 +227,8 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
                     case 2 -> safeBrainValue(villager, WellbeingSystem.TAG_WELLBEING);
                     case 3 -> safeBrainValue(villager, VillagerSkills.TAG_INTELLIGENCE);
                     case 4, 5, 6, 7 -> 100;
+                    case DATA_WORK_REASON -> villager.workReason().ordinal();
+                    case DATA_WORK_ITEM -> workItemId(villager);
                     default -> 0;
                 };
             }
@@ -199,6 +236,14 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
             @Override public void set(int index, int value) {}
             @Override public int getCount() { return DATA_COUNT; }
         };
+    }
+
+    private static int workItemId(NpcEntity villager) {
+        net.minecraft.world.item.Item item = villager.workItem();
+        if (item == null) return 0;
+        int id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item) + 1;
+        // The data travels as a short: an id past it is better left out than shown wrong.
+        return id > 0 && id <= Short.MAX_VALUE ? id : 0;
     }
 
     private static int safeBrainValue(NpcEntity villager, String key) {
@@ -226,9 +271,16 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
                     VILLAGER_SLOT_Y + (i / InventoryManager.COLUMNS) * 18) {
                 @Override public boolean mayPlace(ItemStack stack) { return false; }
                 @Override public boolean mayPickup(Player player) { return false; }
+                // Hidden (not drawn, hovered or clicked) while the screen shows its Diary tab.
+                @Override public boolean isActive() { return slotsShown; }
             });
         }
     }
+
+    /** Client only: the villager screen hides the pack slots on its Diary tab. */
+    private boolean slotsShown = true;
+
+    public void setSlotsShown(boolean shown) { slotsShown = shown; }
 
     public int getStatValue(int stat) { return statsData.get(stat); }
     public int getStatMaximum(int stat) { return statsData.get(STAT_COUNT + stat); }
@@ -239,9 +291,38 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
     }
     public List<ProfessionSkill> getProfessionSkills() { return professionSkills; }
     public String getWorkNote() { return workNote; }
+    public List<WorkJournal.Line> getDiary() { return diary; }
+    public List<WorkJournal.Good> getGoodDays() { return goodDays; }
+    /** Why the villager is not working now (live; NONE while it is fine). */
+    public com.alex.test.village.brain.WorkReason getWorkReason() {
+        return com.alex.test.village.brain.WorkReason.byId(statsData.get(DATA_WORK_REASON));
+    }
+
+    /** The item the reason is about (round E), or null. */
+    @javax.annotation.Nullable
+    public net.minecraft.world.item.Item getWorkItem() {
+        int id = statsData.get(DATA_WORK_ITEM) - 1;
+        if (id < 0) return null;
+        net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(id);
+        return item == net.minecraft.world.item.Items.AIR ? null : item;
+    }
     /** The favourite job from school, or NONE. */
     public Profession getFavouriteJob() { return favouriteJob; }
     public List<PersonalityTraits.Trait> getTraits() { return traits; }
+    /** Work drive (0.80-1.00), sociability (0.70-1.00), work speed (0.80-1.20). */
+    public float[] getLeanings() { return leanings.clone(); }
+    /** Diary polish round 17: the same for this villager on every load (0 when unknown). */
+    public int getDiaryNumber() { return diaryNumber; }
+
+    private static int diaryNumberOf(com.alex.test.entity.NpcEntity villager) {
+        java.util.UUID id = villager.getNpcId();
+        return id == null ? villager.getId() : id.hashCode();
+    }
+
+    private static float[] leaningsOf(com.alex.test.entity.NpcEntity villager) {
+        com.alex.test.village.brain.Personality p = villager.personality();
+        return new float[] {p.workDrive, p.sociability, p.workSpeed};
+    }
     public int getFavouriteHeadStart() { return favouriteHeadStart; }
     public boolean isFavouriteHeadStartPending() { return favouritePending; }
     public Item getProfessionIcon(Profession profession) { return VillagerJobManager.tokenItem(profession); }
@@ -252,6 +333,7 @@ public class VillagerMenu extends AbstractContainerMenu implements NpcUiMenu {
     public boolean isProfessionReplacement() { return professionReplacement; }
     public Profession getReplacementTarget() { return replacementTarget; }
     public boolean isMissingOpeningData() { return missingOpeningData; }
+    public boolean logsAllowed() { return logsAllowed; }
 
     @Override
     public void removed(Player player) {

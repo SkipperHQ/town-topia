@@ -411,25 +411,11 @@ public final class VillagerSkills {
     }
 
     /**
-     * Raises intelligence. Kept separate from skill because the sources differ:
-     * working teaches you your job, whereas talking to people and being taught
-     * makes you quicker at learning any of them.
+     * Raises intelligence. Only books and school do (12-04): work teaches the
+     * job, never intelligence, and chats teach nothing.
      */
     public void addIntelligence(float amount) {
         intelligence = StatMath.clampPercent(intelligence + amount);
-    }
-
-    /**
-     * How far work and talk alone take a villager. Past it only books and
-     * school teach: villagers reached 100 by farming (fastest while nobody
-     * was near, a session's worth per stint), with no Library in the village.
-     */
-    public static final float WORK_INTELLIGENCE_CAP = 50f;
-
-    /** Intelligence from a work session or a conversation: never past {@link #WORK_INTELLIGENCE_CAP}. */
-    public void addWorkIntelligence(float amount) {
-        if (amount <= 0f || intelligence >= WORK_INTELLIGENCE_CAP) return;
-        intelligence = Math.min(WORK_INTELLIGENCE_CAP, intelligence + amount);
     }
 
     // =========================================================================

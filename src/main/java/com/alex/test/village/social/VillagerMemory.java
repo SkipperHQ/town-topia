@@ -46,12 +46,15 @@ public final class VillagerMemory {
      * repeat inside {@link #EPISODE_GAP_TICKS} refreshes the timestamp without
      * counting as a new episode.
      */
-    public void record(MemoryTopic topic, long gameTime) {
+    public boolean record(MemoryTopic topic, long gameTime) {
         int i = topic.ordinal();
-        if (lastSeen[i] == Long.MIN_VALUE || gameTime - lastSeen[i] > EPISODE_GAP_TICKS) {
+        // True for a new episode, not a repeat of one going on (diary polish round 5 writes those).
+        boolean fresh = lastSeen[i] == Long.MIN_VALUE || gameTime - lastSeen[i] > EPISODE_GAP_TICKS;
+        if (fresh) {
             episodes[i] = Math.min(MAX_COUNTED_EPISODES, episodes[i] + 1);
         }
         lastSeen[i] = gameTime;
+        return fresh;
     }
 
     /** 1.0 the moment it happened, falling to 0.0 at {@link #FORGET_TICKS}. */

@@ -6,6 +6,7 @@ import com.alex.test.village.VillageDays;
 import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.brain.EveningSchedule;
 import com.alex.test.village.brain.VillagerDiary;
 import com.alex.test.village.brain.WorkActivity;
@@ -54,7 +55,10 @@ public final class ChildProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return AttendSchoolActivity.hasWork(ctx);
+        WorkTrouble.startCheck();
+        boolean work = AttendSchoolActivity.hasWork(ctx);
+        WorkTrouble.say(ctx, work, WorkTrouble.takeCheck(), AttendSchoolActivity.class, "CHILD");
+        return work;
     }
 
     /**

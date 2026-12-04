@@ -2401,6 +2401,29 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
         return entityData.get(WORK_STATUS);
     }
 
+    /** Why it is not working, for its villager screen; the brain sets it every 2 s. Server only, not saved. */
+    private com.alex.test.village.brain.WorkReason workReason = com.alex.test.village.brain.WorkReason.NONE;
+
+    public void setWorkReason(com.alex.test.village.brain.WorkReason reason) {
+        this.workReason = reason == null ? com.alex.test.village.brain.WorkReason.NONE : reason;
+    }
+
+    /** See {@link com.alex.test.village.brain.WorkTrouble#why}; NONE before the brain's first answer. */
+    public com.alex.test.village.brain.WorkReason workReason() {
+        return workReason;
+    }
+
+    /** The one item the reason is about (round E: "which seed"), or null. Server only, not saved. */
+    @javax.annotation.Nullable private net.minecraft.world.item.Item workItem;
+
+    public void setWorkItem(@javax.annotation.Nullable net.minecraft.world.item.Item item) {
+        this.workItem = item;
+    }
+
+    @javax.annotation.Nullable public net.minecraft.world.item.Item workItem() {
+        return workItem;
+    }
+
     /** Puts the villager's own name (with the Mayor's title), and nothing else, in its custom name. */
     protected void showGivenName() {
         String given = givenName();

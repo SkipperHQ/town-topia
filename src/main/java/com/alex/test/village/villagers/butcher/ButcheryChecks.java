@@ -1,5 +1,6 @@
 package com.alex.test.village.villagers.butcher;
 
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.NavGraph;
 import com.alex.test.village.NavReachability;
@@ -56,13 +57,13 @@ public final class ButcheryChecks {
     public enum Path { UNKNOWN, OK, NONE }
 
     /**
-     * One butcher near a player: its name, its status line's first line (empty when nothing stops
+     * One butcher near a player: its name, why it is not working ({@link WorkReason#NONE} when nothing stops
      * it), whether its work is switched on, the adults of each kind it keeps and the kinds it may
      * cull (entity type ids), from its own settings. Round 6: {@code kills} and {@code strays} since
      * the village morning, {@code sword} the share of its sword left in percent ({@link #NO_SWORD},
      * {@link #NO_WEAR}), {@code sharpened} village days since its last grindstone visit ({@link #NEVER}).
      */
-    public record Butcher(String name, String status, boolean workOn, int keep, List<String> allowed,
+    public record Butcher(String name, WorkReason status, boolean workOn, int keep, List<String> allowed,
                           int kills, int strays, int sword, int sharpened) {
         public static final int NO_SWORD = -1, NO_WEAR = -2, NEVER = -1;
     }
@@ -159,7 +160,9 @@ public final class ButcheryChecks {
             if (npc == null || !npc.isAlive() || npc.getProfession() != Profession.BUTCHER) continue;
             ProfessionSettings settings = ProfessionSettings.of(npc, ButcherSettingsSchema.SCHEMA);
             boolean workOn = settings.getBool(ButcherSettingsSchema.WORK_ENABLED);
-            String status = ButcherStatus.get(npc).split("\n", 2)[0];
+            // Sent as the shared reason, so the window shows it in the player's language (12-04, round 5).
+            String line = ButcherStatus.get(npc);
+            WorkReason status = line.isEmpty() ? WorkReason.NONE : ButcherStatus.reason(line);
             List<String> allowed = new ArrayList<>();
             for (EntityType<?> kind : KIND_ORDER) {
                 if (ButcherActivity.isCullable(settings, kind)) allowed.add(EntityType.getKey(kind).toString());

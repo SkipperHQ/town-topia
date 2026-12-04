@@ -719,6 +719,8 @@ public final class ModPayloads {
         VillageNamePayloads.register(registrar);
         PerformancePayloads.register(registrar);
         VillageLogPayloads.register(registrar);
+        VillagerLogsPayloads.register(registrar);
+        VillagerDiaryPayloads.register(registrar);
     }
 
     private static void handleMerchantSale(MerchantTradePayloads.Sell payload,

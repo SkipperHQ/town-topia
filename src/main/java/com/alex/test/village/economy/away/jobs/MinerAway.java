@@ -801,7 +801,6 @@ public final class MinerAway implements AwayJob {
 
         private void finish() {
             gross.forEach(ctx::made);
-            AwayXp.workSessions(ctx, stints);
             ctx.stoppedPartway(stop);
             LOGGER.info("[AwayMiner] {} day {}: mine {} dug {} block(s) ({} ore, {} tick(s) swinging), {} plug(s), "
                             + "{} fill(s), {} seal(s), {} hole(s) filled, {} torch(es) set ({} crafts), {} refused, "

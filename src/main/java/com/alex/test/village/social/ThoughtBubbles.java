@@ -101,8 +101,8 @@ public final class ThoughtBubbles {
         // asleep, mid-conversation or alone in the woods still went hungry, and
         // that is exactly the sort of thing it should bring up later.
         long gameTime = level.getGameTime();
-        if (state.memory() != null) memory.record(state.memory(), gameTime);
-        recordWeather(level, memory, gameTime);
+        if (state.memory() != null) note(npc, level, memory, state.memory(), gameTime);
+        recordWeather(npc, level, memory, gameTime);
 
         if (suppressed) {
             // Whoever suppressed us owns the bubble now; just keep the state
@@ -196,10 +196,17 @@ public final class ThoughtBubbles {
                 volume, base + npc.getRandom().nextFloat() * 0.12f);
     }
 
+    /** Remembers {@code topic}; a new one also goes in the diary book as a feeling (diary polish round 5). */
+    private static void note(NpcEntity npc, ServerLevel level, VillagerMemory memory, MemoryTopic topic, long gameTime) {
+        if (memory.record(topic, gameTime) && npc != null && npc.isAlive()) {
+            com.alex.test.village.brain.DiaryBook.felt(npc, level.getDayTime(), topic.name());
+        }
+    }
+
     /** Weather is a shared experience and the cheapest conversation topic going. */
-    private static void recordWeather(ServerLevel level, VillagerMemory memory, long gameTime) {
-        if (level.isThundering())      memory.record(MemoryTopic.STORM, gameTime);
-        else if (level.isRaining())    memory.record(MemoryTopic.RAIN, gameTime);
+    private static void recordWeather(NpcEntity npc, ServerLevel level, VillagerMemory memory, long gameTime) {
+        if (level.isThundering())      note(npc, level, memory, MemoryTopic.STORM, gameTime);
+        else if (level.isRaining())    note(npc, level, memory, MemoryTopic.RAIN, gameTime);
         else if (level.isDay())        memory.record(MemoryTopic.FINE_WEATHER, gameTime);
     }
 

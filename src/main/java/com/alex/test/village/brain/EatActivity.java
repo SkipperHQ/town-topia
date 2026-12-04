@@ -393,6 +393,8 @@ public final class EatActivity extends Activity {
             }
             FoodCatalog.Tier tier = FoodCatalog.tier(activeMeal, props);
             // No sound here: each bite of the clip already made its own (eatBite).
+            if (ctx.npc() != null) DiaryBook.add(ctx.npc(), ctx.level().getDayTime(), "ATE",
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(activeMeal.getItem()).toString());
             ctx.brain().diary().log(String.format(
                     "%s eat  %s (+%d nutrition, %s%s, joy %+.1f) -> hunger=%.1f wellbeing=%.1f",
                     VillagerDiary.ts(ctx.level()), activeMeal.getItem().getDescriptionId(),

@@ -39,7 +39,7 @@ public final class JoinTips {
             () -> Tr.c("tip.dynamicvillages.filters",
                     "A chest filter that leaves no room for a job's goods stops that job. If a Rancher, Farmer or Cook stands idle, check the storage room's filters first."),
             () -> Tr.c("tip.dynamicvillages.library",
-                    "Work alone only teaches a villager so much. Past 50 Intelligence it takes books: build a Library, or a School for the children."),
+                    "Villagers only get cleverer from books. Build a Library for the grown-ups, and a School with a Teacher for the children."),
             () -> Tr.c("tip.dynamicvillages.away",
                     "Your village keeps working while you are away from it: fields are harvested, cooks cook and villagers eat. Leave food in storage before a long trip."),
             () -> Tr.c("tip.dynamicvillages.stock",

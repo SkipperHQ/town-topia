@@ -64,8 +64,7 @@ import java.util.Set;
  *   <li>Room: a job only when its goods fit (pack, a bank trip, or storage); with no room anywhere that
  *       product stops for the day and the animal stays undone (old bug R4).</li>
  *   <li>Banking at {@code DEPOSIT_LOAD} goods carried and at the end ({@code DepositActivity}'s keep rules).</li>
- *   <li>XP: each job ({@link AwayXp#rancherJob}), half per animal fed; a session's intelligence per
- *       {@link #JOBS_PER_SESSION} jobs ({@code ACTIONS_PER_SESSION}).</li>
+ *   <li>XP: each job ({@link AwayXp#rancherJob}), half per animal fed.</li>
  * </ul>
  * Not done away: strays and the round-up (nothing wanders while unloaded), fetching a lead.
  */
@@ -84,8 +83,6 @@ public final class RancherAway implements AwayJob {
     /** Breeding food and empty buckets a trip brings (live {@code FOOD_PER_FETCH}, {@code BUCKETS_PER_FETCH}). */
     static final int FOOD_PER_FETCH = 8;
     static final int BUCKETS_PER_FETCH = 4;
-    /** Jobs in a live work session ({@code ACTIONS_PER_SESSION}). */
-    static final int JOBS_PER_SESSION = 16;
     /** Fractions of wool and leather owed, per item id. */
     static final String TAG_CARRY = "RancherAwayCarry";
 
@@ -535,7 +532,6 @@ public final class RancherAway implements AwayJob {
 
         private void finish() {
             if (!storageFull && depositable() > 0) bank();
-            if (jobs > 0) AwayXp.workSessions(ctx, (jobs + JOBS_PER_SESSION - 1) / JOBS_PER_SESSION);
             carry.getAllKeys().removeIf(key -> carry.getDouble(key) < 1e-6);
             npc.getBrainData().put(TAG_CARRY, carry);
             gross.forEach(ctx::made);

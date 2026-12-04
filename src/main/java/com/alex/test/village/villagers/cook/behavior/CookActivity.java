@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.cook.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.ClaimsRegistry;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.animation.VillagerAnimationState;
@@ -1469,16 +1471,18 @@ public final class CookActivity extends WorkActivity {
     public static boolean hasWork(Context ctx) {
         CookSettings settings = CookSettings.of(ctx.npc());
         if (!settings.works()) {
-            return false;
+            return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
         }
         VillageKitchens kitchen = findKitchen(ctx);
-        if (kitchen == null) return false;
+        if (kitchen == null) return WorkTrouble.because(WorkReason.NO_WORKPLACE);
         Pantry pantry = pantry(ctx);
-        return CookPlanner.choose(kitchen, pantry, settings, ctx.brain().cookSkillLevel()) != null
+        boolean work = CookPlanner.choose(kitchen, pantry, settings, ctx.brain().cookSkillLevel()) != null
                 // Laying in fuel is work too. Without this a village with logs
                 // and no coal scored the cook at zero and it stood in the
                 // square all day next to the charcoal it was meant to make.
                 || CookPlanner.charcoal(kitchen, pantry, settings) != null
                 || firstCraftableFromCarried(ctx, kitchen, pantry, settings) != null;
+        if (!work) CookPlanner.whyIdle(pantry, settings, ctx.brain().cookSkillLevel());
+        return work;
     }
 }

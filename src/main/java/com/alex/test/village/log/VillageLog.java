@@ -73,9 +73,12 @@ public final class VillageLog {
         // The old built-in village is never saved and lives on from one world to the next:
         // its log would show another world's deaths.
         if (manager == VillageManager.INSTANCE) return;
-        manager.rules().log().add(new Entry(level.getDayTime(), kind, plain(line),
+        MutableComponent words = plain(line);
+        manager.rules().log().add(new Entry(level.getDayTime(), kind, words,
                 detail == null ? null : plain(detail), pos.immutable()));
         manager.markPersistentDataDirty();
+        // The villagers who were there write it in their diary books (daily-life plan round 5).
+        com.alex.test.village.brain.DiaryNews.onVillageLog(manager, level, kind, words, pos);
     }
 
     public void add(Entry entry) {

@@ -35,7 +35,7 @@ import javax.annotation.Nullable;
  *       furnace load ({@link AwayWalk#TRIP_TICKS}).</li>
  *   <li>With nothing left to forge: the kitchen's raw gold, then the spare ore with "Smelting" on (S5).</li>
  *   <li>XP: forge points per job and load ({@link AwayXp#smithPoints}, on the day's real number), so a
- *       level-up counts for the next job (S7); a session's intelligence per queue, one more for smelting.</li>
+ *       level-up counts for the next job (S7).</li>
  * </ul>
  * Not done away: melting old tools down, fitting the workers' enchanted books, the kitchen's gold riding
  * along with a load of iron while there is still forging to do.
@@ -75,7 +75,6 @@ public final class BlacksmithAway implements AwayJob {
                         ctx.orders()));
         work.made().forEach(ctx::made);
         work.used().forEach(ctx::used);
-        AwayXp.workSessions(ctx, work.sessions() + (work.smelted() > 0 ? 1 : 0));
         ctx.stoppedPartway(work.stop());
         LOGGER.info("[AwayBlacksmith] {} day {}: forged {} item(s), smelted {} ingot(s) on their own, {} queue(s); "
                         + "{} forge point(s), level {} -> {}; {} tick(s) used of {}; made {}; used {}{}",

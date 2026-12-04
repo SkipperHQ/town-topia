@@ -402,10 +402,15 @@ public final class ConverseActivity extends Activity {
             ctx.brain().remember(MemoryTopic.MAYOR_VISIT, ctx.level());
         } else {
             ctx.brain().needs().onConversationComplete(noLimits);
-            ctx.brain().onConversationLearned();
             ctx.brain().remember(MemoryTopic.GOOD_COMPANY, ctx.level());
             if (eveningChat) ctx.brain().onEveningChat();
             if (!noLimits) ctx.brain().recordSocialSuccess();
+        }
+        if (ctx.npc() != null) {
+            String partnerName = partner.givenName() != null ? partner.givenName() : "";
+            // Diary polish round 5: NEW for a first meeting, FRIEND for one it talks with most.
+            DiaryBook.add(ctx.npc(), ctx.level().getDayTime(), "TALKED", partnerName,
+                    DiaryBook.noteChat(ctx.npc(), partnerName));
         }
         ctx.brain().diary().log(String.format("%s converse  with %s%s → happy=%.1f%s",
                 VillagerDiary.ts(ctx.level()), partnerId,

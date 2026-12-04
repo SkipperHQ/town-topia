@@ -4,6 +4,8 @@ import com.alex.test.village.knowledge.KnowledgeBase;
 import com.alex.test.village.NavGraph;
 import com.alex.test.village.WalkFeel;
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.WorkReason;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.core.Profession;
 import com.alex.test.village.villagers.lumberjack.behavior.GetAxeActivity;
@@ -28,7 +30,9 @@ public final class LumberjackProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        boolean work = findImmediateWork(ctx);
+        WorkReason[] why = {WorkReason.NONE};
+        boolean work = findImmediateWork(ctx, why);
+        sayWhy(ctx, work, why[0]);
         // A tree reserved across a stop (the walk there, a paused chop) is let
         // go only by the work loop; with no work it never runs, so the tree
         // would stay out of every other lumberjack's reach. Not while working:
@@ -46,12 +50,35 @@ public final class LumberjackProfession {
         return work;
     }
 
-    private static boolean findImmediateWork(Activity.Context ctx) {
+    /**
+     * Tells the villager screen why there is no work (round 5 of
+     * docs/features/village-life/2026-12-04-villager-diary-and-work-reasons.plan.md).
+     * Says only; never changes what the lumberjack does. Not while it is in its work
+     * loop: the reach test here can say no where the walk planner found a way in.
+     */
+    private static void sayWhy(Activity.Context ctx, boolean work, WorkReason why) {
+        if (ctx.npc() == null) return;
+        if (work || why == WorkReason.NONE) {
+            // No reason of its own: the screen falls back to what the needs say
+            // (no trees, a weak axe for big trees, off duty, ...).
+            if (WorkTrouble.noted(ctx.npc()) != WorkReason.NONE) WorkTrouble.clear(ctx.npc());
+            return;
+        }
+        if (ctx.brain() != null && ctx.brain().currentActivity() instanceof LumberjackActivity) return;
+        WorkTrouble.note(ctx, why, "LUMBERJACK idle: " + why.name());
+    }
+
+    /**
+     * Whether there is work now; when not, {@code why[0]} gets the reason the player
+     * can act on (left NONE when there is none of its own, like no trees at all).
+     */
+    private static boolean findImmediateWork(Activity.Context ctx, WorkReason[] why) {
         LumberjackSettings settings = LumberjackSettings.of(ctx.npc());
         // Every "no" below that is not about trees forgets any big tree passed
         // over, so the thought bubble shows the real reason.
         if (!settings.works()) {
             LumberjackBigTrees.clearSkipped(ctx.npc());
+            why[0] = WorkReason.WORK_SWITCHED_OFF;
             return false;
         }
 
@@ -67,13 +94,16 @@ public final class LumberjackProfession {
         // load is told "no axe" by this gate and never gets to craft one.
         if (AxeUtils.findUsableAxeSlot(ctx.npc().getInventory(), allowedAxes) < 0) {
             LumberjackBigTrees.clearSkipped(ctx.npc());
-            return GetToolActivity.canAcquire(ctx, GetAxeActivity.AXE_REQUIREMENT);
+            if (GetToolActivity.canAcquire(ctx, GetAxeActivity.AXE_REQUIREMENT)) return true;
+            why[0] = WorkReason.NEEDS_AXE;
+            return false;
         }
 
         // Full pack: the next job is banking it, and with no storage able to
         // take it there is nothing useful to do until that changes.
         if (LumberjackActivity.isPackFullWithNowhereToBank(ctx)) {
             LumberjackBigTrees.clearSkipped(ctx.npc());
+            why[0] = WorkReason.STORAGE_FULL;
             return false;
         }
 
@@ -96,6 +126,8 @@ public final class LumberjackProfession {
 
         long gameTime = ctx.level().getGameTime();
         boolean skippedBigTree = false;
+        // A tree it may cut but cannot walk up to: "Can't reach work" when nothing else is left.
+        boolean sawUnreachable = false;
         for (BlockPos base : ctx.mgr().getKnowledge().get(KnowledgeBase.Category.TREE)) {
             if (ctx.mgr().isResourceClaimed(base)
                     || ctx.mgr().isTreeTemporarilyBlacklisted(base, gameTime)) {
@@ -116,9 +148,11 @@ public final class LumberjackProfession {
                 if (skippedBigTree) LumberjackBigTrees.noteSkipped(ctx.npc(), gameTime);
                 return true;
             }
+            sawUnreachable = true;
         }
         if (!skippedBigTree) {
             LumberjackBigTrees.clearSkipped(ctx.npc());
+            if (sawUnreachable) why[0] = WorkReason.WORK_UNREACHABLE;
             return false;
         }
         LumberjackBigTrees.noteSkipped(ctx.npc(), gameTime);

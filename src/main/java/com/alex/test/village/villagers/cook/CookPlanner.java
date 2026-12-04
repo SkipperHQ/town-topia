@@ -602,6 +602,36 @@ public final class CookPlanner {
     }
 
     /** Whether a cook of {@code level} knows {@code recipe}: always. No food is locked behind a level. */
+    /**
+     * Why nothing can be cooked, for the villager screen (round 9 of
+     * docs/features/village-life/2026-12-04-why-not-working-every-job.plan.md), asked only after
+     * {@link #choose} found nothing. Every shelf at its target: ALL_WELL. A dish wanted but no
+     * makings for any of them: NO_INGREDIENTS. Else (makings there, but a station, fuel or a
+     * fuller visit is waited for): NONE, the screen says "Nothing to do".
+     */
+    public static void whyIdle(Pantry pantry, CookSettings settings, int level) {
+        pantry = pantry.withoutHeld();
+        boolean wanted = false;
+        Item missing = null;
+        for (Recipe recipe : CookActivity.recipes()) {
+            if (!settings.allowsRecipe(recipe.result()) || !isUnlocked(recipe, level)) continue;
+            if (deficit(pantry, settings, recipe) <= 0) continue;
+            wanted = true;
+            if (hasInputs(pantry, settings, recipe)) return;
+            // Round E: name the first thing short for the first dish wanted ("Needed: Wheat").
+            if (missing == null) {
+                for (Map.Entry<Item, Integer> input : recipe.inputsPerBatch().entrySet()) {
+                    if (pantry.count(input.getKey()) < input.getValue()) {
+                        missing = input.getKey();
+                        break;
+                    }
+                }
+            }
+        }
+        if (wanted) com.alex.test.village.brain.WorkTrouble.because(com.alex.test.village.brain.WorkReason.NO_INGREDIENTS, missing);
+        else com.alex.test.village.brain.WorkTrouble.because(com.alex.test.village.brain.WorkReason.ALL_WELL);
+    }
+
     public static boolean isUnlocked(Recipe recipe, int level) {
         return true;
     }

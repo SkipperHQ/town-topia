@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.blacksmith.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.NavGraph;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.animation.VillagerAnimationState;
@@ -1687,11 +1689,13 @@ public final class BlacksmithActivity extends WorkActivity {
 
     /** Cheap pre-check for brain scoring: is there anything to make or melt down? */
     public static boolean hasWork(Context ctx) {
-        if (!settings(ctx).getBool(BlacksmithSettingsSchema.WORK_ENABLED)) return false;
+        if (!settings(ctx).getBool(BlacksmithSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
         ForgeBuilding forge = findForge(ctx);
-        if (forge == null) return false;
+        if (forge == null) return WorkTrouble.because(WorkReason.NO_WORKPLACE);
+        // Nothing the village lacks that it can make from what is there (round 10: a "needs materials"
+        // would need the planner to report what it skipped; still open).
         return carriedRecyclableSlot(ctx) >= 0 || !plan(ctx, 0f, forge).isEmpty()
-                || hasGoldToSmelt(ctx, forge) || hasSpareToSmelt(ctx, forge);
+                || hasGoldToSmelt(ctx, forge) || hasSpareToSmelt(ctx, forge) || WorkTrouble.because(WorkReason.ALL_WELL);
     }
 
 

@@ -219,6 +219,8 @@ public final class MerchantLogic {
                                         BlockPos target, boolean reached) {
         WALK.clear(visitor);
         visitor.getNavigation().stop();
+        // The villagers near the stall write it in their diary books (daily-life plan round 5), once a day.
+        if (!visitor.hasArrivedForTrading()) com.alex.test.village.brain.DiaryNews.onMerchant(village, level, target);
         if (!reached) {
             logGaveUp(visitor, target);
             stepOffWall(visitor, level, village);

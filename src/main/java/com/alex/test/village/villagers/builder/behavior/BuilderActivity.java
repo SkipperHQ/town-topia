@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.builder.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.village.WalkFeel;
 import com.alex.test.animation.VillagerAnimationState;
@@ -191,11 +193,11 @@ public final class BuilderActivity extends WorkActivity {
     /** Cheap pre-check for brain scoring. */
     public static boolean hasWork(Context ctx) {
         ProfessionSettings settings = ProfessionSettings.of(ctx.npc(), BuilderSettingsSchema.SCHEMA);
-        if (!settings.getBool(BuilderSettingsSchema.WORK_ENABLED)) return false;
+        if (!settings.getBool(BuilderSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
         if (BuildSiteWork.available(ctx)) return true;
         for (Building candidate : ctx.mgr().getBuildings()) {
             if (isAllowedType(settings, candidate)) return true;
         }
-        return false;
+        return WorkTrouble.because(WorkReason.NO_BUILD_ORDERS);
     }
 }

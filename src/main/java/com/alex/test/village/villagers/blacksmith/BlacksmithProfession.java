@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.blacksmith;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.brain.Activity;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.blacksmith.behavior.BlacksmithActivity;
@@ -17,7 +19,10 @@ public final class BlacksmithProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return BlacksmithActivity.hasWork(ctx)
+        WorkTrouble.startCheck();
+        boolean work = BlacksmithActivity.hasWork(ctx)
                 || com.alex.test.village.villagers.enchanter.BookFitting.hasCustomer(ctx);
+        WorkTrouble.say(ctx, work, WorkTrouble.takeCheck(), BlacksmithActivity.class, "BLACKSMITH");
+        return work;
     }
 }

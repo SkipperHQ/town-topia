@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.mage;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.brain.Activity;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.core.Profession;
@@ -27,8 +29,9 @@ public final class MageProfession {
      */
     public static boolean hasImmediateWork(Activity.Context ctx) {
         if (!MageSettingsBridge.setting(ctx.npc(), com.alex.test.village.villagers.mage.settings.MageSettingsSchema.WORK_ENABLED)) {
+            WorkTrouble.say(ctx, false, WorkReason.WORK_SWITCHED_OFF, null, "MAGE");
             return false;
         }
-        return GuardProfession.shouldWorkNow(ctx);
+        return GuardProfession.shiftWork(ctx, "MAGE");
     }
 }

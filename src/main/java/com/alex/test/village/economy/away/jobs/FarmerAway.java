@@ -577,7 +577,6 @@ public final class FarmerAway implements AwayJob {
 
         private void finish() {
             depositSurplus();
-            AwayXp.farmerSessions(ctx, jobs);
             CompoundTag data = npc.getBrainData();
             carry.getAllKeys().removeIf(key -> carry.getDouble(key) < 1e-6);
             data.put(TAG_CARRY, carry);

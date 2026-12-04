@@ -211,9 +211,6 @@ public final class VillagerBrain {
     private static final String TAG_ARCHER_SKILL_VERSION = "ArcherSkillVersion";
     private static final String TAG_BLACKSMITH_SKILL_VERSION = "BlacksmithSkillVersion";
     private static final String TAG_ENCHANTER_SKILL_VERSION = "EnchanterSkillVersion";
-    /** Intelligence trickle from working, and the larger gain from talking. */
-    public static final float INTELLIGENCE_PER_WORK_CYCLE  = 0.1f;
-    private static final float INTELLIGENCE_PER_CONVERSATION = 0.5f;
     private static final int   MAX_SOCIAL_ACTIONS_PER_DAY = 3;
     /** Cooldown applied when a hang session in {@link SocializeActivity} ends without a partner. */
     private static final int   UNPAIRED_SOCIALIZE_BACKOFF_TICKS = 300;
@@ -232,6 +229,15 @@ public final class VillagerBrain {
     private final VillagerMemory memory = new VillagerMemory();
     /** Decides when a thought is floated over this villager's head. */
     private final ThoughtBubbles bubbles = new ThoughtBubbles();
+    /**
+     * The last "why" answer; null until the first pass since this brain was made (a
+     * restart), so a reason from before the save is not written in the Diary twice.
+     * Kept here, not on the body: the brain outlives a body that unloads and loads again.
+     */
+    @javax.annotation.Nullable private WorkReason lastWhy;
+    /** For the Logs tab only (operators): the last thought worked out, and when the current activity began. */
+    @javax.annotation.Nullable private ThoughtState lastThought;
+    private long activitySince;
     /** Whether the building this villager is in feels crowded; once per visit. */
     private final CrowdingSense crowding;
 
@@ -445,6 +451,9 @@ public final class VillagerBrain {
     }
     public Personality   personality()     { return personality; }
     public Activity      currentActivity() { return current; }
+    @javax.annotation.Nullable public ThoughtState lastThought() { return lastThought; }
+    /** Game time the current activity began (its first tick), for the Logs tab. */
+    public long activitySince() { return activitySince; }
     public VillagerDiary diary()           { return diary; }
     public VillagerMemory memory()         { return memory; }
     /** Wellbeing overcrowding has cost this villager today, out of {@link com.alex.test.village.stats.CrowdingBalance#DAILY_CAP}. */
@@ -459,7 +468,10 @@ public final class VillagerBrain {
      * {@link ThoughtBubbles#onState} from the state it has already computed.
      */
     public void remember(MemoryTopic topic, ServerLevel level) {
-        memory.record(topic, level.getGameTime());
+        boolean fresh = memory.record(topic, level.getGameTime());
+        // Diary polish round 5: a new memory is a feeling in the diary book (the screen picks which it shows).
+        NpcEntity npc = model.puppet();
+        if (fresh && npc != null && npc.isAlive()) DiaryBook.felt(npc, level.getDayTime(), topic.name());
     }
 
     /**
@@ -914,10 +926,21 @@ public final class VillagerBrain {
             if (bubbles.tickTimers()) {
                 boolean busyTalking = current instanceof ConverseActivity
                         || forced instanceof ConverseActivity;
+                ThoughtState thought = ThoughtState.compute(this, npc, level);
                 bubbles.onState(npc, level, memory,
-                        ThoughtState.compute(this, npc, level),
+                        thought,
                         needs.wellbeing,
                         busyTalking || npc.isSleeping());
+                // The same pass answers the villager screen's "why" (WorkTrouble), and a new
+                // reason goes in its Diary book. Not on the first pass after loading: the
+                // reason it had before the save is already in the book.
+                WorkReason whyNow = WorkTrouble.why(new Activity.Context(this, model, mgr, level, npc),
+                        thought, current instanceof WorkActivity);
+                npc.setWorkReason(whyNow);
+                npc.setWorkItem(WorkTrouble.itemFor(npc, whyNow));
+                if (lastWhy != null && whyNow != lastWhy) WorkJournal.add(npc, level.getDayTime(), whyNow);
+                lastWhy = whyNow;
+                lastThought = thought;
             }
             if (conversationCooldown > 0) conversationCooldown--;
             if (socialCooldown > 0) socialCooldown--;
@@ -1059,9 +1082,14 @@ public final class VillagerBrain {
                 activityName = current.name();
                 activityStarted = current != lastTickedActivity;
                 lastTickedActivity = current;
+                if (activityStarted) activitySince = ctx.level().getGameTime();
                 lap = System.nanoTime();
                 Activity.Status result = current.tickOuter(ctx);
                 activityNs = System.nanoTime() - lap;
+                // Diary polish round 10: whether it lies in a bed, kept while it sleeps (the wake comes after it got up).
+                if (current instanceof GoHomeActivity home && "sleep".equals(activityName)) {
+                    diarySleptInBed = npc.isSleeping() && !home.isRestingOutside();
+                }
                 if (result == Activity.Status.RUNNING) return;
                 if (result == Activity.Status.FAILED && current instanceof WorkActivity) workBackoff = 200;
                 if (result == Activity.Status.DONE && current instanceof WorkActivity) {
@@ -1143,7 +1171,7 @@ public final class VillagerBrain {
      * missing from those checks and so were sent home at nightfall -- exactly
      * the shift they exist to work.
      */
-    private boolean isDefender() {
+    public boolean isDefender() {
         return profession().isDefender();
     }
 
@@ -2358,6 +2386,12 @@ public final class VillagerBrain {
         diary.log(String.format("%s EVENING plan=%s seq=%s favourite=%s night=%s headOut=%d stay=%s leave=%d visits=%d%s",
                 VillagerDiary.ts(ctx.level()), plan, sequence, mine.favourite(), venues.nightType(),
                 night.headOut(), stay, night.leaveFor(plan == EveningPlanner.Plan.EARLY), visits, note));
+        // Diary polish round 3: the evening it chose, with the reason the roll really used.
+        if (ctx.npc() != null) {
+            DiaryBook.add(ctx.npc(), dayTime, "CHOSE", plan.name(),
+                    choiceReason(plan, mine, venues.nightType(), note, assigned != null && assigned.refusedFrom() != null),
+                    assigned != null && assigned.refusedFrom() != null ? assigned.refusedFrom().name() : "-");
+        }
         if (assigned != null && assigned.refusedFrom() != null) {
             diary.log(String.format("%s EVENING refused from %s -> %s",
                     VillagerDiary.ts(ctx.level()), assigned.refusedFrom(), plan));
@@ -3411,6 +3445,9 @@ public final class VillagerBrain {
     }
 
     private void switchTo(Activity next, Activity.Context ctx) {
+        // Diary polish round 10: asleep = the villager's own asleep mark. Sleep ends with no activity for a tick
+        // (current = null), so the old activity cannot tell whether it just woke up.
+        boolean wasAsleep = ctx.npc() != null && ctx.npc().getBrainData().getBoolean(DiaryBook.TAG_ASLEEP);
         if (current != null) current.stop(ctx);
         current = next;
         LOGGER.debug("[Brain {}] -> {}", shortId(), next.name());
@@ -3425,7 +3462,131 @@ public final class VillagerBrain {
                     ? next.name() + " " + thoughtNow.glyph() : next.name());
             npc.setCustomNameVisible(false);
             saveActivityHint(npc);
+            String kind = dayKind(next.name());
+            // The diary book's timeline (daily life round 1): one line when the kind of thing changes.
+            // Book round 1: a kind is written only once it lasted 30 s (kept waiting until the next change);
+            // sleep, shelter and flight are written at once.
+            long nowTime = ctx.level() != null ? ctx.level().getDayTime() : 0L;
+            // Polish round 1: the last kind is kept on the villager, so a reload writes nothing again.
+            if (lastDayKind == null) lastDayKind = npc.getBrainData().getString("DiaryLastKind");
+            if (pendingDayKind != null && ctx.level() != null && !pendingDayKind.equals(kind)
+                    && nowTime - pendingDaySince >= 600L && !pendingDayKind.equals(lastDayKind)) {
+                noteDayKind(npc, pendingDayKind);
+                // Polish round 16: written now, dated back by how long ago it began (an old clock time from before
+                // 6:00 would get today's day number and land a day late, under Night).
+                DiaryBook.addAgo(npc, nowTime, nowTime - pendingDaySince, "DO", pendingDayKind);
+            }
+            // Polish round 1: waking turns the diary page (a page runs from waking to bedtime).
+            if (ctx.level() != null) {
+                if ("SLEEP".equals(kind)) {
+                    DiaryBook.fellAsleep(npc);
+                } else if (wasAsleep && DiaryBook.wokeUp(npc, nowTime)) {
+                    noteDayKind(npc, "WAKE");
+                    DiaryBook.add(npc, nowTime, "DO", "WAKE", diarySleptInBed ? "BED" : "OUTSIDE");
+                } else if (wasAsleep) {
+                    noteDayKind(npc, "AWAKE");
+                }
+            }
+            boolean atOnce = "SLEEP".equals(kind) || "SHELTER".equals(kind) || "FLEE".equals(kind);
+            if (kind != null && !kind.equals(pendingDayKind)) {
+                pendingDayKind = atOnce ? null : kind;
+                pendingDaySince = nowTime;
+            }
+            if (atOnce && !kind.equals(lastDayKind) && ctx.level() != null) {
+                noteDayKind(npc, kind);
+                DiaryBook.add(npc, nowTime, "DO", kind);
+                // Daily life round 4: how the day felt, read once at bedtime (hunger 100 = full).
+                if (kind.equals("SLEEP")) {
+                    String feel = needs.hunger < 30f ? "HUNGRY" : needs.wellbeing < 35f ? "LOW"
+                            : needs.wellbeing >= 65f ? "GOOD" : "OK";
+                    DiaryBook.add(npc, ctx.level().getDayTime(), "FEEL", feel);
+                }
+            }
+            // Daily life round 3: tonight's plans, once a day (the evening rolls it already made).
+            if (ctx.level() != null) {
+                long dayTime = ctx.level().getDayTime();
+                // Once a page (polish round 1), not once a game day.
+                long dayNow = DiaryBook.pageOf(npc, dayTime);
+                // Book round 1: the day is also kept on the villager, so a relaunch does not write it twice.
+                if (lastPlanDay == Long.MIN_VALUE) lastPlanDay = npc.getBrainData().getLong("DiaryPlanDay");
+                if (dayNow != lastPlanDay) {
+                    lastPlanDay = dayNow;
+                    npc.getBrainData().putLong("DiaryPlanDay", dayNow);
+                    EveningSchedule.Night night = tonight(dayTime);
+                    if (night != null) {
+                        // Polish round 6: with its role (guards keep their own shift) and the early bedtime,
+                        // which applies if tonight's roll makes it an early sleeper.
+                        String role = profession() == Profession.CHILD ? "CHILD" : "WORK";
+                        int shift = 0;
+                        if (isDefender()) {
+                            role = com.alex.test.village.villagers.guard.settings.GuardSettings.of(npc).patrolAtNightOnly()
+                                    ? "NIGHT_GUARD" : "DAY_GUARD";
+                            shift = com.alex.test.village.villagers.guard.GuardShift.shiftChange(eveningSchedule,
+                                    EveningSchedule.dayIndex(dayTime));
+                        }
+                        DiaryBook.add(npc, dayTime, "PLAN", Integer.toString(night.endWork()), Integer.toString(night.leave()),
+                                role, Integer.toString(shift), Integer.toString(night.earlyBed()));
+                    }
+                }
+            }
         }
+    }
+
+    /** Last timeline kind written to the diary book; also kept on the villager ("DiaryLastKind", polish round 1). */
+    private String lastDayKind;
+
+    /** Why tonight's plan came out as it did, for the diary (polish round 3); "MOOD" when it was the plain roll. */
+    private static String choiceReason(EveningPlanner.Plan plan, PlanPreview mine, EveningPlanner.NightType nightType,
+                                       String note, boolean refused) {
+        if (plan == EveningPlanner.Plan.BARD) return "PLAYING";
+        if (note.contains(" child")) return "CHILD";
+        if (plan == EveningPlanner.Plan.EARLY) return "EARLY";
+        if (note.contains("rerolled")) return "COULD_NOT_REACH";
+        if (refused) return "FULL";
+        if (note.contains("homebody")) return "HOMEBODY";
+        boolean favourite = switch (mine.favourite()) {
+            case TAVERN_REGULAR -> plan == EveningPlanner.Plan.TAVERN;
+            case BOOKWORM -> plan == EveningPlanner.Plan.LIBRARY;
+            case VISITOR -> plan == EveningPlanner.Plan.VISIT;
+            case HOMEBODY -> plan == EveningPlanner.Plan.HOME;
+        };
+        if (favourite) return "FAVOURITE";
+        if (nightType == EveningPlanner.NightType.TAVERN_NIGHT && plan == EveningPlanner.Plan.TAVERN) return "TAVERN_NIGHT";
+        if (nightType == EveningPlanner.NightType.QUIET_NIGHT && plan == EveningPlanner.Plan.HOME) return "QUIET_NIGHT";
+        return "MOOD";
+    }
+
+    private void noteDayKind(NpcEntity npc, String kind) {
+        lastDayKind = kind;
+        npc.getBrainData().putString("DiaryLastKind", kind);
+    }
+    /** Day whose plans line was written (not saved: a restart writes it once more). */
+    private long lastPlanDay = Long.MIN_VALUE;
+    /** Book round 1: the kind waiting to last 30 s before it is written, and since when (day time). */
+    private String pendingDayKind;
+    /** Diary polish round 10: it lay in a bed (not outside) the last time it slept; read when it wakes. */
+    private boolean diarySleptInBed = true;
+    private long pendingDaySince;
+
+    /** The diary timeline kind of an activity, or null for small steps (walks, chests). */
+    static String dayKind(String name) {
+        if (name.startsWith("leisure") || name.equals("wander") || name.equals("admire")) return "FREE";
+        if (name.startsWith("library")) return "LIBRARY";
+        return switch (name) {
+            case "sleep" -> "SLEEP";
+            case "go_home" -> "HOME";
+            case "work", "bake_bread" -> "WORK";
+            case "eat", "fetch_food" -> "EAT";
+            case "evening_home" -> "EVENING_HOME";
+            case "evening_tavern" -> "EVENING_TAVERN";
+            case "evening_visit" -> "EVENING_VISIT";
+            case "campfire" -> "CAMPFIRE";
+            case "socialize" -> "TALK";
+            case "pair_dance" -> "DANCE";
+            case "shelter" -> "SHELTER";
+            case "flee" -> "FLEE";
+            default -> null;
+        };
     }
 
     /**
@@ -4976,7 +5137,6 @@ public final class VillagerBrain {
         float before = skills.experience(Profession.LUMBERJACK);
         boolean levelled = skills.addWorkExperience(Profession.LUMBERJACK, raw);
         lumberjackXpToday += skills.experience(Profession.LUMBERJACK) - before;
-        skills.addWorkIntelligence(INTELLIGENCE_PER_WORK_CYCLE);
         remember(MemoryTopic.WORK_DONE, ctx.level());
         syncLumberjackSkill(ctx.npc());
         skills.save(ctx.npc().getBrainData());
@@ -5007,18 +5167,14 @@ public final class VillagerBrain {
                 || profession == Profession.ENCHANTER
                 || profession == Profession.TEACHER || profession == Profession.MAGE
                 || profession == Profession.BUTCHER || profession == Profession.RANCHER) {
-            // Intelligence follows completed work sessions, as it did before;
-            // farmer XP is awarded per harvest, miner XP per block broken,
-            // druid XP per dance, cleric XP per care point, butcher XP per kill
-            // and rancher XP per job.
-            skills.addWorkIntelligence(profession == Profession.FARMER
-                    ? FarmerBalance.INTELLIGENCE_PER_WORK_SESSION : INTELLIGENCE_PER_WORK_CYCLE);
+            // These jobs earn XP per event (farmer per harvest, miner per block,
+            // druid per dance, cleric per care point, butcher per kill, rancher
+            // per job). Work never teaches intelligence (12-04): only books and
+            // school do.
             remember(MemoryTopic.WORK_DONE, ctx.level());
-            skills.save(ctx.npc().getBrainData());
             return;
         }
         boolean levelled = skills.addWorkExperience(profession, WORK_EXPERIENCE_PER_CYCLE);
-        skills.addWorkIntelligence(INTELLIGENCE_PER_WORK_CYCLE);
         remember(MemoryTopic.WORK_DONE, ctx.level());
         if (levelled) {
             rememberAndShow(MemoryTopic.SKILL_UP, ThoughtIcon.EMOTE_PRIDE, 60, ctx.level());
@@ -5026,13 +5182,6 @@ public final class VillagerBrain {
                     VillagerDiary.ts(ctx.level()), profession.displayName(),
                     skills.level(profession), skills.describe(profession)));
         }
-    }
-
-    /** Talking to people makes a villager quicker to learn, not better at their job. */
-    public void onConversationLearned() {
-        // Children start at nothing and learn at school; chatter does not count.
-        if (profession() == Profession.CHILD) return;
-        skills.addWorkIntelligence(INTELLIGENCE_PER_CONVERSATION);
     }
 
     /** How long a failed food fetch keeps this villager from trying again. */

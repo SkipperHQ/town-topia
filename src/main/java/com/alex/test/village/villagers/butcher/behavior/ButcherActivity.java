@@ -1677,7 +1677,10 @@ public final class ButcherActivity extends WorkActivity {
      */
     public static boolean hasWork(Context ctx) {
         ProfessionSettings settings = settings(ctx);
-        if (!settings.getBool(ButcherSettingsSchema.WORK_ENABLED)) return false;
+        if (!settings.getBool(ButcherSettingsSchema.WORK_ENABLED)) {
+            ButcherStatus.set(ctx, ButcherStatus.SWITCHED_OFF);
+            return false;
+        }
         LeadSupply.giveOnceToOldHire(ctx.npc());
         if (!LeadSupply.hasLead(ctx.npc()) && !GetToolActivity.canAcquire(ctx, LeadSupply.REQUIREMENT)) {
             ButcherStatus.set(ctx, ButcherStatus.NEEDS_LEAD);

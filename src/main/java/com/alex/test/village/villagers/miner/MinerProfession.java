@@ -1,6 +1,7 @@
 package com.alex.test.village.villagers.miner;
 
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.WorkTrouble;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.core.Profession;
 import com.alex.test.village.villagers.miner.behavior.MinerActivity;
@@ -17,6 +18,9 @@ public final class MinerProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return MinerActivity.hasWork(ctx);
+        WorkTrouble.startCheck();
+        boolean work = MinerActivity.hasWork(ctx);
+        WorkTrouble.say(ctx, work, WorkTrouble.takeCheck(), MinerActivity.class, "MINER");
+        return work;
     }
 }

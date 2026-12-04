@@ -101,11 +101,30 @@ public final class ClientConfig {
                             "Only you see it.")
                     .define("showVillageWelcome", true);
 
+    private static final ModConfigSpec.BooleanValue SHOW_VILLAGE_BORDER =
+            BUILDER
+                    .comment(
+                            "Show the see-through blue wall at a village's edge when you walk near it.",
+                            "Only you see it. Also set in the Mayor window: Settings > Performance > This computer.")
+                    .define("showVillageBorder", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     /** Whether this player sees village welcome and leaving lines; on until the config has loaded. */
     public static boolean showVillageWelcome() {
         return !SPEC.isLoaded() || SHOW_VILLAGE_WELCOME.get();
+    }
+
+    /** Whether the blue wall at village edges is drawn for this player; on until the config has loaded. */
+    public static boolean showVillageBorder() {
+        return !SPEC.isLoaded() || SHOW_VILLAGE_BORDER.get();
+    }
+
+    /** Shows or hides the blue wall at village edges and writes it to the config file. */
+    public static void setShowVillageBorder(boolean show) {
+        if (!SPEC.isLoaded() || SHOW_VILLAGE_BORDER.get() == show) return;
+        SHOW_VILLAGE_BORDER.set(show);
+        SHOW_VILLAGE_BORDER.save();
     }
 
     private ClientConfig() {}

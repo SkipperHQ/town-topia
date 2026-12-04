@@ -319,6 +319,8 @@ public final class FarmerActivity extends WorkActivity {
         writeManagerNotes(ctx);
         if (next == null) {
             diary(ctx, ctx.mgr().farmers().describeNoJob(ctx.level(), ctx.mgr(), ctx.npc()));
+            // No field work counted for a minute (empty-sessions plan round 2): it found nothing it could do.
+            ctx.mgr().farmers().noteNoJob(ctx.model().npcId, ctx.level().getGameTime());
             return depositOrFinish(ctx, true);
         }
         startJob(ctx, next);

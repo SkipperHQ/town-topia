@@ -67,7 +67,7 @@ import java.util.TreeMap;
  *   <li>Sword: a point a blow, for kills that happen (old bug B4); one that breaks mid-kill finishes
  *       it, the next comes from storage. The grindstone once a day, after a kill, at that kill's
  *       Butchery, when the sword has any wear ({@code afterKill}; old bug B6).</li>
- *   <li>XP: each kill ({@link AwayXp#butcherKill}); a session's intelligence per shift.</li>
+ *   <li>XP: each kill ({@link AwayXp#butcherKill}).</li>
  * </ul>
  * Not done away: strays brought home, an animal left waiting in the Butchery, the sword's Fire Aspect
  * (cooked meat) and Looting (nobody saw it, as the old calculator).
@@ -366,7 +366,6 @@ public final class ButcherAway implements AwayJob {
 
         private void finish() {
             if (shiftCulls > 0) endShift();
-            if (shifts > 0) AwayXp.workSessions(ctx, shifts);
             gross.forEach(ctx::made);
             ctx.stoppedPartway(stop);
             LOGGER.info("[AwayButcher] {} day {}: culled {} {} in {} shift(s), {} tick(s) left of {}; {} blow(s), "

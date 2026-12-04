@@ -510,7 +510,6 @@ public final class CookAway implements AwayJob {
         private void finish() {
             extra.getAllKeys().removeIf(key -> extra.getDouble(key) < 1e-6);
             npc.getBrainData().put(TAG_EXTRA, extra);
-            if (batches > 0) AwayXp.workSession(ctx);
             Set<Item> items = new HashSet<>(made.keySet());
             items.addAll(used.keySet());
             for (Item item : items) {

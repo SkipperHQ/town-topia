@@ -9,7 +9,6 @@ import com.alex.test.village.villagers.cook.CookBonuses;
 import com.alex.test.village.villagers.cook.CookPlanner;
 import com.alex.test.village.villagers.core.Profession;
 import com.alex.test.village.villagers.core.ProfessionSkill;
-import com.alex.test.village.villagers.farmer.FarmerBalance;
 import com.alex.test.village.villagers.farmer.FarmerExperience;
 import com.alex.test.village.villagers.miner.MinerBalance;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,10 +24,8 @@ import net.minecraft.world.item.Item;
  * enchanter; round 11: the teacher. The other jobs learn nothing away.
  *
  * <p>Live copy: {@code VillagerBrain.onFarmerJob} (claim, add, show the new
- * level, save) and the work session's intelligence
- * ({@code FarmerBalance.INTELLIGENCE_PER_WORK_SESSION}, once per session of
- * up to {@code ACTIONS_PER_WORK_SESSION} jobs). No thoughts, memories or
- * diary lines: those would land on the real villager.
+ * level, save). Work teaches no intelligence (12-04). No thoughts, memories
+ * or diary lines: those would land on the real villager.
  */
 public final class AwayXp {
 
@@ -47,15 +44,6 @@ public final class AwayXp {
         if (slot != null) skills.setFarmerLevelAtLeast(slot.level());
         npc.setProfessionSkillLevel(Profession.FARMER, skills.level(Profession.FARMER));
         skills.save(npc.getBrainData());
-    }
-
-    /** The day's work sessions: a session is up to 24 jobs, as live ends one to deposit. */
-    public static void farmerSessions(AwayContext ctx, int jobsToday) {
-        if (jobsToday <= 0) return;
-        int sessions = (jobsToday + FarmerBalance.ACTIONS_PER_WORK_SESSION - 1) / FarmerBalance.ACTIONS_PER_WORK_SESSION;
-        VillagerSkills skills = ctx.model().brain().skills();
-        skills.addWorkIntelligence(sessions * FarmerBalance.INTELLIGENCE_PER_WORK_SESSION);
-        skills.save(ctx.npc().getBrainData());
     }
 
     /**
@@ -100,23 +88,6 @@ public final class AwayXp {
     }
 
     /**
-     * A finished work session's intelligence ({@code VillagerBrain.awardWorkExperience}),
-     * for a job that is paid per batch, tree or kill: once for a day it worked (my call;
-     * live ends a session whenever there is nothing left to do).
-     */
-    public static void workSession(AwayContext ctx) {
-        workSessions(ctx, 1);
-    }
-
-    /** {@link #workSession} for {@code sessions} finished sessions (the rancher: one per 16 jobs, as live). */
-    public static void workSessions(AwayContext ctx, int sessions) {
-        if (sessions <= 0) return;
-        VillagerSkills skills = ctx.model().brain().skills();
-        skills.addWorkIntelligence(sessions * VillagerBrain.INTELLIGENCE_PER_WORK_CYCLE);
-        skills.save(ctx.npc().getBrainData());
-    }
-
-    /**
      * One rancher job worth {@code jobs} (one for a shear, egg, hide or milking, half per
      * animal fed) on {@code ctx}'s day, as {@code VillagerBrain.onRancherJob}: in full for
      * the day's first {@code FULL_DAY_JOBS}, a fifth after ({@code RANCHER_JOBS}).
@@ -151,20 +122,17 @@ public final class AwayXp {
 
     /**
      * One felled tree on {@code ctx}'s day, as {@code VillagerBrain.onLumberjackTreeFelled}: in full
-     * for the day's first {@code FULL_DAY_TREES}, a fifth after ({@code LUMBERJACK_TREES}), and a work
-     * cycle's intelligence for every tree (live pays the lumberjack per tree, not per session).
+     * for the day's first {@code FULL_DAY_TREES}, a fifth after ({@code LUMBERJACK_TREES}).
      */
     public static void lumberjackTree(AwayContext ctx) {
         NpcEntity npc = ctx.npc();
-        VillagerSkills skills = ctx.model().brain().skills();
         ProfessionSkill slot = slot(npc, Profession.LUMBERJACK);
-        if (slot != null) {
-            float raw = VillagerBrain.LUMBERJACK_TREES.claim(npc.getBrainData(), ctx.day.calendarDay(), 1f);
-            skills.addWorkExperience(Profession.LUMBERJACK, raw);
-            skills.setLumberjackLevelAtLeast(slot.level());
-            npc.setProfessionSkillLevel(Profession.LUMBERJACK, skills.level(Profession.LUMBERJACK));
-        }
-        skills.addWorkIntelligence(VillagerBrain.INTELLIGENCE_PER_WORK_CYCLE);
+        if (slot == null) return;
+        VillagerSkills skills = ctx.model().brain().skills();
+        float raw = VillagerBrain.LUMBERJACK_TREES.claim(npc.getBrainData(), ctx.day.calendarDay(), 1f);
+        skills.addWorkExperience(Profession.LUMBERJACK, raw);
+        skills.setLumberjackLevelAtLeast(slot.level());
+        npc.setProfessionSkillLevel(Profession.LUMBERJACK, skills.level(Profession.LUMBERJACK));
         skills.save(npc.getBrainData());
     }
 

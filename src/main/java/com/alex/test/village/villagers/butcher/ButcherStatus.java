@@ -2,20 +2,23 @@ package com.alex.test.village.villagers.butcher;
 
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.brain.Activity;
-import com.alex.test.village.brain.EveningSchedule;
-import com.alex.test.village.brain.VillagerDiary;
+import com.alex.test.village.brain.WorkReason;
+import com.alex.test.village.brain.WorkTrouble;
 import net.minecraft.nbt.CompoundTag;
 
 /**
- * The butcher's one-line status on its villager screen: why it is not
- * working ("Needs a lead", "Needs a sword", "Needs a Butchery"), or empty while it can.
- * Each reason goes in the diary at most once a day.
+ * Why the butcher is not working ("Needs a lead", "Needs a sword", "Needs a Butchery"),
+ * or empty while it can. Since 12-04 each line is also a shared {@link WorkReason}
+ * (the villager screen and, since round 5, the Butchery window show that, translated);
+ * the English here is for the diary and the away run's log. A new line needs a case in
+ * {@link #reason}.
  */
 public final class ButcherStatus {
 
     private static final String TAG_STATUS = "ButcherStatus";
-    private static final String TAG_LOGGED = "ButcherStatusLogged";
 
+    /** Its work switched off on its Settings page (round 17; grey on the villager screen). */
+    public static final String SWITCHED_OFF = "Switched off";
     public static final String NEEDS_LEAD = "Needs a lead";
     public static final String NEEDS_SWORD = "Needs a sword";
     public static final String NEEDS_RANCH = "Needs a Ranch";
@@ -37,18 +40,41 @@ public final class ButcherStatus {
         return npc.getBrainData().getString(TAG_STATUS);
     }
 
+    /**
+     * Saves the English line (the Butchery window's Checks list still reads it) and
+     * says the same reason through {@link WorkTrouble}, which the villager screen
+     * shows translated and which writes the diary line once a day.
+     */
     public static void set(Activity.Context ctx, String text) {
         CompoundTag data = ctx.npc().getBrainData();
         data.putString(TAG_STATUS, text);
-        if (text.isEmpty()) return;
-        String logged = EveningSchedule.dayIndex(ctx.level().getDayTime()) + ":" + text;
-        if (logged.equals(data.getString(TAG_LOGGED))) return;
-        data.putString(TAG_LOGGED, logged);
+        if (text.isEmpty()) {
+            WorkTrouble.clear(ctx.npc());
+            return;
+        }
         // A status with line breaks: its first line is the reason, the rest is help for the hover box.
-        ctx.brain().diary().log(VillagerDiary.ts(ctx.level()) + " BUTCHER idle: " + text.split("\n", 2)[0]);
+        WorkTrouble.note(ctx, reason(text), "BUTCHER idle: " + text.split("\n", 2)[0]);
     }
 
     public static void clear(Activity.Context ctx) {
         ctx.npc().getBrainData().putString(TAG_STATUS, "");
+        WorkTrouble.clear(ctx.npc());
+    }
+
+    /** The shared reason for one of the lines above; every line here has one. */
+    static WorkReason reason(String text) {
+        return switch (text) {
+            case SWITCHED_OFF -> WorkReason.WORK_SWITCHED_OFF;
+            case NEEDS_LEAD -> WorkReason.NEEDS_LEAD;
+            case NEEDS_SWORD -> WorkReason.NEEDS_SWORD;
+            case NEEDS_RANCH -> WorkReason.NO_RANCH;
+            case NEEDS_BUTCHERY -> WorkReason.NO_BUTCHERY;
+            case NEEDS_CHOPPING_BLOCK -> WorkReason.NO_CHOPPING_BLOCK;
+            case TOO_FAR -> WorkReason.BUTCHERY_TOO_FAR;
+            case PAUSED -> WorkReason.BUTCHERY_PAUSED;
+            case STORAGE_FULL -> WorkReason.STORAGE_FULL;
+            case PACK_FULL -> WorkReason.PACK_FULL;
+            default -> WorkReason.NO_WORK;
+        };
     }
 }

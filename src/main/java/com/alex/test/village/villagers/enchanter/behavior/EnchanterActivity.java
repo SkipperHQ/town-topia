@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.enchanter.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.NavGraph;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.animation.VillagerAnimationState;
@@ -364,6 +366,14 @@ public final class EnchanterActivity extends WorkActivity {
         if (plan.blockedBySettings() > 0) return STATUS_SETTINGS;
         if (plan.blockedByCap() > 0) return STATUS_STRONGER;
         return STATUS_COVERED;
+    }
+
+    /** The same as {@link #idleReason}, for the villager screen (round 12). */
+    private static WorkReason idleWhy(EnchantNeeds.Plan plan) {
+        if (plan.toolsSeen() == 0) return WorkReason.ALL_WELL;
+        if (plan.blockedBySettings() > 0) return WorkReason.TASK_SWITCHED_OFF;
+        if (plan.blockedByCap() > 0) return WorkReason.NEEDS_BOOKSHELVES;
+        return WorkReason.ALL_WELL;
     }
 
     /**
@@ -1034,12 +1044,12 @@ public final class EnchanterActivity extends WorkActivity {
             // books, finished books) still goes back to storage rather than
             // waiting in its pack until the player switches it on again.
             status(ctx, STATUS_OFF);
-            return DepositActivity.countDepositable(ctx) > 0;
+            return DepositActivity.countDepositable(ctx) > 0 || WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
         }
         LibraryBuilding library = findLibrary(ctx);
         if (library == null) {
             status(ctx, "No library");
-            return false;
+            return WorkTrouble.because(WorkReason.NO_WORKPLACE);
         }
         boolean freeTable = false;
         for (BlockPos pos : library.getEnchantingTables()) {
@@ -1048,7 +1058,8 @@ public final class EnchanterActivity extends WorkActivity {
         if (!freeTable) {
             status(ctx, library.getEnchantingTables().isEmpty()
                     ? "No enchanting table in the library" : "Every enchanting table is in use");
-            return false;
+            return WorkTrouble.because(library.getEnchantingTables().isEmpty()
+                    ? WorkReason.NO_ENCHANTING_TABLE : WorkReason.STATION_BUSY);
         }
 
         if (saleNow(ctx) != null) return true;
@@ -1056,27 +1067,27 @@ public final class EnchanterActivity extends WorkActivity {
         EnchantNeeds.Wish top = plan.top();
         if (top == null) {
             status(ctx, idleReason(plan));
-            return false;
+            return WorkTrouble.because(idleWhy(plan));
         }
         boolean makeBooks = settings.getBool(EnchanterSettingsSchema.MAKE_BOOKS);
         int skill = ctx.brain().enchanterSkillLevel();
         if (booksLeftToday(ctx) <= 0) {
             boolean evening = makeBooks && blankBooksShort(ctx, plan, skill) && canMakeBook(ctx);
             if (!evening) status(ctx, STATUS_DONE + " (" + EnchanterBalance.booksPerDay(skill) + " books)");
-            return evening;
+            return evening || WorkTrouble.because(WorkReason.DONE_FOR_TODAY);
         }
         boolean book = countItem(ctx, Items.BOOK) >= 1 || storageFree(ctx, Items.BOOK) >= 1
                 || (makeBooks && canMakeBook(ctx));
         if (!book) {
             status(ctx, makeBooks ? "No books, and no paper or leather to make one" : "No books in storage");
-            return false;
+            return WorkTrouble.because(WorkReason.NEEDS_BOOKS);
         }
         int reserve = settings.getInt(EnchanterSettingsSchema.RESERVE_LAPIS);
         int lapis = countItem(ctx, Items.LAPIS_LAZULI)
                 + spareStoredLapis(ctx, reserve);
         if (lapis < EnchanterBalance.lapisFor(top.bookLevel())) {
             status(ctx, reserve > 0 ? "Not enough lapis (keeping " + reserve + " for you)" : "Not enough lapis");
-            return false;
+            return WorkTrouble.because(WorkReason.NEEDS_LAPIS);
         }
         return true;
     }

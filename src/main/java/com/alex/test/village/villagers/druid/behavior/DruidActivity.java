@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.druid.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.NavGraph;
@@ -1396,9 +1398,20 @@ public final class DruidActivity extends WorkActivity {
      * list comes from a shared scan at most ten seconds old, and a mine check
      * reads its plan's cells, a few hundred block reads at most.
      */
+    /**
+     * Why the druid has nothing to do, for the villager screen (round 14): every task switched off,
+     * or nothing to grow (grey).
+     */
+    private static WorkReason druidIdle(ProfessionSettings settings) {
+        boolean any = settings.getBool(DruidSettingsSchema.TEND_CROPS_ENABLED)
+                || settings.getBool(DruidSettingsSchema.GROW_SAPLINGS_ENABLED)
+                || settings.getBool(DruidSettingsSchema.REGROW_MINES_ENABLED);
+        return any ? WorkReason.ALL_WELL : WorkReason.TASK_SWITCHED_OFF;
+    }
+
     public static boolean hasWork(Context ctx) {
         ProfessionSettings settings = settings(ctx);
-        if (!settings.getBool(DruidSettingsSchema.WORK_ENABLED)) return false;
+        if (!settings.getBool(DruidSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
 
         if (settings.getBool(DruidSettingsSchema.TEND_CROPS_ENABLED)
                 && nearestCrop(ctx, Set.of(), null, null, true).tile() != null) {
@@ -1429,6 +1442,6 @@ public final class DruidActivity extends WorkActivity {
                 if (!MineRegrowth.scan(ctx, candidatePlan).blocks().isEmpty()) return true;
             }
         }
-        return false;
+        return WorkTrouble.because(druidIdle(settings));
     }
 }

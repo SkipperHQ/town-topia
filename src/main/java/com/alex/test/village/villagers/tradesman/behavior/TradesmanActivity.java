@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.tradesman.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.entity.NpcUiInteractionHandler;
@@ -1707,11 +1709,15 @@ public final class TradesmanActivity extends WorkActivity {
     public static boolean hasWork(Context ctx) {
         // The barrel's emeralds go back even while the job rests or is
         // switched off; the pack holds them for it until then.
-        if (!workEnabled(ctx) || merchantBlocked(ctx)) return boxReturnPending(ctx) && !boxBlocked(ctx);
+        if (!workEnabled(ctx) || merchantBlocked(ctx)) return boxReturnPending(ctx) && !boxBlocked(ctx)
+                || WorkTrouble.because(workEnabled(ctx) ? WorkReason.NONE : WorkReason.WORK_SWITCHED_OFF);
         UUID id = ctx.npc().getUUID();
         long now = ctx.level().getGameTime();
         long[] cached = HAS_WORK_CACHE.get(id);
-        if (cached != null && cached[0] > now) return cached[1] != 0;
+        if (cached != null && cached[0] > now) {
+            if (cached[1] == 0) WorkTrouble.because(WorkReason.byId((int) cached[2]));
+            return cached[1] != 0;
+        }
 
         boolean work;
         VisitorEntity merchant = merchant(ctx);
@@ -1719,13 +1725,15 @@ public final class TradesmanActivity extends WorkActivity {
             work = true;
         } else if (merchant == null) {
             work = DepositActivity.countDepositable(ctx) > 0;
+            if (!work) WorkTrouble.because(WorkReason.WAITING_FOR_MERCHANT);
         } else {
             List<Good> goods = goods(ctx, merchant);
             work = !goods.isEmpty() || boxHasWork(ctx, merchant)
                     || !talkItems(ctx, merchant, goods).isEmpty()
                     || DepositActivity.countDepositable(ctx) > 0;
         }
-        HAS_WORK_CACHE.put(id, new long[]{now + HAS_WORK_CACHE_TICKS, work ? 1 : 0});
+        HAS_WORK_CACHE.put(id, new long[]{now + HAS_WORK_CACHE_TICKS, work ? 1 : 0,
+                work ? 0 : (merchant == null ? WorkReason.WAITING_FOR_MERCHANT : WorkReason.NONE).ordinal()});
         return work;
     }
 

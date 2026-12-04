@@ -33,8 +33,7 @@ import javax.annotation.Nullable;
  *   <li>Class: the children enrolled in its own class ({@code SchoolClasses.savedEnrolment}), alive in
  *       the run and still children on that day (old bug T3: every teacher counted every child).</li>
  *   <li>XP: a school day's lesson units at {@code TeacherBalance.AWAY_DAY_SHARE}, each weighted by the
- *       class's size ({@code unitWeight}), on the day's real number ({@link AwayXp#teacherUnits}); a
- *       session's intelligence for the day.</li>
+ *       class's size ({@code unitWeight}), on the day's real number ({@link AwayXp#teacherUnits}).</li>
  * </ul>
  * Not done away: a child with no body is not counted (nothing saved says it is a child, or in which
  * class: old bug T4 stays); the children's own lessons are theirs, credited on their first tick.
@@ -76,7 +75,6 @@ public final class TeacherAway implements AwayJob {
         float units = TeacherBalance.FULL_DAY_UNITS * TeacherBalance.AWAY_DAY_SHARE;
         float weighted = units * TeacherBalance.unitWeight(pupils);
         AwayXp.teacherUnits(ctx, weighted);
-        AwayXp.workSession(ctx);
         LOGGER.info("[AwayTeacher] {} day {}: a school day away for {} pupil(s), {} lesson unit(s) ({} weighted), "
                         + "level {} -> {}",
                 npc.getNpcId().toString().substring(0, 8), ctx.day.index() + 1, pupils,

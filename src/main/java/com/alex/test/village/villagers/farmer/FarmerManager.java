@@ -7,6 +7,7 @@ import com.alex.test.village.NavNode;
 import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.village.brain.VillagerPause;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.building.Building;
 import com.alex.test.village.building.StorageBuilding;
 import com.alex.test.village.villagers.core.Profession;
@@ -202,6 +203,28 @@ public final class FarmerManager {
     private final Map<UUID, Map<Item, Long>> refetchBlockedUntil = new HashMap<>();
     private final Map<Long, Integer> failures = new HashMap<>();
     private final Map<Long, Long> retryAfter = new HashMap<>();
+
+    /**
+     * Farmers whose last work request came back empty, until when they count no field work
+     * (docs/features/farmer/2026-12-04-farmer-empty-work-sessions.plan.md round 2). Not saved.
+     */
+    private record NoJobWait(long until, boolean noStand) {}
+    private final Map<UUID, NoJobWait> noJobWaits = new HashMap<>();
+    /** Set while one {@link #requestJob} runs: some spot was skipped for having no place to stand. */
+    private boolean requestSawNoStand;
+
+    /** The farmer's work session found no job: no field work for {@link #UNREACHABLE_RETRY_TICKS}. */
+    public void noteNoJob(UUID farmerId, long now) {
+        noJobWaits.put(farmerId, new NoJobWait(now + UNREACHABLE_RETRY_TICKS, requestSawNoStand));
+    }
+
+    private boolean inNoJobWait(UUID farmerId, long now) {
+        NoJobWait wait = noJobWaits.get(farmerId);
+        if (wait == null) return false;
+        if (now < wait.until()) return true;
+        noJobWaits.remove(farmerId);
+        return false;
+    }
     private final Map<Item, Integer> supplyClaims = new HashMap<>();
     private final List<ChunkKey> scanChunks = new ArrayList<>();
     private ChunkScan chunkScan;
@@ -929,6 +952,7 @@ public final class FarmerManager {
         }
         long now = level.getGameTime();
         requestNotes.remove(farmer.getNpcId());
+        requestSawNoStand = false;
         Job assigned = assignments.get(farmer.getNpcId());
         if (assigned != null) {
             if (!VillagerPause.lapsed(farmer.getNpcId(), assigned.expiresAt(), now) && validateJob(level, assigned)
@@ -1123,6 +1147,7 @@ public final class FarmerManager {
             retryAfter.put(target.asLong(), now + STAND_BUSY_RETRY_TICKS);
             return;
         }
+        requestSawNoStand = true;
         recordFailure(target, now);
         retryAfter.put(target.asLong(), now + UNREACHABLE_RETRY_TICKS);
     }
@@ -3061,7 +3086,57 @@ public final class FarmerManager {
                             + " toTill=" + tillerDuty(level, village, now).toTill() : "")
                 + " boneMeal=" + (settings.boneMealOnly() ? "only " : "") + (settings.useBoneMeal() ? "on" : "off")
                 + " carried=" + FarmerBoneMeal.carried(farmer.getInventory())
-                + " compost=" + (settings.compost() ? "on" : "off") + " composters=" + composters.size();
+                + " compost=" + (settings.compost() ? "on" : "off") + " composters=" + composters.size()
+                + skippedCounts(level, farmer, settings, now);
+    }
+
+    /**
+     * Why the ripe crops and empty plots were no job, counted by the picker's own rules
+     * (docs/features/farmer/2026-12-04-farmer-empty-work-sessions.plan.md round 1). Diary only.
+     */
+    private String skippedCounts(ServerLevel level, NpcEntity farmer, FarmerSettings settings, long now) {
+        int[] ripe = new int[6];
+        int[] empty = new int[6];
+        int[] bare = new int[6];
+        Set<UUID> holders = new HashSet<>();
+        int heldPastTime = 0;
+        for (FarmSite site : farms.values()) {
+            for (BlockPos tile : site.mature) {
+                CropDefinition d = level.hasChunkAt(tile) ? CropDefinitionRegistry.byCropBlock(level.getBlockState(tile).getBlock()) : null;
+                int why = !level.hasChunkAt(tile) ? 5
+                        : d == null || !cropAllowed(settings, d) ? 4
+                        : d.representativePlantingItem().isEmpty() ? 3 : skipKind(tile, farmer, now, holders);
+                ripe[why]++;
+            }
+            for (BlockPos tile : site.tilled) {
+                if (isFruitSlot(site, tile)) continue;
+                empty[!level.hasChunkAt(tile) ? 5 : skipKind(tile, farmer, now, holders)]++;
+            }
+            for (BlockPos tile : site.tillable) {
+                if (isFruitSlot(site, tile)) continue;
+                bare[!level.hasChunkAt(tile) ? 5 : skipKind(tile, farmer, now, holders)]++;
+            }
+        }
+        for (Reservation reservation : reservations.values()) {
+            if (reservation.expiresAt() <= now) heldPastTime++;
+        }
+        return " | ripe free=" + ripe[0] + " taken=" + ripe[1] + " waiting=" + ripe[2] + " noItem=" + ripe[3]
+                + " notAllowed=" + ripe[4] + " unloaded=" + ripe[5]
+                + " | emptyPlots free=" + empty[0] + " taken=" + empty[1] + " waiting=" + empty[2] + " unloaded=" + empty[5]
+                + " | bareSoil free=" + bare[0] + " taken=" + bare[1] + " waiting=" + bare[2]
+                + " canTill=" + canTill(settings, farmer.getInventory())
+                + " | claims=" + reservations.size() + " by " + holders.size() + " farmer(s), pastTime=" + heldPastTime
+                + " retryWaits=" + retryAfter.size();
+    }
+
+    /** 0 free, 1 claimed by another farmer (noted in {@code holders}), 2 waiting after failed walks or a busy stand. */
+    private int skipKind(BlockPos tile, NpcEntity farmer, long now, Set<UUID> holders) {
+        Reservation reservation = reservations.get(tile.asLong());
+        if (reservation != null && !VillagerPause.lapsed(reservation.farmerId(), reservation.expiresAt(), now)) {
+            holders.add(reservation.farmerId());
+            return 1;
+        }
+        return retryAfter.getOrDefault(tile.asLong(), 0L) > now ? 2 : 0;
     }
 
     /**
@@ -3080,6 +3155,10 @@ public final class FarmerManager {
         if (!settings.works()) return false;
         Job assignment = assignments.get(farmer.getNpcId());
         if (assignment != null && assignment.expiresAt() > level.getGameTime()) return true;
+        // Its last request came back empty: no field work for a minute, the same wait every spot
+        // it skipped got. A free spot with no place to stand (a sealed field) is something this
+        // check cannot see, and the farmer started, found nothing and left every ~20 s.
+        if (inNoJobWait(farmer.getNpcId(), level.getGameTime())) return false;
         if (settings.boneMealOnly()) return boneMealOnlyHasWork(level, village, farmer, settings);
         if (farms.isEmpty() && perennials.isEmpty()) return false;
         // Only work requestJob can really hand out. A ripe crop set to Leave,
@@ -3098,12 +3177,14 @@ public final class FarmerManager {
         if (canTill && settings.tillsForVillage()
                 && villageTillingWaiting(level, village, farmer, settings, now)) return true;
         for (FarmSite site : farms.values()) {
-            if (canCutFruit && fruitWaiting(level, settings, site)) return true;
-            if (harvestWaiting(level, village.getGraph(), settings, site)) return true;
+            if (canCutFruit && fruitWaiting(level, settings, site, now)) return true;
+            if (harvestWaiting(level, village.getGraph(), settings, site, now)) return true;
             if (!planting) continue;
             for (Set<BlockPos> plots : canTill ? List.of(site.tilled, site.tillable) : List.of(site.tilled)) {
                 for (BlockPos tile : plots) {
-                    if (isFruitSlot(site, tile)) continue;
+                    // Only plots the job picker would hand out: not another farmer's, not in a wait
+                    // after failed walks (docs/features/farmer/2026-12-04-farmer-empty-work-sessions.plan.md).
+                    if (isFruitSlot(site, tile) || !available(tile, now)) continue;
                     CropDefinition crop = site.inferredCrop.get(tile);
                     if (crop == null) {
                         if (blankChecked) continue;
@@ -3127,15 +3208,172 @@ public final class FarmerManager {
                 farmer.getNpcId(), Long.MIN_VALUE) && compostWorkAvailable(level, village);
     }
 
-    /** A ripe crop this farmer may harvest, by the same rules as {@link #harvestCandidate}. */
-    private static boolean harvestWaiting(ServerLevel level, @Nullable NavGraph graph,
-                                          FarmerSettings settings, FarmSite site) {
+    /**
+     * Why {@link #hasWork} said no, for the villager screen (round 6 and round F of
+     * docs/features/village-life/2026-12-04-why-not-working-every-job.plan.md). Asked only after
+     * it said no; reads, never changes anything. Gold reasons the player can fix come first, then
+     * grey ones (a task switched off, crops growing). NONE when there is nothing to say.
+     */
+    public WorkReason whyNoWork(ServerLevel level, VillageManager village, NpcEntity farmer) {
+        whySeed = null;
+        FarmerSettings settings = FarmerSettings.of(farmer);
+        if (!settings.works()) return WorkReason.WORK_SWITCHED_OFF;
+        long now = level.getGameTime();
+        if (settings.boneMealOnly()) {
+            // Crops to feed, but no bone meal or bones carried or stored.
+            if (!settings.useBoneMeal() || boneMealTarget(level, village, farmer, settings, now) == null) {
+                return WorkReason.NONE;
+            }
+            InventoryManager inventory = farmer.getInventory();
+            boolean supplied = FarmerBoneMeal.carried(inventory) > 0
+                    || countItem(inventory, net.minecraft.world.item.Items.BONE) > 0
+                    || storageHas(level, village, net.minecraft.world.item.Items.BONE_MEAL, now)
+                    || storageHas(level, village, net.minecraft.world.item.Items.BONE, now);
+            return supplied ? WorkReason.NONE : WorkReason.NEEDS_BONE_MEAL;
+        }
+        if (farms.isEmpty() && perennials.isEmpty()) return WorkReason.NO_FARMLAND;
+        // Its last try found work it had no place to stand by (empty-sessions plan round 3).
+        NoJobWait wait = noJobWaits.get(farmer.getNpcId());
+        if (wait != null && now < wait.until() && wait.noStand()) return WorkReason.WORK_UNREACHABLE;
+        // Ripe plants only a tool can pick, and the tool is missing (hasWork would have gone for one it can get).
+        InventoryManager inventory = farmer.getInventory();
+        if (hasRipeNeeding(HarvestTool.AXE) && !hasHarvestTool(inventory, settings, HarvestTool.AXE)
+                && wantsHarvestTool(farmer, HarvestTool.AXE)) return WorkReason.NEEDS_AXE;
+        if (hasRipeNeeding(HarvestTool.SHEARS) && !hasHarvestTool(inventory, settings, HarvestTool.SHEARS)
+                && wantsHarvestTool(farmer, HarvestTool.SHEARS)) return WorkReason.NEEDS_SHEARS;
+        boolean planting = !settings.turnOffPlanting();
+        Map<CropDefinition, Boolean> seeds = new HashMap<>();
+        boolean emptyNoSeed = false, bareWithSeed = false, bareNoSeed = false, emptyFarmland = false;
+        boolean ripe = false, growing = false;
+        for (FarmSite site : farms.values()) {
+            if (!site.mature.isEmpty()) ripe = true;
+            if (!site.planted.isEmpty()) growing = true;
+            if (!site.tilled.isEmpty()) emptyFarmland = true;
+            if (!planting) continue;
+            for (BlockPos tile : site.tilled) {
+                if (emptyNoSeed) break;
+                if (isFruitSlot(site, tile)) continue;
+                if (Boolean.FALSE.equals(seedFor(level, village, farmer, settings, site, tile, seeds))) emptyNoSeed = true;
+            }
+            if (!settings.tilling()) continue;
+            for (BlockPos tile : site.tillable) {
+                if (bareWithSeed && bareNoSeed) break;
+                if (isFruitSlot(site, tile)) continue;
+                Boolean seed = seedFor(level, village, farmer, settings, site, tile, seeds);
+                if (Boolean.TRUE.equals(seed)) bareWithSeed = true;
+                else if (seed != null) bareNoSeed = true;
+            }
+        }
+        // Bare soil it has seeds for: only the hoe is missing (unless a tiller keeps up for it).
+        if (bareWithSeed && FarmerHoeUtils.findUsableHoeSlot(inventory, settings) < 0
+                && (settings.tillsForVillage() || !tillerDuty(level, village, now).keepsUp())) {
+            return WorkReason.NEEDS_HOE;
+        }
+        if (emptyNoSeed || bareNoSeed) {
+            whySeed = oneMissingSeed(seeds);
+            return WorkReason.NEEDS_SEEDS;
+        }
+        if (ripeAllTaken(level, farmer, settings, now)) return WorkReason.WORK_TAKEN;
+        for (HarvestTool tool : HarvestTool.values()) {
+            if (perennials.ripeNeeding(tool) > 0) ripe = true;
+        }
+        // Grey: work waits, but the player switched that task off. A tiller leaves sowing to the planters on purpose.
+        if (settings.turnOffHarvesting() && ripe) return WorkReason.TASK_SWITCHED_OFF;
+        if (!planting && !settings.tillsForVillage() && emptyFarmland) return WorkReason.TASK_SWITCHED_OFF;
+        if (growing || !perennials.isEmpty()) return WorkReason.CROPS_GROWING;
+        return WorkReason.NONE;
+    }
+
+    /**
+     * Ripe crops it may harvest wait, and every one is claimed by another farmer (none free, none
+     * in a wait after failed walks): "Others have it covered" (empty-sessions plan round 3).
+     */
+    private boolean ripeAllTaken(ServerLevel level, NpcEntity farmer, FarmerSettings settings, long now) {
+        if (settings.turnOffHarvesting()) return false;
+        Set<UUID> holders = new HashSet<>();
+        boolean taken = false;
+        for (FarmSite site : farms.values()) {
+            for (BlockPos tile : site.mature) {
+                if (!level.hasChunkAt(tile)) continue;
+                CropDefinition crop = CropDefinitionRegistry.byCropBlock(level.getBlockState(tile).getBlock());
+                if (crop == null || !cropAllowed(settings, crop)) continue;
+                int kind = skipKind(tile, farmer, now, holders);
+                if (kind != 1) return false;
+                taken = true;
+            }
+        }
+        return taken && !holders.contains(farmer.getNpcId());
+    }
+
+    /** The seed {@link #whyNoWork} found missing when only one kind is (round E), else null. Server thread only. */
+    @Nullable private Item whySeed;
+
+    @Nullable public Item whySeed() {
+        return whySeed;
+    }
+
+    /** The planting item of the one crop with no seed, or null when none or several lack one. */
+    @Nullable
+    private static Item oneMissingSeed(Map<CropDefinition, Boolean> seeds) {
+        Item found = null;
+        for (Map.Entry<CropDefinition, Boolean> entry : seeds.entrySet()) {
+            if (entry.getValue()) continue;
+            Item seed = entry.getKey().representativePlantingItem().orElse(null);
+            if (seed == null) continue;
+            if (found != null && found != seed) return null;
+            found = seed;
+        }
+        return found;
+    }
+
+    /**
+     * Whether a seed for this plot is in the pack or storage, or fruit to make one from (even while
+     * the seed making waits its turn): null when no crop it may plant fits (the player's own choice),
+     * else true or false. Answers kept per crop in {@code seeds}.
+     */
+    @Nullable
+    private Boolean seedFor(ServerLevel level, VillageManager village, NpcEntity farmer, FarmerSettings settings,
+                            FarmSite site, BlockPos tile, Map<CropDefinition, Boolean> seeds) {
+        CropDefinition crop = site.inferredCrop.get(tile);
+        if (crop != null) {
+            if (!plantAllowed(settings, crop)) return null;
+            return seeds.computeIfAbsent(crop, c -> hasSeedOrFruit(level, village, farmer, c));
+        }
+        Boolean any = null;
+        for (CropDefinition blank : CropDefinitionRegistry.all()) {
+            if (!(blank.planting() instanceof CropPlantingStrategy.Farmland) || !plantAllowed(settings, blank)) continue;
+            if (seeds.computeIfAbsent(blank, c -> hasSeedOrFruit(level, village, farmer, c))) return true;
+            any = false;
+        }
+        return any;
+    }
+
+    /** {@link #hasPlantingSupply} without the seed-making wait: fruit to make seeds from counts at any time. */
+    private boolean hasSeedOrFruit(ServerLevel level, VillageManager village, NpcEntity farmer, CropDefinition crop) {
+        Item seed = crop.representativePlantingItem().orElse(null);
+        if (seed == null) return false;
+        long now = level.getGameTime();
+        InventoryManager inventory = farmer.getInventory();
+        if (inventory.contains(seed) || storageHas(level, village, seed, now)) return true;
+        Item fruit = FarmerSeedCrafting.fruitFor(seed);
+        return fruit != null && (inventory.contains(fruit) || storageHas(level, village, fruit, now));
+    }
+
+    /**
+     * A ripe crop this farmer may harvest, by the same rules as {@link #harvestCandidate}: free now
+     * (not another farmer's claim, not in its wait after failed walks) and with a planting item.
+     * Without the free test the farmer started work, got no job and left, every ~20 s
+     * (docs/features/farmer/2026-12-04-farmer-empty-work-sessions.plan.md round 2).
+     */
+    private boolean harvestWaiting(ServerLevel level, @Nullable NavGraph graph,
+                                   FarmerSettings settings, FarmSite site, long now) {
         if (settings.turnOffHarvesting()) return false;
         for (BlockPos tile : site.mature) {
-            if (!level.hasChunkAt(tile)) continue;
+            if (!level.hasChunkAt(tile) || !available(tile, now)) continue;
             BlockState state = level.getBlockState(tile);
             CropDefinition crop = CropDefinitionRegistry.byCropBlock(state.getBlock());
-            if (crop == null || !cropAllowed(settings, crop)) continue;
+            if (crop == null || !cropAllowed(settings, crop)
+                    || crop.representativePlantingItem().isEmpty()) continue;
             if (crop.harvest() instanceof CropHarvestStrategy.BreakAndReplant) return true;
             if (site.stackBases.containsKey(tile) && isCaneGround(level.getBlockState(tile.below()))
                     && level.getBlockState(tile.above()).getBlock() == state.getBlock()
@@ -3144,11 +3382,11 @@ public final class FarmerManager {
         return false;
     }
 
-    /** A grown melon or pumpkin this farmer may cut (it has the axe). */
-    private static boolean fruitWaiting(ServerLevel level, FarmerSettings settings, FarmSite site) {
+    /** A grown melon or pumpkin this farmer may cut (it has the axe), free now as in {@link #harvestCandidate}. */
+    private boolean fruitWaiting(ServerLevel level, FarmerSettings settings, FarmSite site, long now) {
         if (settings.turnOffHarvesting()) return false;
         for (BlockPos fruit : site.fruits) {
-            if (!level.hasChunkAt(fruit)) continue;
+            if (!level.hasChunkAt(fruit) || !available(fruit, now)) continue;
             CropDefinition definition = FarmSiteSurvey.fruitDefinitionFor(level.getBlockState(fruit).getBlock());
             if (definition != null && cropAllowed(settings, definition)) return true;
         }

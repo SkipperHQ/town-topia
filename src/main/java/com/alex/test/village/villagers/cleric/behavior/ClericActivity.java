@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.cleric.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.tokens.VillageItemOwnership;
@@ -1007,7 +1009,7 @@ public final class ClericActivity extends WorkActivity {
      */
     public static boolean hasWork(Context ctx) {
         ProfessionSettings settings = ClericCare.settings(ctx.npc());
-        if (!settings.getBool(ClericSettingsSchema.WORK_ENABLED)) return false;
+        if (!settings.getBool(ClericSettingsSchema.WORK_ENABLED)) return WorkTrouble.because(WorkReason.WORK_SWITCHED_OFF);
         if (settings.getBool(ClericSettingsSchema.ROUNDS) || ClericCallOut.staysOut(ctx, false)) return true;
         int level = ctx.brain().clericSkillLevel();
         if (ClericCare.pickPatient(ctx, settings, level, false) != null) return true;
@@ -1015,7 +1017,8 @@ public final class ClericActivity extends WorkActivity {
             return true;
         }
         if (settings.getBool(ClericSettingsSchema.CHEER_UP) && ClericCare.pickSadVillager(ctx) != null) return true;
-        return settings.getBool(ClericSettingsSchema.MORNING_PRAYER) && prayerDue(ctx);
+        return settings.getBool(ClericSettingsSchema.MORNING_PRAYER) && prayerDue(ctx)
+                || WorkTrouble.because(WorkReason.ALL_WELL);
     }
 
     /**

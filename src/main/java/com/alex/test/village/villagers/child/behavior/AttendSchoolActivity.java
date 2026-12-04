@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.child.behavior;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.animation.HurryGait;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.NpcEntity;
@@ -655,7 +657,12 @@ public final class AttendSchoolActivity extends WorkActivity {
 
     /** Cheap pre-check for brain scoring: a class this child can reach is open right now. */
     public static boolean hasWork(Context ctx) {
-        return SchoolClasses.pickClassFor(ctx) != null;
+        if (SchoolClasses.pickClassFor(ctx) != null) return true;
+        // For the villager screen (round 13): no school in the village at all.
+        for (com.alex.test.village.building.Building building : ctx.mgr().getBuildings()) {
+            if (building instanceof SchoolBuilding && building.isValid()) return false;
+        }
+        return WorkTrouble.because(WorkReason.NO_WORKPLACE);
     }
 
     /** The school bell has just rung for a class this child can go to: leave the game. */

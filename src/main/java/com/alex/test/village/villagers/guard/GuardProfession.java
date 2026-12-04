@@ -1,5 +1,7 @@
 package com.alex.test.village.villagers.guard;
 
+import com.alex.test.village.brain.WorkTrouble;
+import com.alex.test.village.brain.WorkReason;
 import com.alex.test.village.brain.Activity;
 import com.alex.test.village.brain.WorkActivity;
 import com.alex.test.village.villagers.core.Profession;
@@ -19,7 +21,14 @@ public final class GuardProfession {
     }
 
     public static boolean hasImmediateWork(Activity.Context ctx) {
-        return shouldWorkNow(ctx);
+        return shiftWork(ctx, "GUARD");
+    }
+
+    /** Off shift: the villager screen says "Off duty" (grey, round 16). Archer and mage use it too. */
+    public static boolean shiftWork(Activity.Context ctx, String tag) {
+        boolean work = shouldWorkNow(ctx);
+        WorkTrouble.say(ctx, work, WorkReason.OFF_DUTY, null, tag);
+        return work;
     }
 
     public static boolean shouldWorkNow(Activity.Context ctx) {

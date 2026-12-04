@@ -10,7 +10,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
+import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.HashMap;
@@ -97,8 +100,19 @@ public final class LevelTreeView implements TreeView {
         return state != null && state.is(SOIL);
     }
 
+    /**
+     * A hanging lantern, a chain or a ceiling hanging sign: Minecraft calls them
+     * solid, but no log rests on one. Counted as ground, a branch with a lantern
+     * under it looked like a fallen log, so its build mark was never seen.
+     */
+    private static boolean hangs(BlockState state) {
+        return state.hasProperty(BlockStateProperties.HANGING) && state.getValue(BlockStateProperties.HANGING)
+                || state.getBlock() instanceof ChainBlock
+                || state.getBlock() instanceof CeilingHangingSignBlock;
+    }
+
     private static Cell cellFor(BlockState state) {
-        boolean solid = state.blocksMotion();
+        boolean solid = state.blocksMotion() && !hangs(state);
         if (state.isAir()) return new Cell(Kind.AIR, -1, false, false);
         Block block = state.getBlock();
         if (state.is(BlockTags.LOGS)) {

@@ -1,5 +1,6 @@
 package com.alex.test.client;
 
+import com.alex.test.ClientConfig;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -25,8 +26,11 @@ import java.util.List;
  *   <li>Vanilla {@code forcefield.png} texture with scrolling diagonal UVs.</li>
  *   <li>Per-wall alpha: hidden beyond {@link #FADE_FAR_DIST} blocks; ramps up to
  *       {@link #MAX_ALPHA} as the player approaches within {@link #FADE_NEAR_DIST} blocks.</li>
- *   <li>Gold tint to distinguish village borders from the cyan world-border.</li>
+ *   <li>Blue tint ({@link #COL_R}, {@link #COL_G}, {@link #COL_B}).</li>
  * </ul>
+ *
+ * <p>Each player can hide it ({@code ClientConfig.showVillageBorder}, Mayor window > Settings >
+ * Performance > This computer). Skipped in the Iris shadow pass.</p>
  *
  * <p>Registered on {@code NeoForge.EVENT_BUS} (game bus) from
  * {@link com.alex.test.DynamicVillagesClient#DynamicVillagesClient(net.neoforged.fml.ModContainer)}
@@ -49,7 +53,7 @@ public final class VillageBorderRenderer {
     /** World blocks per one texture tile (16 = one repeat every 16 blocks). */
     private static final float UV_SCALE = 1.0f / 4.0f;
 
-    // ── blue colour (R 255, G 215, B 80) ─────────────────────────────────────
+    // ── Blue colour (R 50, G 150, B 255) ─────────────────────────────────────
     private static final int COL_R = 50, COL_G = 150, COL_B = 255;
 
     // ── Scroll animation: full UV-cycle every 800 game ticks ─────────────────
@@ -60,6 +64,10 @@ public final class VillageBorderRenderer {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        // Turned off by this player (Mayor window > Settings > Performance > This computer).
+        if (!ClientConfig.showVillageBorder()) return;
+        // This stage also runs in the shader mod's shadow pass: drawn there it lands in the wrong place.
+        if (IrisShadowPass.active()) return;
 
         List<AABB> bounds = VillageBorderData.get();
         if (bounds.isEmpty()) return;
@@ -194,7 +202,7 @@ public final class VillageBorderRenderer {
      *
      * <p>The wall is described as an axis-aligned line segment in XZ space.
      * We clamp the player's position onto that segment to find the closest point,
-     * then fade between {@link #MIN_ALPHA} (far) and {@link #MAX_ALPHA} (near).</p>
+     * then fade from 0 at {@link #FADE_FAR_DIST} up to {@link #MAX_ALPHA} at {@link #FADE_NEAR_DIST}.</p>
      */
     private static float wallAlpha(double px, double pz,
                                     double wallMinX, double wallMaxX,

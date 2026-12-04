@@ -30,10 +30,11 @@ import static com.alex.test.ui.screen.mayor.MayorLook.*;
 
 /**
  * The Overview tab, first in the row and the one the Mayor opens on: the village at a glance, for everyone who can
- * open the Mayor. Top: the name, any lines other mods add (a motto), the owner and the founding date, with
- * Customise for the owner and operators. Then cards that open their place (Villagers, Buildings, Land, Raids, and
- * any another mod adds), "Needs attention" (only when something does) and "Lately", the last few Village Log lines
- * that matter ("All" opens the Log tab). The page scrolls on a short screen, as Village rules does.
+ * open the Mayor. Top: one slim line, the owner and the village's age (full date on hover; the name is already in the
+ * window title), Customise at its right end for the owner and operators, any lines other mods add (a motto) under it.
+ * Then cards four to a row that open their place (Villagers, Buildings, Land, Raids, and any another mod adds),
+ * "Needs attention" (only when something does) and "Lately", the last Village Log lines that matter, as many as fit
+ * down to the window's bottom ("All" opens the Log tab). The page scrolls on a short screen, as Village rules does.
  * Other mods add to it through {@link VillageOverviewParts}.
  */
 final class OverviewTab extends MayorPart {
@@ -43,7 +44,11 @@ final class OverviewTab extends MayorPart {
     private static final int HEAD_Y = INFO_SELECTOR_Y;
     private static final int LINE_H = 11;
     private static final int CARD_GAP = 6;
-    private static final int CARD_COLUMNS = 3;
+    private static final int CARD_COLUMNS = 4;
+    /** A card: the number on top, its name under it, the icon at the left. */
+    private static final int CARD_H = 26;
+    /** Space under the slim top line, above its divider. */
+    private static final int HEAD_PAD = 6;
     private static final int SECTION_GAP = 8;
     private static final int ROW_H = 15;
     private static final int MAX_ATTENTION = 3;
@@ -132,10 +137,12 @@ final class OverviewTab extends MayorPart {
                 fail(part, failed);
             }
         }
-        int height = 8 + LINE_H * (3 + extra.size()) + 4;
+        // One slim line: the name is already in the window's title, so it is not repeated here.
         boolean customise = VillageRenamePanel.mayRename(menu) && menu.pausedTownHall() == null && !menu.unclaimed();
-        int buttonX = x + width - CUSTOMISE_W - 6;
-        int buttonY = y + 6;
+        int rowH = customise ? CUSTOMISE_H : LINE_H;
+        int height = rowH + LINE_H * extra.size() + HEAD_PAD;
+        int buttonX = x + width - CUSTOMISE_W;
+        int buttonY = y;
         if (click) {
             if (customise && inside(mouseX, mouseY, buttonX, buttonY, CUSTOMISE_W, CUSTOMISE_H)) {
                 screen.openCustomise();
@@ -143,29 +150,31 @@ final class OverviewTab extends MayorPart {
             }
             return y + height;
         }
-        graphics.fill(x, y, x + width, y + height, PANEL_BORDER);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, ROW);
-        int textW = width - 12 - (customise ? CUSTOMISE_W + 6 : 0);
-        int lineY = y + 8;
-        Component name = ClientVillageNames.title(villageId);
-        graphics.drawString(font, trim(name == null ? "" : name.getString(), textW), x + 6, lineY, TEXT, false);
-        lineY += LINE_H;
-        for (Component line : extra) {
-            graphics.drawString(font, trim(line.getString(), width - 12), x + 6, lineY, GOLD, false);
-            lineY += LINE_H;
-        }
+        int textW = width - (customise ? CUSTOMISE_W + 6 : 0);
+        int lineY = y + (rowH - 8) / 2;
         LandView land = menu.land();
         String owner = land == null || land.ownerName().isEmpty()
                 ? Tr.s("screen.dynamicvillages.mayor.overview.no_owner", "No owner yet")
                 : Tr.s("screen.dynamicvillages.mayor.overview.owner", "Owner: %s", land.ownerName());
-        graphics.drawString(font, trim(owner, width - 12), x + 6, lineY, MUTED, false);
-        lineY += LINE_H;
-        String founded = FoundedDate.line(ClientVillageNames.foundedAt(villageId)).getString();
-        graphics.drawString(font, trim(founded, width - 12), x + 6, lineY, DIM, false);
-        if (inside(mouseX, mouseY, x, lineY - 2, width, LINE_H)) {
-            screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.overview.tip.founded",
-                    "The real-life day a player first claimed this village\nor founded it with a Town Hall token."))));
+        owner = trim(owner, textW);
+        graphics.drawString(font, owner, x, lineY, MUTED, false);
+        long foundedAt = ClientVillageNames.foundedAt(villageId);
+        int ownerW = font.width(owner);
+        if (foundedAt > 0 && textW - ownerW > 20) {
+            String age = trim("  ·  " + FoundedDate.age(foundedAt).getString(), textW - ownerW);
+            graphics.drawString(font, age, x + ownerW, lineY, DIM, false);
+            if (inside(mouseX, mouseY, x, y, textW, rowH)) {
+                screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.overview.tip.founded_on",
+                        "Founded on %s.\nThe real-life day a player first claimed this village\nor founded it with a Town Hall token.",
+                        FoundedDate.date(foundedAt).getString()))));
+            }
         }
+        lineY = y + rowH + 2;
+        for (Component line : extra) {
+            graphics.drawString(font, trim(line.getString(), width), x, lineY, GOLD, false);
+            lineY += LINE_H;
+        }
+        graphics.fill(x, y + height - 1, x + width, y + height, PANEL_BORDER);
         if (customise) {
             boolean hovered = inside(mouseX, mouseY, buttonX, buttonY, CUSTOMISE_W, CUSTOMISE_H);
             drawToggleButton(graphics, buttonX, buttonY, CUSTOMISE_W, CUSTOMISE_H,
@@ -191,7 +200,7 @@ final class OverviewTab extends MayorPart {
         MayorStatsSnapshot.OverviewFacts facts = snapshot.overview();
         boolean manage = MayorStatsScreen.may(menu, ClaimLock.Act.MANAGE);
         List<Card> out = new ArrayList<>();
-        out.add(new Card(new ItemStack(Items.VILLAGER_SPAWN_EGG),
+        out.add(new Card(new ItemStack(Items.PLAYER_HEAD),
                 Tr.s("screen.dynamicvillages.mayor.overview.villagers", "Villagers"),
                 String.valueOf(snapshot.villagerCount()), List.of(),
                 () -> screen.showInfo(InfoTab.Section.VILLAGERS), true));
@@ -234,8 +243,8 @@ final class OverviewTab extends MayorPart {
         for (int i = 0; i < cards.size(); i++) {
             Card card = cards.get(i);
             int cx = x + (i % CARD_COLUMNS) * (cardW + CARD_GAP);
-            int cy = y + (i / CARD_COLUMNS) * (INFO_SELECTOR_H + CARD_GAP);
-            boolean hovered = inside(mouseX, mouseY, cx, cy, cardW, INFO_SELECTOR_H);
+            int cy = y + (i / CARD_COLUMNS) * (CARD_H + CARD_GAP);
+            boolean hovered = inside(mouseX, mouseY, cx, cy, cardW, CARD_H);
             if (click) {
                 if (hovered && card.enabled()) {
                     card.action().run();
@@ -252,17 +261,18 @@ final class OverviewTab extends MayorPart {
             }
         }
         int rows = (cards.size() + CARD_COLUMNS - 1) / CARD_COLUMNS;
-        return y + rows * INFO_SELECTOR_H + Math.max(0, rows - 1) * CARD_GAP;
+        return y + rows * CARD_H + Math.max(0, rows - 1) * CARD_GAP;
     }
 
+    /** Icon at the left; the number in white on top, its name small and grey under it. */
     private void drawCard(GuiGraphics graphics, Card card, int x, int y, int width, boolean hovered) {
-        graphics.fill(x, y, x + width, y + INFO_SELECTOR_H, PANEL_BORDER);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + INFO_SELECTOR_H - 1, hovered ? ROW_HOVER : ROW);
-        graphics.renderFakeItem(card.icon(), x + 4, y + 4);
-        String value = card.value();
-        int valueW = font.width(value);
-        graphics.drawString(font, value, x + width - 6 - valueW, y + 8, TEXT, false);
-        graphics.drawString(font, trim(card.label(), width - 24 - valueW - 10), x + 23, y + 8, MUTED, false);
+        graphics.fill(x, y, x + width, y + CARD_H, PANEL_BORDER);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + CARD_H - 1, hovered ? ROW_HOVER : ROW);
+        graphics.renderFakeItem(card.icon(), x + 4, y + (CARD_H - 16) / 2);
+        int textX = x + 24;
+        int textW = width - 24 - 4;
+        graphics.drawString(font, trim(card.value(), textW), textX, y + 4, TEXT, false);
+        graphics.drawString(font, trim(card.label(), textW), textX, y + 14, MUTED, false);
     }
 
     // ---------------------------------------------------------------------
@@ -354,10 +364,10 @@ final class OverviewTab extends MayorPart {
      * The last few Village Log lines that matter, newest first. A raid shows once, when it ends (won, lost or
      * left), not when it starts.
      */
-    private List<VillageLog.Entry> lately() {
+    private List<VillageLog.Entry> lately(int max) {
         List<VillageLog.Entry> all = ClientVillageLog.entries(screen.mayorId());
         List<VillageLog.Entry> out = new ArrayList<>();
-        for (int i = all.size() - 1; i >= 0 && out.size() < MAX_LATELY; i--) {
+        for (int i = all.size() - 1; i >= 0 && out.size() < max; i--) {
             VillageLog.Entry entry = all.get(i);
             if (entry.kind() == VillageLog.Kind.RAID) continue;
             out.add(entry);
@@ -379,7 +389,10 @@ final class OverviewTab extends MayorPart {
             graphics.drawString(font, all, x + width - allW, y, allHovered ? TEXT : DIM, false);
         }
         int rowY = y + 11;
-        List<VillageLog.Entry> entries = lately();
+        // As many lines as fit down to the window's bottom (the 6 under them is what walk adds), never fewer than 3.
+        // Measured from top(), which moves with the page scroll as rowY does, so the count never changes while scrolling.
+        int room = top() + INFO_BOTTOM - 6 - rowY + 2;
+        List<VillageLog.Entry> entries = lately(Math.max(MAX_LATELY, room / (ROW_H + 2)));
         if (entries.isEmpty()) {
             if (graphics != null) {
                 graphics.drawString(font, Tr.s("screen.dynamicvillages.mayor.overview.nothing_yet", "Nothing has happened yet."),

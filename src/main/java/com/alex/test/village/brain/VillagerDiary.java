@@ -1,18 +1,38 @@
 package com.alex.test.village.brain;
 
+import com.alex.test.LegacyModId;
 import com.mojang.logging.LogUtils;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 
-import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import javax.annotation.Nullable;
@@ -20,9 +40,18 @@ import javax.annotation.Nullable;
 /**
  * Append-only text log for one villager's daily decisions and events.
  *
- * <p>The file lives at {@code villager-diaries/<short-id>.log} relative to the
- * game directory. Each server session appends a header line so multiple sessions
- * in the same log are distinguishable.
+ * <p>The file lives at {@code <world>/dynamicvillages/diaries/<short-id>.log}
+ * (the old save name on purpose, like every name the mod writes into worlds),
+ * so each world keeps its own and deleting the world deletes them. Each server
+ * session appends a header line so multiple sessions in the same log are
+ * distinguishable.
+ *
+ * <p>Kept small (12-04): past {@link #MAX_BYTES} the oldest lines are cut until
+ * about {@link #KEEP_BYTES} is left, on a background thread; lines written
+ * meanwhile wait in memory. When a world starts, diaries nobody wrote to for
+ * {@link #UNUSED_FOR} are deleted, and so is the pre-12-04 {@code villager-diaries}
+ * folder in the game folder. Every open file is closed when the server stops,
+ * or Windows could not delete the world while the game runs.
  *
  * <p>Every line begins with a compact timestamp produced by {@link #ts}:
  * <pre>
@@ -32,7 +61,7 @@ import javax.annotation.Nullable;
  * <p>The file is opened on the first line written; nothing is written while
  * {@link #enabled} is off or for a quiet villager (the stress test crowd).
  * All public methods are null-safe: if the file could not be opened, calls
- * are silently ignored.
+ * are silently ignored. Server thread only, except the trim and cleanup jobs.
  */
 public final class VillagerDiary {
 
@@ -40,6 +69,26 @@ public final class VillagerDiary {
     private static final DateTimeFormatter SESSION_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final int FLUSH_EVERY = 30; // lines between auto-flushes
+
+    /** A diary past this many bytes loses its oldest lines. */
+    static final long MAX_BYTES = 1_000_000L;
+    /** What a trim keeps: room for days of lines before the next trim. */
+    static final long KEEP_BYTES = 750_000L;
+    /** A diary nobody wrote to for this long is deleted when a world starts. */
+    private static final Duration UNUSED_FOR = Duration.ofDays(14);
+    /** Lines held in memory while a trim runs; past this the oldest waiting ones are dropped. */
+    private static final int MAX_WAITING = 4_000;
+    /** Where diaries were written before 12-04: the game folder, every world mixed. */
+    private static final String OLD_FOLDER = "villager-diaries";
+
+    /** One background thread for every trim and cleanup, so two never touch the same file at once. */
+    private static final ExecutorService FILES = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "TownTopia diary files");
+        thread.setDaemon(true);
+        return thread;
+    });
+    /** Diaries holding a file (or a trim) now: closed together when the server stops. */
+    private static final Set<VillagerDiary> OPEN = ConcurrentHashMap.newKeySet();
 
     /**
      * Diaries on for everyone ({@code /villager diary on|off}, not saved; on after a restart).
@@ -51,9 +100,17 @@ public final class VillagerDiary {
     /** True while this villager writes nothing (the stress test crowd); asked on each line. */
     private final BooleanSupplier quiet;
     @Nullable private PrintWriter out;
-    /** The file was tried (opened or failed): it is never tried twice. */
+    @Nullable private Path file;
+    /** The file was tried (opened or failed): it is not tried again until {@link #close}. */
     private boolean opened;
+    private boolean sessionHeaderWritten;
+    /** The file's size as far as this diary knows: its size when opened plus what it wrote (about). */
+    private long bytes;
     private int linesSinceFlush = 0;
+    /** The trim under way on {@link #FILES}, or null. The writer is closed while it runs. */
+    @Nullable private Future<?> trimming;
+    /** Lines written while a trim runs, written out when it is done. */
+    private final ArrayDeque<String> waiting = new ArrayDeque<>();
 
     public VillagerDiary(UUID npcId) {
         this(npcId, () -> false);
@@ -68,27 +125,57 @@ public final class VillagerDiary {
         this.quiet = quiet;
     }
 
+    /** Runs {@code task} on the diary file thread (the diary book uses it too, 12-04). */
+    static void onFileThread(Runnable task) {
+        FILES.submit(task);
+    }
+
+    /** This world's diary folder, or null while no server runs. */
+    @Nullable
+    public static Path folder() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server == null ? null : folder(server);
+    }
+
+    private static Path folder(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve(LegacyModId.SAVE_PREFIX).resolve("diaries");
+    }
+
     private void open() {
+        Path dir = folder();
+        if (dir == null) return; // no world yet: tried again on the next line
         opened = true;
-        Path dir  = Path.of("villager-diaries");
+        OPEN.add(this);
         try {
             Files.createDirectories(dir);
-            Path file = dir.resolve(npcId.toString().substring(0, 8) + ".log");
-            PrintWriter w = new PrintWriter(new BufferedWriter(Files.newBufferedWriter(
-                    file, StandardOpenOption.CREATE, StandardOpenOption.APPEND)));
-            w.println();
-            w.println("══════════════════════════════════════════════════════════════");
-            w.printf ("  SESSION  %s%n", LocalDateTime.now().format(SESSION_FMT));
-            w.println("══════════════════════════════════════════════════════════════");
-            out = w;
+            file = dir.resolve(npcId.toString().substring(0, 8) + ".log");
+            bytes = Files.exists(file) ? Files.size(file) : 0L;
+            // A diary from before the cap, or one that grew while closed: trimmed before any new line.
+            if (bytes > MAX_BYTES) startTrim();
+            else openWriter();
         } catch (IOException e) {
             LOGGER.warn("[VillagerDiary] Could not open diary for {}: {}", npcId, e.getMessage());
+            out = null;
+            file = null;
+            return;
         }
+        if (!sessionHeaderWritten) {
+            sessionHeaderWritten = true;
+            write("");
+            write("══════════════════════════════════════════════════════════════");
+            write(String.format("  SESSION  %s", LocalDateTime.now().format(SESSION_FMT)));
+            write("══════════════════════════════════════════════════════════════");
+        }
+    }
+
+    private void openWriter() throws IOException {
+        out = new PrintWriter(Files.newBufferedWriter(file, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND));
     }
 
     /** Whether a line written now would land in the file: callers building a costly line may ask first. */
     public boolean writes() {
-        return enabled && !quiet.getAsBoolean() && (out != null || !opened);
+        return enabled && !quiet.getAsBoolean() && (!opened || out != null || trimming != null);
     }
 
     // =========================================================================
@@ -99,9 +186,86 @@ public final class VillagerDiary {
     public void log(String line) {
         if (!enabled || quiet.getAsBoolean()) return;
         if (!opened) open();
+        if (!opened) return;
+        write(line);
+    }
+
+    private void write(String line) {
+        if (trimming != null && !finishTrimIfDone()) {
+            if (waiting.size() >= MAX_WAITING) waiting.pollFirst();
+            waiting.addLast(line);
+            return;
+        }
         if (out == null) return;
         out.println(line);
+        // Characters, not bytes: close enough for a cap, and no copy of every line.
+        bytes += line.length() + 1;
         if (++linesSinceFlush >= FLUSH_EVERY) { linesSinceFlush = 0; out.flush(); }
+        if (bytes > MAX_BYTES) startTrim();
+    }
+
+    /** Closes the writer and hands the file to the background thread to lose its oldest lines. */
+    private void startTrim() {
+        if (file == null || trimming != null) return;
+        if (out != null) {
+            out.flush();
+            out.close();
+            out = null;
+        }
+        Path target = file;
+        trimming = FILES.submit(() -> trim(target));
+    }
+
+    /** True when no trim is running any more; the writer is open again and the waiting lines written. */
+    private boolean finishTrimIfDone() {
+        if (trimming == null) return true;
+        if (!trimming.isDone()) return false;
+        trimming = null;
+        try {
+            openWriter();
+            bytes = Files.size(file);
+        } catch (IOException e) {
+            LOGGER.warn("[VillagerDiary] Could not reopen diary for {}: {}", npcId, e.getMessage());
+            out = null;
+            waiting.clear();
+            return true;
+        }
+        while (!waiting.isEmpty()) {
+            String line = waiting.pollFirst();
+            out.println(line);
+            bytes += line.length() + 1;
+        }
+        out.flush();
+        linesSinceFlush = 0;
+        return true;
+    }
+
+    /**
+     * Cuts the oldest lines of {@code file} until about {@link #KEEP_BYTES} is
+     * left, at a line break, with a line at the top saying so. Written to a
+     * side file and moved over the diary, so a failure leaves the diary whole.
+     */
+    static void trim(Path file) {
+        try {
+            byte[] all = Files.readAllBytes(file);
+            if (all.length <= MAX_BYTES) return;
+            int start = (int) (all.length - KEEP_BYTES);
+            while (start < all.length && all[start - 1] != '\n') start++;
+            byte[] note = String.format("... older lines removed %s (diaries keep about the last %d KB) ...%n",
+                    LocalDateTime.now().format(SESSION_FMT), KEEP_BYTES / 1000).getBytes(StandardCharsets.UTF_8);
+            Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+            try (OutputStream o = Files.newOutputStream(temp)) {
+                o.write(note);
+                o.write(all, start, all.length - start);
+            }
+            try {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[VillagerDiary] Could not trim {}: {}", file.getFileName(), e.getMessage());
+        }
     }
 
     /** {@code /villager diary [on|off]}: diaries for every villager, until the game restarts. */
@@ -121,19 +285,154 @@ public final class VillagerDiary {
 
     private static int diaryReport(net.minecraft.commands.CommandSourceStack source) {
         String text = enabled
-                ? "Villager diaries on: villager-diaries/<id>.log in the game folder (stress test crowd excepted)."
+                ? "Villager diaries on: <world>/" + LegacyModId.SAVE_PREFIX
+                        + "/diaries/<id>.log, about 1 MB each at most (stress test crowd excepted)."
                 : "Villager diaries off until /villager diary on or a restart.";
         source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), false);
         return 1;
     }
 
-    /** Force-flush the write buffer. */
+    /** Force-flush the write buffer; also picks up a finished trim. */
     public void flush() {
+        if (trimming != null) finishTrimIfDone();
         if (out != null) out.flush();
     }
 
+    /**
+     * The villager screen's Logs tab (operators): flushes, then reads the last lines of the
+     * file on the diary thread (after any trim under way) and hands them to {@code done}
+     * there, oldest first, at most {@code maxLines} and about {@code maxChars} in all.
+     * Never reads on the game thread.
+     */
+    public void readTail(int maxLines, int maxChars, java.util.function.Consumer<List<String>> done) {
+        flush();
+        Path dir = folder();
+        if (dir == null) {
+            done.accept(List.of());
+            return;
+        }
+        Path target = dir.resolve(npcId.toString().substring(0, 8) + ".log");
+        FILES.submit(() -> done.accept(tail(target, maxLines, maxChars)));
+    }
+
+    static List<String> tail(Path file, int maxLines, int maxChars) {
+        if (!Files.exists(file)) return List.of();
+        try (java.nio.channels.SeekableByteChannel channel = Files.newByteChannel(file, StandardOpenOption.READ)) {
+            long size = channel.size();
+            // UTF-8 is at most 4 bytes a character; twice the characters covers the usual text.
+            long from = Math.max(0L, size - maxChars * 2L);
+            java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocate((int) (size - from));
+            channel.position(from);
+            while (bytes.hasRemaining() && channel.read(bytes) > 0) { }
+            String text = new String(bytes.array(), 0, bytes.position(), StandardCharsets.UTF_8);
+            java.util.ArrayList<String> lines = new java.util.ArrayList<>(List.of(text.split("\\R", -1)));
+            if (from > 0 && !lines.isEmpty()) lines.remove(0); // cut through the middle of a line
+            while (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) lines.remove(lines.size() - 1);
+            int start = Math.max(0, lines.size() - maxLines);
+            int chars = 0;
+            int end = lines.size();
+            for (int i = end - 1; i >= start; i--) {
+                chars += lines.get(i).length() + 1;
+                if (chars > maxChars) {
+                    start = i + 1;
+                    break;
+                }
+            }
+            return List.copyOf(lines.subList(start, end));
+        } catch (IOException | RuntimeException e) {
+            return List.of("(could not read the diary: " + e.getMessage() + ")");
+        }
+    }
+
+    /**
+     * Writes what is waiting and lets go of the file. The next line opens it
+     * again (with a new session header), in whatever world is running then.
+     */
     public void close() {
+        if (trimming != null) {
+            try {
+                trimming.get(5, TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+                // A stuck trim: its waiting lines are lost, the diary itself is left as it was.
+            }
+            finishTrimIfDone();
+            trimming = null;
+        }
         if (out != null) { out.flush(); out.close(); }
+        out = null;
+        file = null;
+        waiting.clear();
+        opened = false;
+        sessionHeaderWritten = false;
+        linesSinceFlush = 0;
+        OPEN.remove(this);
+    }
+
+    /** Server stopped: every diary lets go of its file, so the world folder can be moved or deleted. */
+    public static void closeAll() {
+        for (VillagerDiary diary : List.copyOf(OPEN)) diary.close();
+    }
+
+    /**
+     * World started: on the background thread, deletes this world's diaries nobody
+     * wrote to for {@link #UNUSED_FOR} (and side files a crash left), then the
+     * pre-12-04 {@code villager-diaries} folder in the game folder (its .log files only).
+     */
+    public static void onServerStarted(MinecraftServer server) {
+        Path dir = folder(server);
+        Path oldDir = Path.of(OLD_FOLDER);
+        FILES.execute(() -> {
+            deleteUnused(dir);
+            deleteOldFolder(oldDir);
+        });
+    }
+
+    private static void deleteUnused(Path dir) {
+        if (!Files.isDirectory(dir)) return;
+        FileTime cutoff = FileTime.from(Instant.now().minus(UNUSED_FOR));
+        int deleted = 0;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.{log,tmp}")) {
+            for (Path path : files) {
+                try {
+                    // Trims run on this same thread, so a .tmp here is a crash's leftover.
+                    boolean leftover = path.getFileName().toString().endsWith(".tmp");
+                    if (leftover || Files.getLastModifiedTime(path).compareTo(cutoff) < 0) {
+                        if (Files.deleteIfExists(path)) deleted++;
+                    }
+                } catch (IOException e) {
+                    LOGGER.debug("[VillagerDiary] Could not delete {}: {}", path.getFileName(), e.getMessage());
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[VillagerDiary] Could not clean up diaries: {}", e.getMessage());
+        }
+        if (deleted > 0) LOGGER.info("[VillagerDiary] Deleted {} diaries unused for {} days", deleted, UNUSED_FOR.toDays());
+    }
+
+    private static void deleteOldFolder(Path oldDir) {
+        if (!Files.isDirectory(oldDir)) return;
+        int deleted = 0;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(oldDir, "*.log")) {
+            for (Path path : files) {
+                try {
+                    if (Files.deleteIfExists(path)) deleted++;
+                } catch (IOException e) {
+                    LOGGER.debug("[VillagerDiary] Could not delete {}: {}", path.getFileName(), e.getMessage());
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[VillagerDiary] Could not clean up the old diary folder: {}", e.getMessage());
+            return;
+        }
+        try {
+            Files.deleteIfExists(oldDir); // only when nothing else was in it
+        } catch (DirectoryNotEmptyException ignored) {
+            // Something that is not ours is in there: left alone.
+        } catch (IOException e) {
+            LOGGER.debug("[VillagerDiary] Could not delete the old diary folder: {}", e.getMessage());
+        }
+        LOGGER.info("[VillagerDiary] Removed {} diaries from the old {} folder; diaries now live in each world",
+                deleted, OLD_FOLDER);
     }
 
     // =========================================================================

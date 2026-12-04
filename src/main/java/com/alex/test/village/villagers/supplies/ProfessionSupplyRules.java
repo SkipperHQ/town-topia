@@ -118,6 +118,9 @@ public final class ProfessionSupplyRules {
             // What these professions exist to bank: the tradesman sells surplus
             // for emeralds, the enchanter binds enchantments into books.
             case TRADESMAN -> stack.is(Items.EMERALD);
+            // Apples from the leaves it cuts: without this they counted as its own lunch, filled the
+            // 16 food it carries and never reached storage.
+            case LUMBERJACK -> stack.is(Items.APPLE);
             case ENCHANTER -> stack.is(Items.ENCHANTED_BOOK);
             case RANCHER -> stack.is(Items.MILK_BUCKET) || stack.is(Items.EGG)
                     || stack.is(net.minecraft.tags.ItemTags.WOOL) || stack.is(Items.LEATHER);

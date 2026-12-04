@@ -2123,8 +2123,28 @@ final class VillageBuildings {
                 if (isGateBase(level, candidate)) return candidate;
             }
         }
-        return null;
+        // A frame on a fence post rarely ends up exactly beside the gate: the
+        // post it hangs on is often the corner post, or the next one along. Take
+        // the nearest gate within two blocks before giving up.
+        BlockPos nearest = null;
+        int nearestDistance = Integer.MAX_VALUE;
+        for (int dx = -GATE_SEARCH_REACH; dx <= GATE_SEARCH_REACH; dx++) {
+            for (int dz = -GATE_SEARCH_REACH; dz <= GATE_SEARCH_REACH; dz++) {
+                for (int dy = 0; dy <= 3; dy++) {
+                    BlockPos candidate = supportBlock.offset(dx, -dy, dz);
+                    int distance = Math.abs(dx) + Math.abs(dz) + dy;
+                    if (distance < nearestDistance && isGateBase(level, candidate)) {
+                        nearest = candidate;
+                        nearestDistance = distance;
+                    }
+                }
+            }
+        }
+        return nearest;
     }
+
+    /** How far, in blocks along each horizontal axis, a token frame's support may be from its gate. */
+    private static final int GATE_SEARCH_REACH = 2;
 
     private static boolean isGateBase(Level level, BlockPos pos) {
         return level.getBlockState(pos).getBlock()

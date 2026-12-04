@@ -40,6 +40,13 @@ public final class LevelTreeView implements TreeView {
     public static final TagKey<Block> SOIL = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(DynamicVillages.MODID, "tree_soil"));
 
+    /**
+     * Blocks that grow on a tree without being part of it (bee nests): {@code tree_growths}. They never
+     * count as ground, so a branch resting on one still belongs to its tree. Modpacks add theirs.
+     */
+    public static final TagKey<Block> GROWTHS = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(DynamicVillages.MODID, "tree_growths"));
+
     /** One number per wood: logs that share a tree type's log set share the number. */
     private static final Map<Set<Block>, Integer> FAMILY_IDS = new ConcurrentHashMap<>();
     private static final Map<Integer, List<TreeTypeRegistry.TreeType>> FAMILY_TYPES = new ConcurrentHashMap<>();
@@ -123,6 +130,7 @@ public final class LevelTreeView implements TreeView {
             Kind kind = TreeStructure.isNaturalLeaf(state) ? Kind.NATURAL_LEAF : Kind.PLACED_LEAF;
             return new Cell(kind, BuiltInRegistries.BLOCK.getId(block), false, solid);
         }
+        if (state.is(GROWTHS)) return new Cell(Kind.OTHER, -1, false, false);
         if (state.is(BUILD_MARKS)) return new Cell(Kind.BUILT, -1, false, solid);
         return new Cell(solid ? Kind.GROUND : Kind.OTHER, -1, false, solid);
     }

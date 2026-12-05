@@ -232,6 +232,11 @@ public class DynamicVillages {
         modEventBus.addListener(ModPayloads::register);
         // ./gradlew runData: settings-screen text into en_us.json for translators.
         modEventBus.addListener(com.alex.test.datagen.SettingsLangData::gather);
+        // The One Probe's look-at lines. Jade and WTHIT find theirs on their own (TownTopiaJade, waila_plugins.json);
+        // The One Probe is asked through InterModComms, and only when it is installed, so its classes never load without it.
+        if (net.neoforged.fml.ModList.get().isLoaded("theoneprobe")) {
+            modEventBus.addListener(com.alex.test.compat.top.TownTopiaProbe::enqueue);
+        }
         NeoForge.EVENT_BUS.addListener(DynamicVillages::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(com.alex.test.village.building.StorageBuilding::onTagsUpdated);
         NeoForge.EVENT_BUS.addListener(com.alex.test.village.visitors.MerchantCatalog::onTagsUpdated);

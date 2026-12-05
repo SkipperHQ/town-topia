@@ -48,6 +48,10 @@ final class DiaryPage {
     private static final int ICON_ROOM = 10;
     /** A day's haul of one thing worth a line of its own (round 5). */
     private static final int GOOD_HAUL = 32;
+    /** Bigger book round 2: one row of the haul's item pictures; the bedtime thought's most lines. */
+    private static final int HAUL_ROW = 18, MAX_THOUGHT_LINES = 5;
+    /** Bigger book round 2: this frame's bottom for the right page's texts (above the haul and the thought). */
+    private int textBottom;
 
     /**
      * One entry on the left page: its words, its time, an item picture and extra hover lines (trouble). Rounds 11-12:
@@ -245,6 +249,11 @@ final class DiaryPage {
         // Right page.
         int rx = mid + 4 + MARGIN, rw = bx + bw - 3 - MARGIN - rx;
         int ry = top;
+        // Bigger book round 2: the texts get the lines the page has room for (never fewer than before), above the
+        // haul's first row and the bedtime thought, which keep their place at the bottom.
+        int pageBottom = by + bh - 9;
+        int thoughtLines = thought == null ? 0 : Math.min(MAX_THOUGHT_LINES, font.split(Component.literal(thought), rw).size());
+        textBottom = pageBottom - thoughtLines * LINE - (haul.isEmpty() ? 0 : 13 + HAUL_ROW);
         if (day == today) {
             List<Component> nowHover = new ArrayList<>();
             int cardTop = ry;
@@ -254,37 +263,41 @@ final class DiaryPage {
             String tonightLine = feel == null ? tonightWords() : null;
             if (tonightLine != null) {
                 ry = heading(graphics, Tr.s("screen.dynamicvillages.diary.tonight_head", "Tonight"), rx, ry, rw);
-                ry = text(graphics, tonightLine, rx, ry, rw, COL_INK, 3) + 4;
+                ry = text(graphics, tonightLine, rx, ry, rw, COL_INK, fit(ry, 3)) + 4;
             }
         } else {
             String summary = thatDay();
             if (!summary.isEmpty()) {
                 ry = heading(graphics, Tr.s("screen.dynamicvillages.diary.that_day_head", "That day"), rx, ry, rw);
-                ry = text(graphics, summary, rx, ry, rw, COL_INK, 4) + 4;
+                ry = text(graphics, summary, rx, ry, rw, COL_INK, fit(ry, 4)) + 4;
             }
         }
         if (!haul.isEmpty()) {
             ry = heading(graphics, Tr.s("screen.dynamicvillages.diary.haul_head", "The day's haul"), rx, ry, rw);
-            int ix = rx, shown = 0;
+            // Bigger book round 2: every item that fits, in as many rows as the page has above the thought (was 4).
+            int rowsLeft = Math.max(1, (pageBottom - thoughtLines * LINE - ry) / HAUL_ROW);
+            int ix = rx;
             for (Map.Entry<Item, Integer> e : haul.entrySet()) {
                 String count = "x" + e.getValue();
                 int cellWidth = 17 + font.width(count) + 4;
-                if (ix + cellWidth > rx + rw || shown >= 4) break;
+                if (ix > rx && ix + cellWidth > rx + rw) {
+                    if (--rowsLeft <= 0) break;
+                    ix = rx;
+                    ry += HAUL_ROW;
+                }
                 graphics.renderFakeItem(new ItemStack(e.getKey()), ix, ry - 2);
                 graphics.drawString(font, count, ix + 17, ry + 3, COL_GOOD, false);
                 if (inside(mouseX, mouseY, ix, ry - 2, ix + cellWidth, ry + 14)) {
                     hover = List.of(Component.literal(e.getKey().getDescription().getString() + " x" + e.getValue()));
                 }
                 ix += cellWidth;
-                shown++;
             }
-            ry += 18;
+            ry += HAUL_ROW;
         }
         if (thought != null) {
-            // Round 20: room for its sign-off after the thought.
-            int lines = Math.min(3, font.split(Component.literal(thought), rw).size());
-            int thoughtY = Math.max(ry, by + bh - 9 - lines * LINE);
-            text(graphics, thought, rx, thoughtY, rw, thoughtColour, 3);
+            // Round 20: room for its sign-off after the thought. Bigger book round 2: up to 5 lines (was 3).
+            int thoughtY = Math.max(ry, pageBottom - thoughtLines * LINE);
+            text(graphics, thought, rx, thoughtY, rw, thoughtColour, thoughtLines);
         }
 
         if (hover != null) graphics.renderComponentTooltip(font, hover, mouseX, mouseY);
@@ -312,8 +325,8 @@ final class DiaryPage {
                 textX += 18;
             }
             // Round 13: the title and the plain step only; its own words are on the left page already.
-            ry = text(graphics, title, textX, ry, rx + rw - textX, colour, 3);
-            if (trouble) ry = text(graphics, DiaryVoice.askFor(why), rx, ry, rw, COL_INK_SOFT, 4);
+            ry = text(graphics, title, textX, ry, rx + rw - textX, colour, fit(ry, 3));
+            if (trouble) ry = text(graphics, DiaryVoice.askFor(why), rx, ry, rw, COL_INK_SOFT, fit(ry, 4));
             hover.add(Component.literal(title));
             hover.addAll(WorkReasonText.fix(why, job));
             if (item != null) hover.add(WorkReasonText.needed(item));
@@ -325,7 +338,15 @@ final class DiaryPage {
             doing = note.isEmpty() ? Tr.s("screen.dynamicvillages.villager.all_well", "All is well")
                     : lineEnd >= 0 ? note.substring(0, lineEnd) : note;
         }
-        return text(graphics, doing, rx, ry, rw, COL_INK, 2);
+        return text(graphics, doing, rx, ry, rw, COL_INK, fit(ry, 2));
+    }
+
+    /**
+     * Bigger book round 2: lines a right-page text may use from {@code y}: what is left above {@link #textBottom},
+     * never fewer than {@code atLeast} (the old limits, so a small book reads as before).
+     */
+    private int fit(int y, int atLeast) {
+        return Math.max(atLeast, (textBottom - y) / LINE);
     }
 
     /** What the villager is doing, from the activity its body shows the client; null when unknown. */

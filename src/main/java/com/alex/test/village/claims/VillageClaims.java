@@ -182,7 +182,7 @@ public final class VillageClaims {
     /** One switch of the rights grid (round 9). Owner and Hostile are fixed; no change still counts as saved. */
     public static PeopleReply setRight(ServerPlayer owner, VillageManager village, ClaimRank rank, ClaimLock.Act act,
                                        boolean on) {
-        if (!ClaimRights.switchable(rank)) return PeopleReply.RIGHT_FIXED;
+        if (!ClaimRights.switchable(rank, act)) return PeopleReply.RIGHT_FIXED;
         if (village.claim().setRight(rank, act, on)) {
             changed(owner, village, (on ? "let " : "stopped ") + rank.saveName() + " " + act.name().toLowerCase(java.util.Locale.ROOT));
         }

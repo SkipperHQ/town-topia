@@ -126,7 +126,12 @@ public final class ClaimLock {
         /** Hurting a villager, the Mayor or a golem: only the Owner (round 8). */
         HARM_RESIDENT(false),
         /** Hurting, leading, shearing, milking, feeding or riding an animal of a Ranch pen: Friend and up (round 8). */
-        PEN_ANIMAL(false);
+        PEN_ANIMAL(false),
+        /**
+         * Opening and teleporting to the waystones on the village's land (Waystones installed): Officer and up
+         * always, Friend by default, Visitor when the owner allows it. Checked by the server only.
+         */
+        WAYSTONE(false);
 
         private final boolean land;
 
@@ -215,7 +220,13 @@ public final class ClaimLock {
         VillageManagerRegistry registry = VillageManagerRegistry.get(serverLevel.getServer());
         if (!registry.claimsEnabled() || bypass.contains(serverPlayer.getUUID())) return null;
         VillageManager village = ownedLandAt(registry, serverLevel, pos);
-        if (village == null || village.claim().allows(serverPlayer.getUUID(), act)) return null;
+        if (village == null) return null;
+        if (act == Act.USE) {
+            // A waystone (Waystones installed) follows the waystone rules instead of the village's Use permission.
+            Boolean waystone = com.alex.test.compat.waystones.WaystonesCompat.mayUse(serverPlayer, serverLevel, pos, village);
+            if (waystone != null) return waystone ? null : village;
+        }
+        if (village.claim().allows(serverPlayer.getUUID(), act)) return null;
         return village;
     }
 

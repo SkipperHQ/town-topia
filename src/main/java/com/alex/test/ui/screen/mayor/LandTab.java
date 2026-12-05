@@ -693,7 +693,7 @@ final class LandTab extends MayorPart {
                 boolean on = rights.allows(rank, act);
                 boolean over = inside(mouseX, mouseY, cx, ry, cellW, h);
                 drawCell(graphics, cx, ry + inset, cellW, h - inset * 2, on,
-                        manages && ClaimRights.switchable(rank), over && !waiting);
+                        manages && ClaimRights.switchable(rank, act), over && !waiting);
                 if (over) screen.setDeferredTooltip(tooltipLines(linesOf(cellTip(rank, act, on, manages))));
             }
         }
@@ -1050,6 +1050,7 @@ final class LandTab extends MayorPart {
             case LOOK -> Tr.s("screen.dynamicvillages.mayor.land.right.look", "Look at windows");
             case MANAGE -> Tr.s("screen.dynamicvillages.mayor.land.right.manage", "Run the village");
             case HARM_RESIDENT -> Tr.s("screen.dynamicvillages.mayor.land.right.harm_resident", "Hurt villagers");
+            case WAYSTONE -> Tr.s("screen.dynamicvillages.mayor.land.right.waystone", "Use waystones");
         };
     }
 
@@ -1072,6 +1073,8 @@ final class LandTab extends MayorPart {
                     "The Mayor's Settings, village rules and raids,\nhow each villager works, room settings\nand who sleeps where.");
             case HARM_RESIDENT -> Tr.s("screen.dynamicvillages.mayor.land.right.harm_resident_tip",
                     "Hurt this village's villagers,\nits Mayor and its golems.");
+            case WAYSTONE -> Tr.s("screen.dynamicvillages.mayor.land.right.waystone_tip",
+                    "Open the waystones on this village's land\nand teleport to them, even without\nChests and blocks. Officers always can.");
         };
     }
 
@@ -1082,6 +1085,9 @@ final class LandTab extends MayorPart {
         }
         if (rank == ClaimRank.HOSTILE) {
             return Tr.s("screen.dynamicvillages.mayor.land.right.hostile_cell", "Hostile players may never do this.");
+        }
+        if (!ClaimRights.switchable(rank, act)) {
+            return Tr.s("screen.dynamicvillages.mayor.land.right.fixed_cell", "%s may always do this.", rankPlural(rank));
         }
         String said = on
                 ? Tr.s("screen.dynamicvillages.mayor.land.right.allowed", "%s may do this:\n%s.", rankPlural(rank), actLabel(act))
@@ -1225,7 +1231,7 @@ final class LandTab extends MayorPart {
         ClaimLock.Act act = ClaimRights.ROWS.get(row);
         for (int column = 0; column < GRID_RANKS.size(); column++) {
             ClaimRank rank = GRID_RANKS.get(column);
-            if (!ClaimRights.switchable(rank)
+            if (!ClaimRights.switchable(rank, act)
                     || !inside(mouseX, mouseY, gridCellX(x, column), rowsY + row * step, gridCellW(), step - 2)) continue;
             waiting = true;
             waitingSince = ticks;

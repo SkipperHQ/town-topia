@@ -26,6 +26,14 @@ repositories {
             includeGroup("software.bernie.geckolib")
         }
     }
+    // Waystones and Balm, for the optional Waystones support (compile only, never bundled or required)
+    maven {
+        name = 'Modrinth'
+        url 'https://api.modrinth.com/maven'
+        content {
+            includeGroup("maven.modrinth")
+        }
+    }
 }
 
 base {
@@ -246,6 +254,9 @@ dependencies {
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
 
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.8.4"
+    // Optional: a waystone for each village when Waystones is installed (com.alex.test.compat.waystones)
+    compileOnly "maven.modrinth:waystones:21.1.46+neoforge-1.21.1"
+    compileOnly "maven.modrinth:balm:21.0.67+neoforge-1.21.1"
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"

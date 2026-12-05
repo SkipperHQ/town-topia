@@ -215,7 +215,13 @@ public final class ClaimLock {
         VillageManagerRegistry registry = VillageManagerRegistry.get(serverLevel.getServer());
         if (!registry.claimsEnabled() || bypass.contains(serverPlayer.getUUID())) return null;
         VillageManager village = ownedLandAt(registry, serverLevel, pos);
-        if (village == null || village.claim().allows(serverPlayer.getUUID(), act)) return null;
+        if (village == null) return null;
+        if (act == Act.USE) {
+            // A waystone (Waystones installed) follows the waystone rules instead of the village's Use permission.
+            Boolean waystone = com.alex.test.compat.waystones.WaystonesCompat.mayUse(serverPlayer, serverLevel, pos, village);
+            if (waystone != null) return waystone ? null : village;
+        }
+        if (village.claim().allows(serverPlayer.getUUID(), act)) return null;
         return village;
     }
 

@@ -299,6 +299,9 @@ public class DynamicVillages {
         // Far villagers stay awake: switches and state reset with the server (FarAwake).
         NeoForge.EVENT_BUS.register(com.alex.test.village.farawake.FarAwake.Events.class);
 
+        // A waystone for each village, only when Waystones is installed.
+        com.alex.test.compat.waystones.WaystonesCompat.init();
+
         LegacyModId.copyOldConfig(ModConfig.Type.COMMON); // settings from before the TownTopia rename
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
@@ -343,5 +346,6 @@ public class DynamicVillages {
         TestCommands.register(event.getDispatcher());
         com.alex.test.village.villagers.teacher.SchoolCommands.register(event.getDispatcher());
         com.alex.test.command.VillageNameCommands.register(event.getDispatcher());
+        com.alex.test.compat.waystones.WaystonesCompat.registerCommands(event.getDispatcher());
     }
 }

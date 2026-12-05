@@ -39,3 +39,11 @@ config="${mod_id}.geckolib.mixins.json"
     versionRange="[4.8,5)"
     ordering="AFTER"
     side="BOTH"
+
+# Waystones (optional): each village gets a waystone (com.alex.test.compat.waystones)
+[[dependencies.${mod_id}]]
+    modId="waystones"
+    type="optional"
+    versionRange="[21.1.46,)"
+    ordering="NONE"
+    side="BOTH"

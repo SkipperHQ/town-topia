@@ -85,7 +85,48 @@ public final class Config {
                             "so walking along its border does not repeat it.")
                     .defineInRange("villageWelcomeRepeatSeconds", 30, 0, 600);
 
+    private static final ModConfigSpec.BooleanValue VILLAGE_WAYSTONES =
+            BUILDER
+                    .comment(
+                            "Only with the Waystones mod installed. Once a village's Town Hall is built, a waystone",
+                            "named after the village is placed next to its bell and unlocked for the owner, officers",
+                            "and friends. A broken one is not put back: the next waystone the owner, an officer or a",
+                            "friend places on the village's land becomes the village's instead (anyone else's is never",
+                            "touched). Its placer is told, and can give it back (sneak-right-click it, or /village waystone).")
+                    .define("villageWaystones", true);
+
+    private static final ModConfigSpec.BooleanValue WAYSTONES_FOR_EVERYONE =
+            BUILDER
+                    .comment(
+                            "Only with the Waystones mod installed. Anyone a village has not marked Hostile may open,",
+                            "unlock and teleport to the waystones on its land, whatever the village's Use permission",
+                            "says. Turned off, the village's Use permission decides. Breaking them stays protected.")
+                    .define("waystonesForEveryone", true);
+
+    private static final ModConfigSpec.BooleanValue WAYSTONE_SHOWS_OWNER =
+            BUILDER
+                    .comment(
+                            "Only with the Waystones mod installed. A village's waystone shows the village owner's",
+                            "name after the village's name: \"Village of Everton (Alex)\". Nothing is added for a",
+                            "village nobody owns.")
+                    .define("waystoneShowsOwner", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Whether villages get a waystone (Waystones installed). */
+    public static boolean villageWaystones() {
+        return !SPEC.isLoaded() || VILLAGE_WAYSTONES.getAsBoolean();
+    }
+
+    /** Whether everyone but a village's Hostile players may use the waystones on its land. */
+    public static boolean waystonesForEveryone() {
+        return !SPEC.isLoaded() || WAYSTONES_FOR_EVERYONE.getAsBoolean();
+    }
+
+    /** Whether a village's waystone shows its owner's name after the village's name. */
+    public static boolean waystoneShowsOwner() {
+        return !SPEC.isLoaded() || WAYSTONE_SHOWS_OWNER.getAsBoolean();
+    }
 
     /** Whether players see a village's name when they walk in. */
     public static boolean villageWelcome() {

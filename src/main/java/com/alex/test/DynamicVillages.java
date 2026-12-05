@@ -276,6 +276,8 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.names.VillageWelcome.class);
         NeoForge.EVENT_BUS.register(com.alex.test.command.ConsoleChatRelay.class);
         NeoForge.EVENT_BUS.register(com.alex.test.command.SpawnedVillagers.class);
+        // Villages on players' map mods (Diorama, Xaero's, JourneyMap); each map mod is optional.
+        NeoForge.EVENT_BUS.register(com.alex.test.compat.maps.MapEvents.class);
         // Automated-testing kit: /vtest commands plus the behaviour timeline sampler.
         NeoForge.EVENT_BUS.register(BehaviorWatcher.class);
         // Headless-only crop random ticks — vanilla skips them with no player online.

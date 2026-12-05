@@ -58,6 +58,8 @@ public class DynamicVillagesClient {
         NeoForge.EVENT_BUS.register(com.alex.test.client.ClaimLandClient.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.JoinTips.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.ClientVillageNames.class);
+        // Hands the villages the server sent on to whichever map mods are installed.
+        NeoForge.EVENT_BUS.register(com.alex.test.compat.maps.client.ClientMaps.class);
     }
 
     @SubscribeEvent

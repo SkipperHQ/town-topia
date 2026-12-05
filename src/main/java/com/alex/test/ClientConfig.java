@@ -108,7 +108,74 @@ public final class ClientConfig {
                             "Only you see it. Also set in the Mayor window: Settings > Performance > This computer.")
                     .define("showVillageBorder", true);
 
+    private static final ModConfigSpec.BooleanValue MAP_DIORAMA, MAP_XAERO, MAP_JOURNEYMAP, MAP_VILLAGE_ICONS, MAP_NAMED_WAYPOINTS,
+            MAP_VILLAGE_BORDERS, MAP_BUILDING_ICONS, MAP_SERVER_MARKERS, MAP_RAID_PINS, MAP_STARVING_PINS, MAP_LOCATE_PINS,
+            MAP_HOVER_INFO, MAP_JOURNEYMAP_JOB_ICONS;
+    private static final ModConfigSpec.IntValue MAP_PIN_SECONDS;
+
+    static {
+        BUILDER.comment("Villages on your map mods. Each one is only used when that map mod is installed.").push("maps");
+        MAP_DIORAMA = BUILDER.comment("Show villages on Diorama's map and minimap.").define("diorama", true);
+        MAP_XAERO = BUILDER.comment("Show villages on Xaero's Minimap and Xaero's World Map.").define("xaero", true);
+        MAP_JOURNEYMAP = BUILDER.comment("Show villages on JourneyMap.").define("journeyMap", true);
+        MAP_VILLAGE_ICONS = BUILDER
+                .comment("A bell on the map at each village (your villages always, others once you have walked into them).",
+                        "Hover it for the owner and how the village is doing. On Xaero's maps it is a waypoint instead.")
+                .define("villageIcons", true);
+        MAP_NAMED_WAYPOINTS = BUILDER
+                .comment("Also add named waypoints for villages (Diorama's \"TownTopia Villages\" folder, a JourneyMap group),",
+                        "coloured by your rank: green owner, aqua officer, blue friend, yellow visitor, red hostile.")
+                .define("namedVillageWaypoints", false);
+        MAP_VILLAGE_BORDERS = BUILDER
+                .comment("Each village's land drawn as an outline; hover inside it for the village's stats.",
+                        "Also shown on the Diorama Claims add-on's claim map.")
+                .define("villageBorders", true);
+        MAP_BUILDING_ICONS = BUILDER
+                .comment("An icon for each building of villages you belong to. Hover it to see who lives and works there.")
+                .define("buildingIcons", true);
+        MAP_SERVER_MARKERS = BUILDER.comment("Map markers the server adds (its hub, shops or plots), with hover text.")
+                .define("serverMarkers", true);
+        MAP_RAID_PINS = BUILDER.comment("A pin for a while on a village being raided.").define("showRaidPins", true);
+        MAP_STARVING_PINS = BUILDER
+                .comment("A \"Starving Villager\" waypoint on each starving villager of your villages, gone once they have eaten.")
+                .define("showStarvingPins", true);
+        MAP_LOCATE_PINS = BUILDER.comment("A pin for a while on a villager found with the Mayor's \"Locate villager\" button.")
+                .define("showLocatePins", true);
+        MAP_HOVER_INFO = BUILDER
+                .comment("A villager's name, job and what they are doing when you hover their map icon (Diorama, JourneyMap).")
+                .define("villagerHoverInfo", true);
+        MAP_JOURNEYMAP_JOB_ICONS = BUILDER
+                .comment("Job icons for villagers on JourneyMap. Diorama and Xaero's take theirs from icon files a resource pack can change.")
+                .define("journeyMapJobIcons", true);
+        MAP_PIN_SECONDS = BUILDER.comment("How long raid and locate pins stay, in seconds.").defineInRange("pinSeconds", 120, 10, 3600);
+        BUILDER.pop();
+    }
+
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** A map setting; its default until the config has loaded. */
+    private static boolean map(ModConfigSpec.BooleanValue value) {
+        return SPEC.isLoaded() ? value.get() : value.getDefault();
+    }
+
+    public static boolean mapDiorama() { return map(MAP_DIORAMA); }
+    public static boolean mapXaero() { return map(MAP_XAERO); }
+    public static boolean mapJourneyMap() { return map(MAP_JOURNEYMAP); }
+    public static boolean mapVillageIcons() { return map(MAP_VILLAGE_ICONS); }
+    public static boolean mapNamedWaypoints() { return map(MAP_NAMED_WAYPOINTS); }
+    public static boolean mapVillageBorders() { return map(MAP_VILLAGE_BORDERS); }
+    public static boolean mapBuildingIcons() { return map(MAP_BUILDING_ICONS); }
+    public static boolean mapServerMarkers() { return map(MAP_SERVER_MARKERS); }
+    public static boolean mapRaidPins() { return map(MAP_RAID_PINS); }
+    public static boolean mapStarvingPins() { return map(MAP_STARVING_PINS); }
+    public static boolean mapLocatePins() { return map(MAP_LOCATE_PINS); }
+    public static boolean mapHoverInfo() { return map(MAP_HOVER_INFO); }
+    public static boolean mapJourneyMapJobIcons() { return map(MAP_JOURNEYMAP_JOB_ICONS); }
+
+    /** How long raid and locate pins stay, in seconds. */
+    public static int mapPinSeconds() {
+        return SPEC.isLoaded() ? Math.clamp(MAP_PIN_SECONDS.getAsInt(), 10, 3600) : 120;
+    }
 
     /** Whether this player sees village welcome and leaving lines; on until the config has loaded. */
     public static boolean showVillageWelcome() {

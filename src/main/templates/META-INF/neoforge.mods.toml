@@ -16,6 +16,10 @@ config="${mod_id}.mixins.json"
 [[mixins]]
 config="${mod_id}.geckolib.mixins.json"
 
+# Map mod mixins (Diorama, its Claims add-on, Xaero's Minimap and World Map): optional, and each one only applies when its map mod is installed.
+[[mixins]]
+config="${mod_id}.maps.mixins.json"
+
 # NeoForge dependency
 [[dependencies.${mod_id}]]
     modId="neoforge"
@@ -39,3 +43,40 @@ config="${mod_id}.geckolib.mixins.json"
     versionRange="[4.8,5)"
     ordering="AFTER"
     side="BOTH"
+
+# Map mods: all optional. Villages, borders, pins and job icons show on whichever ones are installed.
+[[dependencies.${mod_id}]]
+    modId="diorama"
+    type="optional"
+    versionRange="[0.9.0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="dioaddons_claims"
+    type="optional"
+    versionRange="[0.3.0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="xaerominimap"
+    type="optional"
+    versionRange="[26.6.0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="xaeroworldmap"
+    type="optional"
+    versionRange="[1.47.0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+# JourneyMap's version is "1.21.1-6.0.9", so the range includes the "1.21.1-" prefix.
+[[dependencies.${mod_id}]]
+    modId="journeymap"
+    type="optional"
+    versionRange="[1.21.1-6.0.9,)"
+    ordering="NONE"
+    side="CLIENT"

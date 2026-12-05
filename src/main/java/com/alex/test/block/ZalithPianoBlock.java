@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -16,7 +15,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -28,7 +26,6 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -38,7 +35,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * ZalithYT's upright piano, two blocks wide and two tall. Each of the four parts draws its own
+ * The upright piano, two blocks wide and two tall: first made for ZalithYT and only his, anyone's
+ * since 12-05 (the ids still say zalith, so pianos in old worlds stay). Each of the four parts draws its own
  * quarter of the model (tools/art/ZalithPiano.java); drawn whole from one part, the game's soft
  * shadows went black on everything past that block (10-24). The parts carry their slice of the
  * shape and break together. Only the bottom right part (as seen from the keys) drops the item,
@@ -118,15 +116,17 @@ public class ZalithPianoBlock extends HorizontalDirectionalBlock {
     }
 
     /**
-     * The clicked spot becomes the bottom right part; the piano reaches up and to the placer's left.
-     * Only an owner places it ({@link PianoLock}); for anyone else, or no player, nothing appears.
+     * The piano or its bench, any wood. Both are several blocks placed as one, and the Builder places one block
+     * at a time: it copies them as air and never builds or clears one (BuildingCopier, BuildSite,
+     * BlueprintMaterials). Mod code that places or breaks blocks without a player should skip them the same way.
      */
+    public static boolean isPianoOrBench(BlockState state) {
+        return state.getBlock() instanceof ZalithPianoBlock || state.getBlock() instanceof ZalithPianoBenchBlock;
+    }
+
+    /** The clicked spot becomes the bottom right part; the piano reaches up and to the placer's left. */
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        if (!PianoLock.isOwner(context.getPlayer())) {
-            PianoLock.refusePlace(context.getPlayer());
-            return null;
-        }
         Direction facing = context.getHorizontalDirection().getOpposite();
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
@@ -211,21 +211,10 @@ public class ZalithPianoBlock extends HorizontalDirectionalBlock {
         return false;
     }
 
-    /** Middle click copies it for owners only; anyone else gets nothing, even in creative. */
-    @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-        return PianoLock.isOwner(player) ? super.getCloneItemStack(state, target, level, pos, player) : ItemStack.EMPTY;
-    }
-
-    /** The Wither, the dragon and any other block breaking mob leave it alone. */
-    @Override
-    public boolean canEntityDestroy(BlockState state, BlockGetter level, BlockPos pos, Entity entity) {
-        return false;
-    }
-
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("block.towntopia.zalith_piano.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("block.towntopia.zalith_piano.tooltip.hidden").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("block.towntopia.zalith_piano.tooltip.bench").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("block.towntopia.zalith_piano.tooltip.credit").withStyle(ChatFormatting.GRAY));
     }
 }

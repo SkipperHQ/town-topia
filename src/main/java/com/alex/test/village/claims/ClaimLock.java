@@ -106,7 +106,7 @@ import java.util.UUID;
  * Who may do what: the village's own grid ({@link ClaimRights}, round 9, asked through {@link VillageClaim#allows}).
  * Machines (other mods' fake players) and operators with {@code /villager claim bypass} pass.
  *
- * <p>As {@code PianoLock}: refused on both sides, so a game never shows cracks, a ghost block or a door that
+ * <p>Refused on both sides, so a game never shows cracks, a ghost block or a door that
  * flicks open, and only the server says why (a refused click still reaches it). Each game knows the squares
  * where its own player is refused something, with what they are refused there ({@link ClaimLandPayload}); the server
  * re-sends them when claims change, and checks every 5 s anyway.

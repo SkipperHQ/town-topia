@@ -274,7 +274,6 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.raid.warlord.WarlordShowcase.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.mage.behavior.MageLights.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.tradesman.SellBoxEvents.class);
-        NeoForge.EVENT_BUS.register(com.alex.test.block.PianoLock.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.ClaimLock.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.LandGuard.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.HostileWatch.class);
@@ -350,7 +349,6 @@ public class DynamicVillages {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         VillagerCommands.register(event.getDispatcher());
-        com.alex.test.command.PianoOwnerCommand.register(event.getDispatcher()); // development runs only
         TestCommands.register(event.getDispatcher());
         com.alex.test.village.villagers.teacher.SchoolCommands.register(event.getDispatcher());
         com.alex.test.command.VillageNameCommands.register(event.getDispatcher());

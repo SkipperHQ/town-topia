@@ -54,7 +54,7 @@ public final class ModBlocks {
                             .explosionResistance(1200.0F)
                             .pushReaction(PushReaction.BLOCK)));
 
-    /** ZalithYT's piano (oak): decoration, 2x2, each part draws its own quarter. */
+    /** The piano (oak; first made for ZalithYT, hence the id): decoration, 2x2, each part draws its own quarter. */
     public static final DeferredHolder<Block, ZalithPianoBlock> ZALITH_PIANO =
             BLOCKS.register("zalith_piano", () -> new ZalithPianoBlock(pianoProperties(2.5F)));
 
@@ -78,12 +78,14 @@ public final class ModBlocks {
         return FIREPROOF_CHAIR_WOODS.contains(wood) ? properties : properties.ignitedByLava();
     }
 
-    /** Every wood the same; no wood burns (the lock keeps the piano whole, PianoLock). */
+    /**
+     * Every wood the same; no wood burns. Blasts, the Wither and the dragon break it like a chair since 12-05 (it was
+     * blast proof while only its owners had it; anyone can craft it now, so that would be a free bunker wall).
+     */
     private static BlockBehaviour.Properties pianoProperties(float strength) {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.WOOD)
                 .strength(strength)
-                .explosionResistance(3600000.0F)   // like bedrock: the lock (PianoLock) also keeps blasts off
                 .sound(SoundType.WOOD)
                 .noOcclusion()
                 .forceSolidOn()                    // the bench is too low to count as solid: water and lava would wash it away

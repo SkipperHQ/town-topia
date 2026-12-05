@@ -1,6 +1,5 @@
 package com.alex.test;
 
-import com.alex.test.block.PianoLock;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -28,8 +27,6 @@ public final class ModCreativeModeTabs {
                             .filter(item -> item != ModItems.SMITH_TONGS && item != ModItems.SMITH_BAR)
                             // So are the Cook's spoon and knife, in the Cook's.
                             .filter(item -> item != ModItems.COOK_SPOON && item != ModItems.COOK_KNIFE)
-                            // ZalithYT's Piano: in its owners' tabs only, and so in their search only.
-                            .filter(item -> PianoLock.isClientOwner() || !PianoLock.isPianoItem(new ItemStack(item.get())))
                             .forEach(item -> output.accept(item.get())))
                     .build());
 

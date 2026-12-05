@@ -11,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -21,7 +20,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -33,7 +31,6 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -45,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The bench for ZalithYT's Piano, two blocks wide. Placed from the same spot as the piano it lines up with the
+ * The piano's bench ({@link ZalithPianoBlock}), two blocks wide. Placed from the same spot as the piano it lines up with the
  * piano's two columns, and both get the same FACING (toward the placer). Each part draws its own half
  * (tools/art/ZalithPiano.java); only the right part (as seen by the placer) drops the item.
  *
@@ -105,13 +102,9 @@ public class ZalithPianoBenchBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, SIDE);
     }
 
-    /** The clicked spot becomes the right part; the bench reaches to the placer's left, like the piano. Owners only. */
+    /** The clicked spot becomes the right part; the bench reaches to the placer's left, like the piano. */
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        if (!PianoLock.isOwner(context.getPlayer())) {
-            PianoLock.refusePlace(context.getPlayer());
-            return null;
-        }
         Direction facing = context.getHorizontalDirection().getOpposite();
         BlockPos left = context.getClickedPos().relative(facing.getClockWise());
         Level level = context.getLevel();
@@ -180,18 +173,6 @@ public class ZalithPianoBenchBlock extends HorizontalDirectionalBlock {
         return false;
     }
 
-    /** Middle click copies it for owners only; anyone else gets nothing, even in creative. */
-    @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-        return PianoLock.isOwner(player) ? super.getCloneItemStack(state, target, level, pos, player) : ItemStack.EMPTY;
-    }
-
-    /** The Wither, the dragon and any other block breaking mob leave it alone. */
-    @Override
-    public boolean canEntityDestroy(BlockState state, BlockGetter level, BlockPos pos, Entity entity) {
-        return false;
-    }
-
     /** The middle of the bench at the chairs' seat height: the edge between the two parts. */
     public static Vec3 seatPos(BlockPos pos, BlockState state) {
         Direction toLeft = state.getValue(FACING).getClockWise();
@@ -204,10 +185,6 @@ public class ZalithPianoBenchBlock extends HorizontalDirectionalBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hitResult) {
         if (player.isShiftKeyDown() || player.isPassenger()) return InteractionResult.PASS;
-        if (!PianoLock.isOwner(player)) {
-            PianoLock.refuseSit(player);
-            return InteractionResult.FAIL;
-        }
         if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
 
         Vec3 at = seatPos(pos, state);
@@ -241,6 +218,6 @@ public class ZalithPianoBenchBlock extends HorizontalDirectionalBlock {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("block.towntopia.zalith_piano_bench.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("block.towntopia.zalith_piano.tooltip.hidden").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("block.towntopia.zalith_piano_bench.tooltip.piano").withStyle(ChatFormatting.GRAY));
     }
 }

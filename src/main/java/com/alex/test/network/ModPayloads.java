@@ -103,8 +103,6 @@ public final class ModPayloads {
                 CraftingBubblePayload.TYPE,
                 CraftingBubblePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.client.CraftingBubbles.receive(payload)));
-        registrar.playToClient(PianoOwnerPayload.TYPE, PianoOwnerPayload.CODEC,
-                (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.block.PianoLock.setClientOwner(payload.owner())));
         registrar.playToClient(ClaimLandPayload.TYPE, ClaimLandPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.village.claims.ClaimLock.setClientLocked(
                         payload.dimension(), payload.squares())));

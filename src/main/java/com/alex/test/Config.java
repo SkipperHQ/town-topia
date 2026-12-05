@@ -112,6 +112,37 @@ public final class Config {
                             "village nobody owns.")
                     .define("waystoneShowsOwner", true);
 
+    private static final ModConfigSpec.BooleanValue MAP_VILLAGES, MAP_SHOW_ALL, MAP_TELL_NEW, MAP_RAID_PINS,
+            MAP_LOCATE_PINS, MAP_STARVING_PINS, MAP_BUILDING_PINS;
+
+    static {
+        BUILDER.comment(
+                        "Map mods on the players' computers (Diorama, Xaero's Minimap and World Map, JourneyMap):",
+                        "the server tells each player's map about villages (name, bell, land, their rank there).",
+                        "Players without a map mod are not affected.")
+                .push("maps");
+        MAP_VILLAGES = BUILDER.comment("Send villages to players' maps at all.").define("mapVillages", true);
+        MAP_SHOW_ALL = BUILDER
+                .comment("Show every village on everyone's map. Off: only villages a player belongs to",
+                        "and villages they have walked into.")
+                .define("showAllVillages", false);
+        MAP_TELL_NEW = BUILDER.comment("A short line above the hotbar when a village is added to a player's map.")
+                .define("tellNewVillages", true);
+        MAP_RAID_PINS = BUILDER.comment("A pin on a village for a while when a raid starts, for its owner, officers and friends.")
+                .define("raidPins", true);
+        MAP_LOCATE_PINS = BUILDER.comment("A pin for a while on a villager found with the Mayor's \"Locate villager\" button.")
+                .define("locatePins", true);
+        MAP_STARVING_PINS = BUILDER
+                .comment("A \"Starving Villager\" waypoint on each starving villager, for the village's people.",
+                        "It goes once they have eaten.")
+                .define("starvingPins", true);
+        MAP_BUILDING_PINS = BUILDER
+                .comment("An icon for each finished building (Tavern, Mine, ...) in villages a player belongs to,",
+                        "with who lives and works there.")
+                .define("buildingPins", true);
+        BUILDER.pop();
+    }
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     /** Whether villages get a waystone (Waystones installed). */
@@ -127,6 +158,41 @@ public final class Config {
     /** Whether a village's waystone shows its owner's name after the village's name. */
     public static boolean waystoneShowsOwner() {
         return !SPEC.isLoaded() || WAYSTONE_SHOWS_OWNER.getAsBoolean();
+    }
+
+    /** Whether villages are sent to players' map mods. */
+    public static boolean mapVillages() {
+        return !SPEC.isLoaded() || MAP_VILLAGES.getAsBoolean();
+    }
+
+    /** Whether every village shows on everyone's map. */
+    public static boolean mapShowAllVillages() {
+        return SPEC.isLoaded() && MAP_SHOW_ALL.getAsBoolean();
+    }
+
+    /** Whether players are told when a village is added to their map. */
+    public static boolean mapTellNewVillages() {
+        return !SPEC.isLoaded() || MAP_TELL_NEW.getAsBoolean();
+    }
+
+    /** Whether a starting raid pins its village on its people's maps. */
+    public static boolean mapRaidPins() {
+        return !SPEC.isLoaded() || MAP_RAID_PINS.getAsBoolean();
+    }
+
+    /** Whether "Locate villager" also pins the villager on the map. */
+    public static boolean mapLocatePins() {
+        return !SPEC.isLoaded() || MAP_LOCATE_PINS.getAsBoolean();
+    }
+
+    /** Whether starving villagers get a waypoint on their village's maps. */
+    public static boolean mapStarvingPins() {
+        return !SPEC.isLoaded() || MAP_STARVING_PINS.getAsBoolean();
+    }
+
+    /** Whether buildings are sent to the maps of the village's people. */
+    public static boolean mapBuildingPins() {
+        return !SPEC.isLoaded() || MAP_BUILDING_PINS.getAsBoolean();
     }
 
     /** Whether players see a village's name when they walk in. */

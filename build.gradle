@@ -19,6 +19,26 @@ group = mod_group_id
 
 repositories {
     mavenCentral()
+    // Map mods TownTopia supports (their Modrinth ones come from the Modrinth block below). Compile only: each is optional when the game runs.
+    maven {
+        name = 'JourneyMap'
+        url 'https://jm.gserv.me/repository/maven-public/'
+        content {
+            includeGroup('info.journeymap')
+        }
+    }
+    // The Diorama Claims add-on is only published as a GitHub release.
+    ivy {
+        name = 'Diorama Addons releases'
+        url 'https://github.com/lorspi/diorama-addons/releases/download/'
+        patternLayout {
+            artifact 'claims-v[revision]/[module]-1.21.1-[revision].[ext]'
+        }
+        metadataSources { artifact() }
+        content {
+            includeGroup('lorspi')
+        }
+    }
     maven {
         name = 'GeckoLib'
         url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
@@ -26,7 +46,7 @@ repositories {
             includeGroup("software.bernie.geckolib")
         }
     }
-    // Optional mods, compile only (com.alex.test.compat): Waystones, Balm and Jade from Modrinth, WTHIT and The One Probe from their own mavens.
+    // Optional mods, compile only (com.alex.test.compat): Waystones, Balm, Jade, Xaero's maps and Diorama from Modrinth, WTHIT and The One Probe from their own mavens.
     exclusiveContent {
         forRepository {
             maven {
@@ -296,6 +316,12 @@ dependencies {
     compileOnly "maven.modrinth:jade:15.10.6+neoforge"
     compileOnly "mcp.mobius.waila:wthit-api:neo-12.10.1"
     compileOnly("mcjty.theoneprobe:theoneprobe:1.21_neo-12.0.8-10") { transitive = false }
+    // Map mods (com.alex.test.compat.maps). Compile only: TownTopia runs without any of them.
+    compileOnly "maven.modrinth:xaeros-minimap:neoforge-1.21.1-26.6.0"
+    compileOnly "maven.modrinth:xaeros-world-map:neoforge-1.21.1-1.47.0"
+    compileOnly "maven.modrinth:diorama-map:0.10.1+neoforge-1.21.1"
+    compileOnly "lorspi:diorama-addons-claims:0.3.0"
+    compileOnly "info.journeymap:journeymap-api-neoforge:2.0.0-1.21.1-SNAPSHOT"
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"

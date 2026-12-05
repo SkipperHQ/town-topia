@@ -62,6 +62,7 @@ public final class ModPayloads {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
+        com.alex.test.compat.maps.MapPayloads.register(event);
         registrar.playToClient(BardPianoPayload.TYPE, BardPianoPayload.CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.client.BardPianoSound.apply(payload)));
         registrar.playToClient(BardTrackPayload.TYPE, BardTrackPayload.CODEC,
@@ -893,6 +894,7 @@ public final class ModPayloads {
                 new VillageVillagerAlertPayload(villager.getUUID(), 20 * 30, false));
         player.sendSystemMessage(Component.literal(
                 "villager has been outlined for 30 seconds in green"));
+        com.alex.test.compat.maps.MapSync.locate(player, villager, model.name());
     }
 
     /** Sells a paused village's replacement Town Hall token; the answer lands on the Mayor's paused page. */

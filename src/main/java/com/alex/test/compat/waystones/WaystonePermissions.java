@@ -24,9 +24,13 @@ import java.util.UUID;
  * it) and teleporting to it from elsewhere; every Waystones teleport block counts (waystones, sharestones, warp
  * plates). Breaking them is the land lock's {@code BUILD} as before.
  *
- * <p>With {@link Config#waystonesForEveryone()} (on by default) anyone the village has not marked Hostile may, whatever
- * its Use permission says, so travellers can reach a village without being let into its chests. Turned off, the
- * village's Use permission decides, for teleporting too. Only loaded with Waystones installed ({@link WaystonesCompat}).
+ * <p>Each village decides on its own, whatever its "Chests and blocks" (Use) row says, on the Mayor's Land > Rights
+ * page: the "Use waystones" row ({@link ClaimLock.Act#WAYSTONE}). Owner and Officer always may, Friend by default,
+ * Visitor when the owner ticks it. So a village can let visitors travel by its waystones without letting them into
+ * its chests, or the other way round.
+ *
+ * <p>With {@link Config#waystonesForEveryone()} (on by default) the server overrides that: anyone the village has not
+ * marked Hostile may. Only loaded with Waystones installed ({@link WaystonesCompat}).
  */
 final class WaystonePermissions {
 
@@ -37,14 +41,17 @@ final class WaystonePermissions {
     }
 
     /**
-     * Whether the player may use a waystone on this village's land; null to leave it to the village's Use
-     * permission (the setting off, village waystones off, or nobody owns the village).
+     * Whether the player may use a waystone on this village's land; null to leave it to the land lock as usual
+     * (village waystones off, or nobody owns the village).
      */
     @Nullable
     private static Boolean allowed(VillageManager village, UUID player) {
-        if (!Config.villageWaystones() || !Config.waystonesForEveryone() || !village.claim().hasOwner()) return null;
+        if (!Config.villageWaystones() || !village.claim().hasOwner()) return null;
         if (ClaimLock.hasBypass(player)) return true;
-        return village.claim().rankOf(player) != ClaimRank.HOSTILE;
+        // The server lets everyone use waystones: anyone the village has not marked Hostile.
+        if (Config.waystonesForEveryone()) return village.claim().rankOf(player) != ClaimRank.HOSTILE;
+        // Else the village's "Use waystones" row: Owner and Officer always, Friend and Visitor as the owner set them.
+        return village.claim().allows(player, ClaimLock.Act.WAYSTONE);
     }
 
     /** Right-clicking: only for a waystone block (either half); null for any other block. */
@@ -69,11 +76,7 @@ final class WaystonePermissions {
             if (!registry.claimsEnabled()) return;
             VillageManager village = ClaimLock.ownedLandAt(registry, level, target.getPos());
             if (village == null) return;
-            Boolean ok = allowed(village, player.getUUID());
-            if (ok == null) {
-                ok = ClaimLock.hasBypass(player.getUUID()) || village.claim().allows(player.getUUID(), ClaimLock.Act.USE);
-            }
-            if (!ok) {
+            if (Boolean.FALSE.equals(allowed(village, player.getUUID()))) {
                 event.setCanceled(true);
                 player.sendSystemMessage(Tr.c("chat.dynamicvillages.waystone.no_teleport",
                         "%s does not let you use its waystones.",

@@ -99,8 +99,9 @@ public final class Config {
             BUILDER
                     .comment(
                             "Only with the Waystones mod installed. Anyone a village has not marked Hostile may open,",
-                            "unlock and teleport to the waystones on its land, whatever the village's Use permission",
-                            "says. Turned off, the village's Use permission decides. Breaking them stays protected.")
+                            "unlock and teleport to the waystones on its land, whatever the village's own rights say.",
+                            "Turned off, each village's \"Use waystones\" row on the Mayor's Land > Rights page decides",
+                            "(Owner and Officer always, Friend yes and Visitor no to start with). Breaking them stays protected.")
                     .define("waystonesForEveryone", true);
 
     private static final ModConfigSpec.BooleanValue WAYSTONE_SHOWS_OWNER =

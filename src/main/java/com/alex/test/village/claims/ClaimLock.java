@@ -126,7 +126,12 @@ public final class ClaimLock {
         /** Hurting a villager, the Mayor or a golem: only the Owner (round 8). */
         HARM_RESIDENT(false),
         /** Hurting, leading, shearing, milking, feeding or riding an animal of a Ranch pen: Friend and up (round 8). */
-        PEN_ANIMAL(false);
+        PEN_ANIMAL(false),
+        /**
+         * Opening and teleporting to the waystones on the village's land (Waystones installed): Officer and up
+         * always, Friend by default, Visitor when the owner allows it. Checked by the server only.
+         */
+        WAYSTONE(false);
 
         private final boolean land;
 

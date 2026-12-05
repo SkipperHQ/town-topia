@@ -5,6 +5,7 @@ import com.alex.test.DynamicVillages;
 import com.alex.test.ClientConfig.LookAtLine;
 import com.alex.test.ClientConfig.TrainedJobs;
 import com.alex.test.Tr;
+import com.alex.test.api.JobLevels;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.entity.visitor.NomadEntity;
 import com.alex.test.village.VillageManager;
@@ -84,7 +85,9 @@ public final class LookAtTooltips {
             // every job it has trained in (level above 0), nomads too
             CompoundTag trained = new CompoundTag();
             for (var skill : npc.getProfessionSkills()) {
-                if (skill.level() > 0 && realJob(skill.profession())) trained.putInt(skill.profession().name(), skill.level());
+                if (skill.level() <= 0 || !realJob(skill.profession())) continue;
+                int kept = JobLevels.of(npc, skill.profession()); // an add-on's own level for this job
+                trained.putInt(skill.profession().name(), kept >= 0 ? kept : skill.level());
             }
             if (!trained.isEmpty()) tag.put("trained", trained);
 
@@ -104,9 +107,13 @@ public final class LookAtTooltips {
 
             Profession job = npc.getProfession();
             if (realJob(job)) {
+                int level = -1;
                 for (var skill : npc.getProfessionSkills()) {
-                    if (skill.profession() == job) tag.putInt("skill", skill.level());
+                    if (skill.profession() == job) level = skill.level();
                 }
+                int kept = JobLevels.of(npc, job); // an add-on's own level, as on its villager screen
+                if (kept >= 0) level = kept;
+                if (level >= 0) tag.putInt("skill", level);
             }
             Building home = mgr.getAssignedBedBuilding(npc.getNpcId());
             if (home != null) {

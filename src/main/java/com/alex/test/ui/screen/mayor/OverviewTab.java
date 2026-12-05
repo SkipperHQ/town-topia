@@ -173,14 +173,15 @@ final class OverviewTab extends MayorPart {
         owner = trim(owner, textW);
         graphics.drawString(font, owner, x, lineY, DIM, false);
         long foundedAt = ClientVillageNames.foundedAt(villageId);
+        boolean dateOnly = ClientVillageNames.foundedDateOnly(villageId);
         int ownerW = font.width(owner);
         if (foundedAt > 0 && textW - ownerW > 20) {
-            String age = trim(" · " + FoundedDate.age(foundedAt).getString(), textW - ownerW);
+            String age = trim(" · " + FoundedDate.age(foundedAt, dateOnly).getString(), textW - ownerW);
             graphics.drawString(font, age, x + ownerW, lineY, DIM, false);
             if (inside(mouseX, mouseY, x, y, textW, rowH)) {
                 screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.overview.tip.founded_on",
                         "Founded on %s.\nThe real-life day a player first claimed this village\nor founded it with a Town Hall token.",
-                        FoundedDate.date(foundedAt).getString()))));
+                        FoundedDate.date(foundedAt, dateOnly).getString()))));
             }
         }
         lineY = y + rowH + 2;

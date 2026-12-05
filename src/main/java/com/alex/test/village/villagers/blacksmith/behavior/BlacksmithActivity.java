@@ -7,6 +7,7 @@ import com.alex.test.village.VillagerModel;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.inventory.InventoryManager;
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.CraftingBubble;
 import com.alex.test.village.brain.CraftingStation;
 import com.alex.test.village.brain.DepositActivity;
 import com.alex.test.village.brain.FetchFromStorageActivity;
@@ -1386,6 +1387,7 @@ public final class BlacksmithActivity extends WorkActivity {
     private void tickStationWork(Context ctx) {
         // Square to the station the whole time (a player's window turns him to face them).
         CraftingStation.face(ctx.npc(), station);
+        if (CraftingBubble.due(ctx.level(), station)) CraftingBubble.working(ctx.level(), station, beingMade(ctx));
         workTimer--;
         SmithStrikes.tick(ctx.level(), station, workClip, clipTicks++);
         if (++stationTicks >= WORK_XP_TICKS) {
@@ -1411,6 +1413,7 @@ public final class BlacksmithActivity extends WorkActivity {
                 ctx.level().playSound(null, station, SoundEvents.FURNACE_FIRE_CRACKLE,
                         SoundSource.BLOCKS, 0.5f, 1.0f);
                 ctx.brain().onBlacksmithExperience(ctx, BlacksmithBalance.SMELT_POINTS_PER_INGOT);
+                if (workTimer <= 0) CraftingBubble.made(ctx.level(), station, new ItemStack(ingot));
             }
         }
 
@@ -1426,6 +1429,20 @@ public final class BlacksmithActivity extends WorkActivity {
         if (phase == Phase.SMELT) workedThisSession = true;
         phase = null;
         job = null;
+    }
+
+    /**
+     * What the bubble over the station shows while he works: the tool or armour on the anvil, or the
+     * ingot the furnace gives next (iron, then gold, then copper, the order they are smelted in).
+     * Nothing while an old tool is melted down: what comes back is only known at the end.
+     */
+    @Nullable
+    private Item beingMade(Context ctx) {
+        if (phase == Phase.CRAFT) return job != null && job.recipe() != null ? job.recipe().result() : null;
+        if (phase != Phase.SMELT) return null;
+        if (countItem(ctx, Items.RAW_IRON) > 0) return Items.IRON_INGOT;
+        if (goldThisLoad > 0) return Items.GOLD_INGOT;
+        return copperThisLoad > 0 ? Items.COPPER_INGOT : null;
     }
 
     private void finishCraft(Context ctx, Recipe recipe) {
@@ -1446,6 +1463,7 @@ public final class BlacksmithActivity extends WorkActivity {
             made.enchant(unbreaking, 1);
         }
         ctx.npc().getInventory().addItem(made);
+        CraftingBubble.made(ctx.level(), station, made);
         if (recipe == BUCKET) BucketNeeds.forget(ctx.mgr());
         ctx.level().playSound(null, station, recipe.station() == Station.SMITHING
                         ? SoundEvents.SMITHING_TABLE_USE : SoundEvents.ANVIL_USE,
@@ -1479,6 +1497,7 @@ public final class BlacksmithActivity extends WorkActivity {
             credit(ctx, Items.NETHERITE_SCRAP, salvage.netheriteScrap() * share);
         }
         ctx.level().playSound(null, station, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.7f, 1.0f);
+        if (back > 0) CraftingBubble.made(ctx.level(), station, new ItemStack(salvage.material()));
         diary(ctx, String.format("SMITH recycled %s at %d%% -> %d %s",
                 old.getHoverName().getString(), Math.round(ForgeRecycling.durabilityLeft(old) * 100),
                 back, salvage.material().getDescription().getString()));

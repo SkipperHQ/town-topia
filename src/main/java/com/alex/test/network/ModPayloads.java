@@ -98,6 +98,10 @@ public final class ModPayloads {
                 SellBoxNotePayload.TYPE,
                 SellBoxNotePayload.CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.client.SellBoxNote.receive(payload)));
+        registrar.playToClient(
+                CraftingBubblePayload.TYPE,
+                CraftingBubblePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.client.CraftingBubbles.receive(payload)));
         registrar.playToClient(PianoOwnerPayload.TYPE, PianoOwnerPayload.CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> com.alex.test.block.PianoLock.setClientOwner(payload.owner())));
         registrar.playToClient(ClaimLandPayload.TYPE, ClaimLandPayload.STREAM_CODEC,

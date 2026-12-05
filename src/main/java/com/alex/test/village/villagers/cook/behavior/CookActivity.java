@@ -7,6 +7,7 @@ import com.alex.test.village.VillagerModel;
 import com.alex.test.animation.VillagerAnimationState;
 import com.alex.test.entity.inventory.InventoryManager;
 import com.alex.test.village.brain.Activity;
+import com.alex.test.village.brain.CraftingBubble;
 import com.alex.test.village.brain.CraftingStation;
 import com.alex.test.village.brain.DepositActivity;
 import com.alex.test.village.brain.EveningSchedule;
@@ -826,6 +827,7 @@ public final class CookActivity extends WorkActivity {
 
     private Status tickProcessing(Context ctx) {
         if (station != null) CraftingStation.face(ctx.npc(), station);
+        if (recipe != null) CraftingBubble.working(ctx.level(), station, recipe.result());
         workTimer--;
         int elapsed = batchTicks - workTimer;
         if (lightTick >= 0 && elapsed >= lightTick) {
@@ -864,6 +866,7 @@ public final class CookActivity extends WorkActivity {
             return Status.RUNNING;
         }
         ctx.npc().getInventory().addItem(cooked);
+        CraftingBubble.made(ctx.level(), station, cooked);
         if (order != null && order.once()) {
             StockReserves.get(ctx.level().getServer()).onMade(ctx.mgr().getVillageId(), order.row(),
                     ctx.npc().getNpcId(), recipe.result(), cooked.getCount());

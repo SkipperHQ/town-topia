@@ -39,3 +39,23 @@ config="${mod_id}.geckolib.mixins.json"
     versionRange="[4.8,5)"
     ordering="AFTER"
     side="BOTH"
+
+# Look-at tooltips (com.alex.test.compat). Each one only switches on when its mod is installed.
+[[dependencies.${mod_id}]]
+    modId="jade"
+    type="optional"
+    versionRange="[15,)"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.${mod_id}]]
+    modId="wthit"
+    type="optional"
+    versionRange="[12,)"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.${mod_id}]]
+    modId="theoneprobe"
+    type="optional"
+    versionRange="*"
+    ordering="NONE"
+    side="BOTH"

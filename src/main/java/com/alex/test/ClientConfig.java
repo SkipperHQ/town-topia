@@ -108,6 +108,65 @@ public final class ClientConfig {
                             "Only you see it. Also set in the Mayor window: Settings > Performance > This computer.")
                     .define("showVillageBorder", true);
 
+    /**
+     * Each line the look-at tooltips (Jade, WTHIT, The One Probe) can show for a villager, a nomad or a building token,
+     * with its key in the [lookAtTooltips] section, whether it is on at first, and its comment.
+     */
+    public enum LookAtLine {
+        VILLAGERS("villagers", true, "Anything at all for TownTopia villagers and nomads."),
+        JOB("job", true, "The villager's job (\"Nomad\" for nomads)."),
+        JOB_LEVEL("jobLevel", true, "The level of that job, beside it."),
+        HEALTH("health", true, "Health, beside the job (\"18/20\")."),
+        INTELLIGENCE("intelligence", false, "Intelligence."),
+        VILLAGE("village", false, "Which village they belong to."),
+        HOME("home", false, "Their home (\"Home: House 3\")."),
+        NO_BED_WARNING("noBedWarning", true, "A warning when they have no bed, and why."),
+        FOOD("food", false, "Food (\"Fed 82%\")."),
+        MOOD("mood", false, "Mood (\"90%, sad\")."),
+        ACTIVITY("activity", true, "What they are doing right now."),
+        STUCK_WARNING("stuckWarning", true, "A warning when they can't get where they are going."),
+        BUILDING_TOKENS("buildingTokens", true, "Building tokens in item frames: the building, whether it counts and why not."),
+        TOWN_HALL_VILLAGERS("townHallVillagers", true, "On the Town Hall's token: how many villagers live in the village.");
+
+        private final String key;
+        private final boolean onAtFirst;
+        private final String comment;
+
+        LookAtLine(String key, boolean onAtFirst, String comment) {
+            this.key = key;
+            this.onAtFirst = onAtFirst;
+            this.comment = comment;
+        }
+
+        public boolean onAtFirst() {
+            return onAtFirst;
+        }
+    }
+
+    /** Whose trained jobs the look-at tooltips list. */
+    public enum TrainedJobs { OFF, NOMADS, EVERYONE }
+
+    private static final java.util.Map<LookAtLine, ModConfigSpec.BooleanValue> LOOK_AT = new java.util.EnumMap<>(LookAtLine.class);
+    private static final ModConfigSpec.EnumValue<TrainedJobs> LOOK_AT_TRAINED;
+    private static final ModConfigSpec.IntValue LOOK_AT_TRAINED_SHOWN;
+
+    static {
+        BUILDER.comment("Jade, WTHIT and The One Probe: what looking at a villager, a nomad or a building token shows.",
+                "Only changes what you see. With The One Probe on a server, the server's own choices are used.")
+                .push("lookAtTooltips");
+        for (LookAtLine line : LookAtLine.values()) {
+            LOOK_AT.put(line, BUILDER.comment(line.comment).define(line.key, line.onAtFirst));
+        }
+        LOOK_AT_TRAINED = BUILDER
+                .comment("Every job they have trained in, with its level: for NOMADS (to pick who to hire), EVERYONE, or OFF.")
+                .defineEnum("trainedJobs", TrainedJobs.NOMADS);
+        // a villager trains in four jobs at most
+        LOOK_AT_TRAINED_SHOWN = BUILDER
+                .comment("Trained jobs shown at most, highest first.")
+                .defineInRange("trainedJobsShown", 3, 1, 4);
+        BUILDER.pop();
+    }
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     /** Whether this player sees village welcome and leaving lines; on until the config has loaded. */
@@ -218,5 +277,20 @@ public final class ClientConfig {
         if (!SPEC.isLoaded() || SHOW_WORK_STATUS.get() == show) return;
         SHOW_WORK_STATUS.set(show);
         SHOW_WORK_STATUS.save();
+    }
+
+    /** Whether the look-at tooltips show this line; its first setting until the config has loaded. */
+    public static boolean lookAt(LookAtLine line) {
+        return SPEC.isLoaded() ? LOOK_AT.get(line).get() : line.onAtFirst();
+    }
+
+    /** Whose trained jobs the look-at tooltips list; nomads' until the config has loaded. */
+    public static TrainedJobs lookAtTrainedJobs() {
+        return SPEC.isLoaded() ? LOOK_AT_TRAINED.get() : TrainedJobs.NOMADS;
+    }
+
+    /** How many trained jobs the look-at tooltips list at most; three until the config has loaded. */
+    public static int lookAtTrainedJobsShown() {
+        return SPEC.isLoaded() ? LOOK_AT_TRAINED_SHOWN.get() : 3;
     }
 }

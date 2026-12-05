@@ -26,6 +26,33 @@ repositories {
             includeGroup("software.bernie.geckolib")
         }
     }
+    // Look-at tooltip mods, compile only (com.alex.test.compat): Jade from Modrinth, WTHIT and The One Probe from their own mavens.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup("maven.modrinth")
+        }
+    }
+    maven {
+        name = "WTHIT"
+        url "https://maven.bai.lol"
+        content {
+            includeGroup("mcp.mobius.waila")
+            includeGroup("lol.bai")
+        }
+    }
+    maven {
+        name = "The One Probe"
+        url "https://maven.k-4u.nl"
+        content {
+            includeGroup("mcjty.theoneprobe")
+        }
+    }
 }
 
 base {
@@ -246,6 +273,10 @@ dependencies {
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
 
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.8.4"
+    // Optional look-at tooltips: compiled against, never shipped or required (mods.toml type="optional").
+    compileOnly "maven.modrinth:jade:15.10.6+neoforge"
+    compileOnly "mcp.mobius.waila:wthit-api:neo-12.10.1"
+    compileOnly("mcjty.theoneprobe:theoneprobe:1.21_neo-12.0.8-10") { transitive = false }
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"

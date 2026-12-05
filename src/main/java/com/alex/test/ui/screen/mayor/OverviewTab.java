@@ -30,9 +30,9 @@ import static com.alex.test.ui.screen.mayor.MayorLook.*;
 
 /**
  * The Overview tab, first in the row and the one the Mayor opens on: the village at a glance, for everyone who can
- * open the Mayor. Top: one slim line, the owner and the village's age (full date on hover; the name is already in the
- * window title), Customise at its right end for the owner and operators, any lines other mods add (a motto) under it.
- * Then cards four to a row that open their place (Villagers, Buildings, Land, Raids, and any another mod adds),
+ * open the Mayor. Top, in its own box: the name in white with the owner and the village's age small under it (full
+ * date on hover), Customise centred beside both for the owner and operators, any lines other mods add (a motto) under
+ * them. Then one-line cards two to a row (icon, name, number at the right end) that open their place (Villagers, Buildings, Land, Raids, and any another mod adds),
  * "Needs attention" (only when something does) and "Lately", the last Village Log lines that matter, as many as fit
  * down to the window's bottom ("All" opens the Log tab). The page scrolls on a short screen, as Village rules does.
  * Other mods add to it through {@link VillageOverviewParts}.
@@ -44,11 +44,13 @@ final class OverviewTab extends MayorPart {
     private static final int HEAD_Y = INFO_SELECTOR_Y;
     private static final int LINE_H = 11;
     private static final int CARD_GAP = 6;
-    private static final int CARD_COLUMNS = 4;
-    /** A card: the number on top, its name under it, the icon at the left. */
-    private static final int CARD_H = 26;
-    /** Space under the slim top line, above its divider. */
+    private static final int CARD_COLUMNS = 2;
+    /** A card, one line: the icon, its name, the number at the right end. */
+    private static final int CARD_H = 22;
+    /** Space inside the top box, round its text and Customise. */
     private static final int HEAD_PAD = 6;
+    /** Space between the village name and the owner line under it. */
+    private static final int NAME_GAP = 4;
     private static final int SECTION_GAP = 8;
     private static final int ROW_H = 15;
     private static final int MAX_ATTENTION = 3;
@@ -137,31 +139,43 @@ final class OverviewTab extends MayorPart {
                 fail(part, failed);
             }
         }
-        // One slim line: the name is already in the window's title, so it is not repeated here.
+        // A box like the cards: the name in white, the owner and age small under it, Customise centred at the right.
         boolean customise = VillageRenamePanel.mayRename(menu) && menu.pausedTownHall() == null && !menu.unclaimed();
-        int rowH = customise ? CUSTOMISE_H : LINE_H;
-        int height = rowH + LINE_H * extra.size() + HEAD_PAD;
+        int textH = 8 + NAME_GAP + 8;
+        int rowH = Math.max(textH, customise ? CUSTOMISE_H : 0);
+        int boxX = x;
+        int boxY = y;
+        int boxW = width;
+        int height = HEAD_PAD + rowH + LINE_H * extra.size() + HEAD_PAD;
+        x = boxX + HEAD_PAD;
+        y = boxY + HEAD_PAD;
+        width = boxW - 2 * HEAD_PAD;
         int buttonX = x + width - CUSTOMISE_W;
-        int buttonY = y;
+        int buttonY = y + (rowH - CUSTOMISE_H) / 2;
         if (click) {
             if (customise && inside(mouseX, mouseY, buttonX, buttonY, CUSTOMISE_W, CUSTOMISE_H)) {
                 screen.openCustomise();
                 clicked = true;
             }
-            return y + height;
+            return boxY + height;
         }
+        graphics.fill(boxX, boxY, boxX + boxW, boxY + height, PANEL_BORDER);
+        graphics.fill(boxX + 1, boxY + 1, boxX + boxW - 1, boxY + height - 1, ROW);
         int textW = width - (customise ? CUSTOMISE_W + 6 : 0);
-        int lineY = y + (rowH - 8) / 2;
+        int nameY = y + (rowH - textH) / 2;
+        Component name = ClientVillageNames.title(villageId);
+        graphics.drawString(font, trim(name == null ? "" : name.getString(), textW), x, nameY, TEXT, false);
+        int lineY = nameY + 8 + NAME_GAP;
         LandView land = menu.land();
         String owner = land == null || land.ownerName().isEmpty()
                 ? Tr.s("screen.dynamicvillages.mayor.overview.no_owner", "No owner yet")
                 : Tr.s("screen.dynamicvillages.mayor.overview.owner", "Owner: %s", land.ownerName());
         owner = trim(owner, textW);
-        graphics.drawString(font, owner, x, lineY, MUTED, false);
+        graphics.drawString(font, owner, x, lineY, DIM, false);
         long foundedAt = ClientVillageNames.foundedAt(villageId);
         int ownerW = font.width(owner);
         if (foundedAt > 0 && textW - ownerW > 20) {
-            String age = trim("  ·  " + FoundedDate.age(foundedAt).getString(), textW - ownerW);
+            String age = trim(" · " + FoundedDate.age(foundedAt).getString(), textW - ownerW);
             graphics.drawString(font, age, x + ownerW, lineY, DIM, false);
             if (inside(mouseX, mouseY, x, y, textW, rowH)) {
                 screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.overview.tip.founded_on",
@@ -174,7 +188,6 @@ final class OverviewTab extends MayorPart {
             graphics.drawString(font, trim(line.getString(), width), x, lineY, GOLD, false);
             lineY += LINE_H;
         }
-        graphics.fill(x, y + height - 1, x + width, y + height, PANEL_BORDER);
         if (customise) {
             boolean hovered = inside(mouseX, mouseY, buttonX, buttonY, CUSTOMISE_W, CUSTOMISE_H);
             drawToggleButton(graphics, buttonX, buttonY, CUSTOMISE_W, CUSTOMISE_H,
@@ -184,7 +197,7 @@ final class OverviewTab extends MayorPart {
                         "Change the village's name,\nand anything your other mods add."))));
             }
         }
-        return y + height;
+        return boxY + height;
     }
 
     // ---------------------------------------------------------------------
@@ -264,15 +277,16 @@ final class OverviewTab extends MayorPart {
         return y + rows * CARD_H + Math.max(0, rows - 1) * CARD_GAP;
     }
 
-    /** Icon at the left; the number in white on top, its name small and grey under it. */
+    /** One line: the icon at the left, the name in grey, the number in white at the right end. */
     private void drawCard(GuiGraphics graphics, Card card, int x, int y, int width, boolean hovered) {
         graphics.fill(x, y, x + width, y + CARD_H, PANEL_BORDER);
         graphics.fill(x + 1, y + 1, x + width - 1, y + CARD_H - 1, hovered ? ROW_HOVER : ROW);
         graphics.renderFakeItem(card.icon(), x + 4, y + (CARD_H - 16) / 2);
-        int textX = x + 24;
-        int textW = width - 24 - 4;
-        graphics.drawString(font, trim(card.value(), textW), textX, y + 4, TEXT, false);
-        graphics.drawString(font, trim(card.label(), textW), textX, y + 14, MUTED, false);
+        int textY = y + (CARD_H - 8) / 2;
+        String value = trim(card.value(), width / 2);
+        int valueW = font.width(value);
+        graphics.drawString(font, value, x + width - 6 - valueW, textY, TEXT, false);
+        graphics.drawString(font, trim(card.label(), width - 24 - valueW - 12), x + 24, textY, MUTED, false);
     }
 
     // ---------------------------------------------------------------------

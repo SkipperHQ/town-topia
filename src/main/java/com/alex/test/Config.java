@@ -44,6 +44,15 @@ public final class Config {
                             "village's Mayor says. Raids already going on finish normally.")
                     .define("raidsEnabled", true);
 
+    private static final ModConfigSpec.BooleanValue BAD_OMEN_NEEDS_RIGHT =
+            BUILDER
+                    .comment(
+                            "In a village someone owns, only players its \"Bring Bad Omen raids\" row allows",
+                            "(Mayor > Land > Rights: Owner, Officers and Friends to start with) can start a",
+                            "Bad Omen raid there, Minecraft's own raid included. Turned off, anyone's Bad Omen",
+                            "starts one. Villages nobody owns, or with village claims off, take anyone's omen.")
+                    .define("badOmenNeedsRight", true);
+
     private static final ModConfigSpec.IntValue MAX_RAIDERS_ALIVE =
             BUILDER
                     .comment(
@@ -213,6 +222,11 @@ public final class Config {
     /** Whether raids may start by themselves anywhere on this server. */
     public static boolean raidsEnabled() {
         return !SPEC.isLoaded() || RAIDS_ENABLED.getAsBoolean();
+    }
+
+    /** Whether a Bad Omen raid on an owned village needs the village's "Bring Bad Omen raids" right. */
+    public static boolean badOmenNeedsRight() {
+        return !SPEC.isLoaded() || BAD_OMEN_NEEDS_RIGHT.getAsBoolean();
     }
 
     /** Most raiders of one raid alive at once. */

@@ -16,6 +16,7 @@
     "PathfinderMobLeashMixin",
     "VillagerLeadNoDropMixin",
     "PlayerSpectateNpcMixin",
+    "RaidsOmenRightsMixin",
     "ServerChunkCacheStallMixin",
     "ServerGamePacketListenerImplMixin",
     "TrackedEntityAccessor"

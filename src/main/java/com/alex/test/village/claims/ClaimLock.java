@@ -131,7 +131,12 @@ public final class ClaimLock {
          * Opening and teleporting to the waystones on the village's land (Waystones installed): Officer and up
          * always, Friend by default, Visitor when the owner allows it. Checked by the server only.
          */
-        WAYSTONE(false);
+        WAYSTONE(false),
+        /**
+         * Starting a Bad Omen raid on the village, or making one stronger (Minecraft's own raid too): Officer and
+         * Friend by default, never Visitor or Hostile unless the owner allows it ({@code OmenRights}).
+         */
+        RAID_OMEN(false);
 
         private final boolean land;
 

@@ -33,7 +33,7 @@ public final class ClaimRights {
 
     private static List<Act> rows() {
         List<Act> rows = new java.util.ArrayList<>(List.of(Act.BUILD, Act.USE, Act.DOOR, Act.PEN_ANIMAL, Act.SHOP,
-                Act.LOOK, Act.MANAGE, Act.HARM_RESIDENT));
+                Act.LOOK, Act.MANAGE, Act.RAID_OMEN, Act.HARM_RESIDENT));
         if (ModList.get() != null && ModList.get().isLoaded("waystones")) rows.add(rows.indexOf(Act.DOOR) + 1, Act.WAYSTONE);
         return List.copyOf(rows);
     }

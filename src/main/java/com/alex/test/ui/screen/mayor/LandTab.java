@@ -1049,6 +1049,7 @@ final class LandTab extends MayorPart {
             case SHOP -> Tr.s("screen.dynamicvillages.mayor.land.right.shop", "Mayor's Shop");
             case LOOK -> Tr.s("screen.dynamicvillages.mayor.land.right.look", "Look at windows");
             case MANAGE -> Tr.s("screen.dynamicvillages.mayor.land.right.manage", "Run the village");
+            case RAID_OMEN -> Tr.s("screen.dynamicvillages.mayor.land.right.raid_omen", "Bring Bad Omen raids");
             case HARM_RESIDENT -> Tr.s("screen.dynamicvillages.mayor.land.right.harm_resident", "Hurt villagers");
             case WAYSTONE -> Tr.s("screen.dynamicvillages.mayor.land.right.waystone", "Use waystones");
         };
@@ -1071,6 +1072,8 @@ final class LandTab extends MayorPart {
                     "Click a building token to look at its window.\nFor players who may not use chests and blocks;\nthe others open the windows anyway.");
             case MANAGE -> Tr.s("screen.dynamicvillages.mayor.land.right.manage_tip",
                     "The Mayor's Settings, village rules and raids,\nhow each villager works, room settings\nand who sleeps where.");
+            case RAID_OMEN -> Tr.s("screen.dynamicvillages.mayor.land.right.raid_omen_tip",
+                    "Start a Bad Omen raid on this village\n(or make one stronger) with a Bad Omen,\neven while nobody is home.");
             case HARM_RESIDENT -> Tr.s("screen.dynamicvillages.mayor.land.right.harm_resident_tip",
                     "Hurt this village's villagers,\nits Mayor and its golems.");
             case WAYSTONE -> Tr.s("screen.dynamicvillages.mayor.land.right.waystone_tip",

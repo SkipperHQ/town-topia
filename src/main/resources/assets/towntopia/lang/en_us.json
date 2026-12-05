@@ -3027,6 +3027,8 @@
   "screen.dynamicvillages.logs.copy": "Copy",
   "screen.dynamicvillages.logs.title": "Logs (operators only)",
   "screen.dynamicvillages.logs.asking": "Asking the server...",
+  "screen.dynamicvillages.logs.search": "Search the logs...",
+  "screen.dynamicvillages.logs.no_match": "No lines match.",
   "screen.dynamicvillages.villager.tab.logs": "Logs",
   "screen.dynamicvillages.villager.tab.logs.tip": "Raw diary lines, for finding bugs.",
   "screen.dynamicvillages.villager.tab.logs.only_ops": "Only operators see this tab.",

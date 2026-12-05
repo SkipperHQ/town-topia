@@ -24,7 +24,7 @@ public abstract class CraftingMenuPianoMixin {
     /**
      * ZalithYT's Piano is crafted by its owners only (plan round 5): for anyone else the result slot is emptied
      * again, as if there were no recipe. The crafting table and the 2x2 grid in the inventory both come through
-     * here. TAIL, so a mod that replaces this method cannot crash the game (mixin/CLAUDE.md); both slot packets
+     * here. TAIL, so a mod that replaces this method cannot crash the game; both slot packets
      * leave in the same tick, so the result never shows.
      */
     @Inject(method = "slotChangedCraftingGrid", at = @At("TAIL"))

@@ -68,7 +68,7 @@ public class HeldItemGeoLayer<T extends NpcEntity> extends BlockAndItemGeoLayer<
     /**
      * The lumberjack's axe is drawn this much bigger, walking and chopping; the sideways chops
      * (LumberChopSwing) were baked with it. Two fists only fit on the handle clear of the arms
-     * and chest from about 1.55x (tools/chop/CLAUDE.md; 1.45x sinks an arm into the chest).
+     * and chest from about 1.55x (1.45x sinks an arm into the chest).
      */
     private static final float LUMBERJACK_AXE_SCALE = 1.55f;
 

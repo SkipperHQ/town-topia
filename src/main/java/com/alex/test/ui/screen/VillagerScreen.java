@@ -253,6 +253,9 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
             if (tab == TAB_DIARY) {
                 diaryPage.render(graphics, x, top, imageWidth, panelHeight, menu.getWorkReason(), menu.getWorkItem(), menu.getWorkNote(), mouseX, mouseY);
             } else if (logsPage != null) {
+                // The search box sits in the free strip right of the tabs, level with their bottom half.
+                int searchLeft = x + tabX(tabCount()) + 4;
+                logsPage.placeSearch(searchLeft, y - LogsPage.SEARCH_H - 3, x + imageWidth - 2 - searchLeft);
                 logsPage.render(graphics, x, top, imageWidth, panelHeight, mouseX, mouseY);
             }
             return;
@@ -458,7 +461,14 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
             toggleProgression(null);
             return true;
         }
+        if (tab == TAB_LOGS && logsPage != null && logsPage.keyPressed(keyCode)) return true;
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (tab == TAB_LOGS && logsPage != null && logsPage.charTyped(codePoint)) return true;
+        return super.charTyped(codePoint, modifiers);
     }
 
     /** Slots behind the Skill Progression window are neither hovered nor clicked while it is open. */

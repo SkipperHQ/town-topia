@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "towntopia:block/dark_oak_small_wooden_chair"
+    },
+    "facing=east": {
+      "model": "towntopia:block/dark_oak_small_wooden_chair",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "towntopia:block/dark_oak_small_wooden_chair",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "towntopia:block/dark_oak_small_wooden_chair",
+      "y": 270
+    }
+  }
+}

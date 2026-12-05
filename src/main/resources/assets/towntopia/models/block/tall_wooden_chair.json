@@ -1,0 +1,554 @@
+{
+  "textures": {
+    "particle": "minecraft:block/oak_planks",
+    "oak": "minecraft:block/oak_planks"
+  },
+  "elements": [
+    {
+      "name": "left front leg",
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        5,
+        5.5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            10.5,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "south": {
+          "uv": [
+            3,
+            10.5,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "east": {
+          "uv": [
+            3,
+            10.5,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "west": {
+          "uv": [
+            3,
+            10.5,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            3,
+            3,
+            5,
+            5
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "left rear post",
+      "from": [
+        3,
+        0,
+        11
+      ],
+      "to": [
+        5,
+        16,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            0,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "south": {
+          "uv": [
+            3,
+            0,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "east": {
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "west": {
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            3,
+            11,
+            5,
+            13
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            3,
+            11,
+            5,
+            13
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "right front leg",
+      "from": [
+        11,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        5.5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            10.5,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "south": {
+          "uv": [
+            11,
+            10.5,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "east": {
+          "uv": [
+            3,
+            10.5,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "west": {
+          "uv": [
+            3,
+            10.5,
+            5,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            11,
+            3,
+            13,
+            5
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "right rear post",
+      "from": [
+        11,
+        0,
+        11
+      ],
+      "to": [
+        13,
+        16,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "south": {
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "east": {
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "west": {
+          "uv": [
+            11,
+            0,
+            13,
+            16
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            11,
+            11,
+            13,
+            13
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            11,
+            11,
+            13,
+            13
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "front seat rail",
+      "from": [
+        3,
+        5.5,
+        3
+      ],
+      "to": [
+        13,
+        7.5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            8.5,
+            13,
+            10.5
+          ],
+          "texture": "#oak"
+        },
+        "east": {
+          "uv": [
+            3,
+            8.5,
+            5,
+            10.5
+          ],
+          "texture": "#oak"
+        },
+        "west": {
+          "uv": [
+            3,
+            8.5,
+            5,
+            10.5
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            5
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            3,
+            3,
+            13,
+            5
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "seat center",
+      "from": [
+        5,
+        5.5,
+        5
+      ],
+      "to": [
+        11,
+        7.5,
+        13
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            10.5
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            13
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            13
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "left seat edge",
+      "from": [
+        3,
+        5.5,
+        5
+      ],
+      "to": [
+        5,
+        7.5,
+        11
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            10.5
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            3,
+            5,
+            5,
+            11
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            3,
+            5,
+            5,
+            11
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "right seat edge",
+      "from": [
+        11,
+        5.5,
+        5
+      ],
+      "to": [
+        13,
+        7.5,
+        11
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            5,
+            8.5,
+            11,
+            10.5
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            11,
+            5,
+            13,
+            11
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            11,
+            5,
+            13,
+            11
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "lower back plank",
+      "from": [
+        5,
+        9.625,
+        11
+      ],
+      "to": [
+        11,
+        11.875,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            4.125,
+            11,
+            6.375
+          ],
+          "texture": "#oak"
+        },
+        "south": {
+          "uv": [
+            5,
+            4.125,
+            11,
+            6.375
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            5,
+            11,
+            11,
+            13
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            5,
+            11,
+            11,
+            13
+          ],
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "name": "upper back plank",
+      "from": [
+        5,
+        12.625,
+        11
+      ],
+      "to": [
+        11,
+        14.875,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            1.125,
+            11,
+            3.375
+          ],
+          "texture": "#oak"
+        },
+        "south": {
+          "uv": [
+            5,
+            1.125,
+            11,
+            3.375
+          ],
+          "texture": "#oak"
+        },
+        "up": {
+          "uv": [
+            5,
+            11,
+            11,
+            13
+          ],
+          "texture": "#oak"
+        },
+        "down": {
+          "uv": [
+            5,
+            11,
+            11,
+            13
+          ],
+          "texture": "#oak"
+        }
+      }
+    }
+  ]
+}

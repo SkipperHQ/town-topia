@@ -34,3 +34,6 @@ replay_pid*.log
 
 # ./gradlew runData bookkeeping
 src/generated/resources/.cache/
+
+# extra game folder made by the checkServer run
+run-checks

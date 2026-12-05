@@ -1,0 +1,168 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "#planks",
+    "gold": "minecraft:block/gold_block",
+    "candle": "minecraft:block/white_candle",
+    "keys": "towntopia:block/zalith_piano_keys",
+    "sheet": "towntopia:block/zalith_piano_sheet"
+  },
+  "elements": [
+    {
+      "name": "side right",
+      "from": [0, 0, 6],
+      "to": [2, 16, 16],
+      "faces": {
+        "north": {"uv": [14, 0, 16, 16], "texture": "#planks"},
+        "east": {"uv": [0, 0, 10, 16], "texture": "#planks"},
+        "south": {"uv": [0, 0, 2, 16], "texture": "#planks"},
+        "west": {"uv": [6, 0, 16, 16], "texture": "#planks"},
+        "up": {"uv": [0, 6, 2, 16], "texture": "#planks"},
+        "down": {"uv": [0, 0, 2, 10], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "plinth",
+      "from": [2, 0, 6],
+      "to": [16, 2, 16],
+      "faces": {
+        "north": {"uv": [0, 14, 14, 16], "texture": "#trim"},
+        "east": {"uv": [0, 14, 10, 16], "texture": "#trim"},
+        "south": {"uv": [2, 14, 16, 16], "texture": "#trim"},
+        "west": {"uv": [6, 14, 16, 16], "texture": "#trim"},
+        "up": {"uv": [2, 6, 16, 16], "texture": "#trim"},
+        "down": {"uv": [2, 0, 16, 10], "texture": "#trim"}
+      }
+    },
+    {
+      "name": "lower case",
+      "from": [2, 2, 7],
+      "to": [16, 12, 16],
+      "faces": {
+        "north": {"uv": [0, 4, 14, 14], "texture": "#planks"},
+        "east": {"uv": [0, 4, 9, 14], "texture": "#planks"},
+        "south": {"uv": [2, 4, 16, 14], "texture": "#planks"},
+        "west": {"uv": [7, 4, 16, 14], "texture": "#planks"},
+        "up": {"uv": [2, 7, 16, 16], "texture": "#planks"},
+        "down": {"uv": [2, 0, 16, 9], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "pedal right",
+      "from": [11, 1, 2],
+      "to": [13, 2, 6],
+      "faces": {
+        "north": {"uv": [3, 14, 5, 15], "texture": "#gold"},
+        "east": {"uv": [10, 14, 14, 15], "texture": "#gold"},
+        "south": {"uv": [11, 14, 13, 15], "texture": "#gold"},
+        "west": {"uv": [2, 14, 6, 15], "texture": "#gold"},
+        "up": {"uv": [11, 2, 13, 6], "texture": "#gold"},
+        "down": {"uv": [11, 10, 13, 14], "texture": "#gold"}
+      }
+    },
+    {
+      "name": "pedal middle",
+      "from": [15, 1, 2],
+      "to": [16, 2, 6],
+      "faces": {
+        "north": {"uv": [0, 14, 1, 15], "texture": "#gold"},
+        "east": {"uv": [10, 14, 14, 15], "texture": "#gold"},
+        "south": {"uv": [15, 14, 16, 15], "texture": "#gold"},
+        "west": {"uv": [2, 14, 6, 15], "texture": "#gold"},
+        "up": {"uv": [15, 2, 16, 6], "texture": "#gold"},
+        "down": {"uv": [15, 10, 16, 14], "texture": "#gold"}
+      }
+    },
+    {
+      "name": "toe right",
+      "from": [0, 0, 1],
+      "to": [2, 2, 6],
+      "faces": {
+        "north": {"uv": [14, 14, 16, 16], "texture": "#trim"},
+        "east": {"uv": [10, 14, 15, 16], "texture": "#trim"},
+        "south": {"uv": [0, 14, 2, 16], "texture": "#trim"},
+        "west": {"uv": [1, 14, 6, 16], "texture": "#trim"},
+        "up": {"uv": [0, 1, 2, 6], "texture": "#trim"},
+        "down": {"uv": [0, 10, 2, 15], "texture": "#trim"}
+      }
+    },
+    {
+      "name": "leg right",
+      "from": [0, 2, 1],
+      "to": [2, 12, 3],
+      "faces": {
+        "north": {"uv": [14, 4, 16, 14], "texture": "#trim"},
+        "east": {"uv": [13, 4, 15, 14], "texture": "#trim"},
+        "south": {"uv": [0, 4, 2, 14], "texture": "#trim"},
+        "west": {"uv": [1, 4, 3, 14], "texture": "#trim"},
+        "up": {"uv": [0, 1, 2, 3], "texture": "#trim"},
+        "down": {"uv": [0, 13, 2, 15], "texture": "#trim"}
+      }
+    },
+    {
+      "name": "upper case",
+      "from": [2, 12, 7],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 14, 4], "texture": "#planks"},
+        "east": {"uv": [0, 0, 9, 4], "texture": "#planks"},
+        "south": {"uv": [2, 0, 16, 4], "texture": "#planks"},
+        "west": {"uv": [7, 0, 16, 4], "texture": "#planks"},
+        "up": {"uv": [2, 7, 16, 16], "texture": "#planks"},
+        "down": {"uv": [2, 0, 16, 9], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "key shelf",
+      "from": [0, 12, 0],
+      "to": [16, 14, 6],
+      "faces": {
+        "north": {"uv": [0, 2, 16, 4], "texture": "#planks"},
+        "east": {"uv": [10, 2, 16, 4], "texture": "#planks"},
+        "south": {"uv": [0, 2, 16, 4], "texture": "#planks"},
+        "west": {"uv": [0, 2, 6, 4], "texture": "#planks"},
+        "up": {"uv": [0, 0, 16, 6], "texture": "#planks"},
+        "down": {"uv": [0, 10, 16, 16], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "keys",
+      "from": [2, 14, 1],
+      "to": [16, 15, 6],
+      "faces": {
+        "up": {"uv": [0, 0, 14, 5], "texture": "#keys"},
+        "north": {"uv": [0, 5, 14, 6], "texture": "#keys"},
+        "east": {"uv": [0, 6, 1, 7], "texture": "#keys"},
+        "south": {"uv": [0, 6, 1, 7], "texture": "#keys"},
+        "west": {"uv": [0, 6, 1, 7], "texture": "#keys"},
+        "down": {"uv": [0, 6, 1, 7], "texture": "#keys"}
+      }
+    },
+    {
+      "name": "key end right",
+      "from": [0, 14, 0],
+      "to": [2, 16, 6],
+      "faces": {
+        "north": {"uv": [14, 0, 16, 2], "texture": "#planks"},
+        "east": {"uv": [10, 0, 16, 2], "texture": "#planks"},
+        "south": {"uv": [0, 0, 2, 2], "texture": "#planks"},
+        "west": {"uv": [0, 0, 6, 2], "texture": "#planks"},
+        "up": {"uv": [0, 0, 2, 6], "texture": "#planks"},
+        "down": {"uv": [0, 10, 2, 16], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "rail",
+      "from": [2, 12, 6],
+      "to": [16, 16, 7],
+      "faces": {
+        "north": {"uv": [0, 0, 14, 4], "texture": "#trim"},
+        "east": {"uv": [9, 0, 10, 4], "texture": "#trim"},
+        "south": {"uv": [2, 0, 16, 4], "texture": "#trim"},
+        "west": {"uv": [6, 0, 7, 4], "texture": "#trim"},
+        "up": {"uv": [2, 6, 16, 7], "texture": "#trim"},
+        "down": {"uv": [2, 9, 16, 10], "texture": "#trim"}
+      }
+    }
+  ]
+}

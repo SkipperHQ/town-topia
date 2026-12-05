@@ -1,0 +1,7 @@
+{
+  "parent": "towntopia:block/zalith_piano_bench_template",
+  "textures": {
+    "planks": "minecraft:block/oak_planks",
+    "trim": "minecraft:block/stripped_oak_log"
+  }
+}

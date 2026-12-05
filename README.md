@@ -9,15 +9,22 @@ A mod for **Minecraft 1.21.1** on **NeoForge**, with **GeckoLib 4.8.4**.
 - Download: [CurseForge](https://www.curseforge.com/minecraft/mc-mods/towntopia)
 - Website and wiki: [town-topia.com](https://town-topia.com)
 
+> **All Rights Reserved. This is not open source.**
+>
+> This repository contains TownTopia's full code and all of its art: textures, models, animations,
+> sounds, music and building blueprints. Being able to see or download them here does **not** make them
+> free to use. You may not copy, re-upload, port or reuse any of it, code or art, in another project or
+> as your own download, except for what [LICENSE](LICENSE) allows. Want to do something it does not
+> cover? Ask us first.
+
 ## What is in this repository
 
 - `src/main/java`: the mod's code.
-- `src/main/resources`: the mixin settings, the game data (recipes, loot tables, tags, advancements,
-  farm crops) and the language files.
+- `src/main/resources`: the textures, models, animations, sounds, music, building blueprints, language
+  files and game data (recipes, loot tables, tags, advancements, farm crops).
+- `src/test/java`: the automated tests.
 - `jar/`: the compiled mod, ready to put in your `mods` folder.
-
-Textures, models, animations, sounds and music are **not** in this repository. They are only in the
-compiled jar.
+- `CHANGELOG.md`: what changed in each update.
 
 ## Building
 
@@ -25,13 +32,13 @@ compiled jar.
 gradlew build
 ```
 
-This compiles the code, but the jar it makes has no textures, models or sounds. To play, use the jar
-in `jar/` or a download from CurseForge.
+This builds the full mod into `build/libs`. You may build and change it for your own use, but you may
+not share or upload what you build. To play, use the jar in `jar/` or a download from CurseForge.
 
 ## License
 
 TownTopia is All Rights Reserved, with permissions: you may play it, put it in modpacks, make videos
 and write addons. Read [LICENSE](LICENSE) for the details. Bug reports, ideas and translations are
-welcome as GitHub issues. Pull requests are not accepted.
+welcome as GitHub issues, and pull requests are welcome too (see LICENSE point 5).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

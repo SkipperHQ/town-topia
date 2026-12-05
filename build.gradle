@@ -52,9 +52,25 @@ neoForge {
     runs {
         client {
             client()
+            // -PclientAutoConnect=127.0.0.1:25571 joins that server at start (tools/mctest/human_checks.py).
+            def clientAutoConnect = providers.gradleProperty('clientAutoConnect')
+            if (clientAutoConnect.isPresent()) {
+                programArguments.addAll '--quickPlayMultiplayer', clientAutoConnect.get()
+            }
 
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        // A normal (not headless) server for guided checks by a person, driven by
+        // tools/mctest/human_checks.py. Its own folder, so the test harness and your
+        // own worlds are never touched.
+        checkServer {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-checks')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            logLevel = org.slf4j.event.Level.INFO
         }
 
         server {
@@ -172,10 +188,10 @@ neoForge {
 // runData writes straight into src/main/resources (datagen/SettingsLangData), so src/generated/resources
 // only ever gets runData's .cache. A standard data provider would write there: add it back as a srcDir then.
 
-// Notes (.md) and .webp reference pictures beside the sources stay out of the game:
+// Folder notes for agents (CLAUDE.md) and the .webp reference pictures stay out of the game:
 // Minecraft only takes lower-case file names, so each one logged "Invalid path in pack".
 tasks.named('processResources', ProcessResources).configure {
-    exclude '**/*.md', '**/*.webp'
+    exclude '**/CLAUDE.md', '**/*.webp'
 }
 
 // The license rides inside the jar, so every copy (modpacks included) carries it.

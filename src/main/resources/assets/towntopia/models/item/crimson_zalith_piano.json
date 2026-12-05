@@ -1,0 +1,12 @@
+{
+  "parent": "towntopia:block/crimson_zalith_piano",
+  "display": {
+    "gui": {"rotation": [30, 225, 0], "translation": [1.9417, -1.2586, -2.9687], "scale": [0.3432, 0.3432, 0.3432]},
+    "ground": {"rotation": [0, 0, 0], "translation": [-2, 1.125, 0], "scale": [0.25, 0.25, 0.25]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [3.6, -3.375, 0], "scale": [0.45, 0.45, 0.45]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [-1.4142, 0.6487, -1.4451], "scale": [0.25, 0.25, 0.25]},
+    "thirdperson_lefthand": {"rotation": [75, 45, 0], "translation": [1.4142, 3.3807, -2.1771], "scale": [0.25, 0.25, 0.25]},
+    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [-1.4142, -1.875, 1.4142], "scale": [0.25, 0.25, 0.25]},
+    "firstperson_lefthand": {"rotation": [0, 45, 0], "translation": [1.4142, -1.875, -1.4142], "scale": [0.25, 0.25, 0.25]}
+  }
+}

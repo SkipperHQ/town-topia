@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,side=left": {"model": "towntopia:block/mangrove_zalith_piano_bench_left"},
+    "facing=north,side=right": {"model": "towntopia:block/mangrove_zalith_piano_bench_right"},
+    "facing=east,side=left": {"model": "towntopia:block/mangrove_zalith_piano_bench_left", "y": 90},
+    "facing=east,side=right": {"model": "towntopia:block/mangrove_zalith_piano_bench_right", "y": 90},
+    "facing=south,side=left": {"model": "towntopia:block/mangrove_zalith_piano_bench_left", "y": 180},
+    "facing=south,side=right": {"model": "towntopia:block/mangrove_zalith_piano_bench_right", "y": 180},
+    "facing=west,side=left": {"model": "towntopia:block/mangrove_zalith_piano_bench_left", "y": 270},
+    "facing=west,side=right": {"model": "towntopia:block/mangrove_zalith_piano_bench_right", "y": 270}
+  }
+}

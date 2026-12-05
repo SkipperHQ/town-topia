@@ -1,0 +1,12 @@
+{
+  "parent": "towntopia:block/cherry_zalith_piano_bench",
+  "display": {
+    "gui": {"rotation": [30, 225, 0], "translation": [3.008, 3.1158, -1.6745], "scale": [0.5317, 0.5317, 0.5317]},
+    "ground": {"rotation": [0, 0, 0], "translation": [-2.1333, 3.9333, 0], "scale": [0.2667, 0.2667, 0.2667]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [3.84, 1.68, 0], "scale": [0.48, 0.48, 0.48]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [-1.5085, 1.2845, 1.292], "scale": [0.2667, 0.2667, 0.2667]},
+    "thirdperson_lefthand": {"rotation": [75, 45, 0], "translation": [1.5085, 4.1987, 0.5111], "scale": [0.2667, 0.2667, 0.2667]},
+    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [-1.5085, 0.9333, 1.5085], "scale": [0.2667, 0.2667, 0.2667]},
+    "firstperson_lefthand": {"rotation": [0, 45, 0], "translation": [1.5085, 0.9333, -1.5085], "scale": [0.2667, 0.2667, 0.2667]}
+  }
+}

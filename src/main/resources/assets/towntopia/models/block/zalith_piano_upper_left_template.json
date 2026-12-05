@@ -1,0 +1,123 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "#planks",
+    "gold": "minecraft:block/gold_block",
+    "candle": "minecraft:block/white_candle",
+    "keys": "towntopia:block/zalith_piano_keys",
+    "sheet": "towntopia:block/zalith_piano_sheet"
+  },
+  "elements": [
+    {
+      "name": "side left",
+      "from": [14, 0, 6],
+      "to": [16, 7, 16],
+      "faces": {
+        "north": {"uv": [0, 9, 2, 16], "texture": "#planks"},
+        "east": {"uv": [0, 9, 10, 16], "texture": "#planks"},
+        "south": {"uv": [14, 9, 16, 16], "texture": "#planks"},
+        "west": {"uv": [6, 9, 16, 16], "texture": "#planks"},
+        "up": {"uv": [14, 6, 16, 16], "texture": "#planks"},
+        "down": {"uv": [14, 0, 16, 10], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "upper case",
+      "from": [0, 0, 7],
+      "to": [14, 7, 16],
+      "faces": {
+        "north": {"uv": [2, 9, 16, 16], "texture": "#planks"},
+        "east": {"uv": [0, 9, 9, 16], "texture": "#planks"},
+        "south": {"uv": [0, 9, 14, 16], "texture": "#planks"},
+        "west": {"uv": [7, 9, 16, 16], "texture": "#planks"},
+        "up": {"uv": [0, 7, 14, 16], "texture": "#planks"},
+        "down": {"uv": [0, 0, 14, 9], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "rail",
+      "from": [0, 0, 6],
+      "to": [14, 1, 7],
+      "faces": {
+        "north": {"uv": [2, 15, 16, 16], "texture": "#trim"},
+        "east": {"uv": [9, 15, 10, 16], "texture": "#trim"},
+        "south": {"uv": [0, 15, 14, 16], "texture": "#trim"},
+        "west": {"uv": [6, 15, 7, 16], "texture": "#trim"},
+        "up": {"uv": [0, 6, 14, 7], "texture": "#trim"},
+        "down": {"uv": [0, 9, 14, 10], "texture": "#trim"}
+      }
+    },
+    {
+      "name": "front panel",
+      "from": [0, 1, 6],
+      "to": [12, 6, 7],
+      "faces": {
+        "north": {"uv": [4, 10, 16, 15], "texture": "#trim"},
+        "east": {"uv": [9, 10, 10, 15], "texture": "#trim"},
+        "south": {"uv": [0, 10, 12, 15], "texture": "#trim"},
+        "west": {"uv": [6, 10, 7, 15], "texture": "#trim"},
+        "up": {"uv": [0, 6, 12, 7], "texture": "#trim"},
+        "down": {"uv": [0, 9, 12, 10], "texture": "#trim"}
+      }
+    },
+    {
+      "name": "sheet music",
+      "from": [0, 1, 5],
+      "to": [5, 6, 6],
+      "faces": {
+        "north": {"uv": [0, 0, 5, 5], "texture": "#sheet"},
+        "east": {"uv": [0, 6, 1, 7], "texture": "#sheet"},
+        "south": {"uv": [0, 6, 1, 7], "texture": "#sheet"},
+        "west": {"uv": [0, 6, 1, 7], "texture": "#sheet"},
+        "up": {"uv": [0, 6, 1, 7], "texture": "#sheet"},
+        "down": {"uv": [0, 6, 1, 7], "texture": "#sheet"}
+      }
+    },
+    {
+      "name": "lid",
+      "from": [0, 7, 5],
+      "to": [16, 8, 16],
+      "faces": {
+        "north": {"uv": [0, 8, 16, 9], "texture": "#planks"},
+        "east": {"uv": [0, 8, 11, 9], "texture": "#planks"},
+        "south": {"uv": [0, 8, 16, 9], "texture": "#planks"},
+        "west": {"uv": [5, 8, 16, 9], "texture": "#planks"},
+        "up": {"uv": [0, 5, 16, 16], "texture": "#planks"},
+        "down": {"uv": [0, 0, 16, 11], "texture": "#planks"}
+      }
+    },
+    {
+      "name": "candle left",
+      "from": [10, 8, 10],
+      "to": [12, 14, 12],
+      "faces": {
+        "north": {"uv": [0, 8, 2, 14], "texture": "#candle"},
+        "east": {"uv": [0, 8, 2, 14], "texture": "#candle"},
+        "south": {"uv": [0, 8, 2, 14], "texture": "#candle"},
+        "west": {"uv": [0, 8, 2, 14], "texture": "#candle"},
+        "up": {"uv": [0, 6, 2, 8], "texture": "#candle"},
+        "down": {"uv": [0, 14, 2, 16], "texture": "#candle"}
+      }
+    },
+    {
+      "name": "candle left wick",
+      "from": [10.5, 14, 11],
+      "to": [11.5, 15, 11],
+      "rotation": {"angle": 45, "axis": "y", "origin": [11, 14, 11]},
+      "faces": {
+        "north": {"uv": [0, 5, 1, 6], "texture": "#candle"},
+        "south": {"uv": [0, 5, 1, 6], "texture": "#candle"}
+      }
+    },
+    {
+      "name": "candle left wick",
+      "from": [10.5, 14, 11],
+      "to": [11.5, 15, 11],
+      "rotation": {"angle": -45, "axis": "y", "origin": [11, 14, 11]},
+      "faces": {
+        "north": {"uv": [0, 5, 1, 6], "texture": "#candle"},
+        "south": {"uv": [0, 5, 1, 6], "texture": "#candle"}
+      }
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "bard_piano": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/dynamic_villages_bard_piano_track",
+        "stream": true
+      }
+    ]
+  },
+  "bard_showoff_violin": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_violin"
+      }
+    ]
+  },
+  "bard_showoff_violin_2": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_violin_2"
+      }
+    ]
+  },
+  "bard_showoff_violin_1": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_violin_1"
+      }
+    ]
+  },
+  "bard_showoff_violin_3": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_violin_3"
+      }
+    ]
+  },
+  "bard_showoff_violin_4": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_violin_4"
+      }
+    ]
+  },
+  "bard_showoff_bongos_1": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_bongos_1"
+      }
+    ]
+  },
+  "bard_showoff_bongos_2": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_bongos_2"
+      }
+    ]
+  },
+  "bard_showoff_bongos_3": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_bongos_3"
+      }
+    ]
+  },
+  "bard_showoff_bongos_4": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_bongos_4"
+      }
+    ]
+  },
+  "bard_sunny_lane": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/sunny_lane_violin"
+      }
+    ]
+  },
+  "bard_sunny_lane_bass": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/sunny_lane_bass"
+      }
+    ]
+  },
+  "bard_get_up_and_go": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/get_up_and_go_guitar"
+      }
+    ]
+  },
+  "bard_showoff_bass": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/showoff_bass"
+      }
+    ]
+  },
+  "bard_band_violin": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/long_road_ahead_violin",
+        "stream": true
+      }
+    ]
+  },
+  "bard_band_guitar": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/long_road_ahead_guitar",
+        "stream": true
+      }
+    ]
+  },
+  "bard_band_bass": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/long_road_ahead_bass",
+        "stream": true
+      }
+    ]
+  },
+  "bard_band_bongos": {
+    "sounds": [
+      {
+        "name": "towntopia:bard/long_road_ahead_bongos",
+        "stream": true
+      }
+    ]
+  },
+  "enchanter_enchanting": {
+    "subtitle": "subtitles.dynamicvillages.enchanter_enchanting",
+    "sounds": [
+      {
+        "name": "towntopia:enchanter/enchanting_loop",
+        "stream": true
+      }
+    ]
+  },
+  "enchanter_trance": {
+    "subtitle": "subtitles.dynamicvillages.enchanter_trance",
+    "sounds": [
+      {
+        "name": "towntopia:enchanter/trance_loop",
+        "stream": true
+      }
+    ]
+  },
+  "druid_casting_tree": {
+    "subtitle": "subtitles.dynamicvillages.druid_casting_tree",
+    "sounds": [
+      {
+        "name": "towntopia:druid/druid_casting_tree",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "druid_casting_tree_finish": {
+    "subtitle": "subtitles.dynamicvillages.druid_casting_tree_finish",
+    "sounds": [
+      "towntopia:druid/druid_casting_tree_finish"
+    ]
+  },
+  "druid_casting_crops": {
+    "subtitle": "subtitles.dynamicvillages.druid_casting_crops",
+    "sounds": [
+      {
+        "name": "towntopia:druid/druid_casting_crops",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "druid_casting_crops_finish": {
+    "subtitle": "subtitles.dynamicvillages.druid_casting_crops_finish",
+    "sounds": [
+      "towntopia:druid/druid_casting_crops_finish"
+    ]
+  },
+  "druid_casting_shaft": {
+    "subtitle": "subtitles.dynamicvillages.druid_casting_shaft",
+    "sounds": [
+      {
+        "name": "towntopia:druid/druid_casting_shaft",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "druid_casting_shaft_finish": {
+    "subtitle": "subtitles.dynamicvillages.druid_casting_shaft_finish",
+    "sounds": [
+      "towntopia:druid/druid_casting_shaft_finish"
+    ]
+  },
+  "raid_warlord_horn": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_horn",
+    "sounds": [
+      {
+        "name": "towntopia:raid_warlord/raid_warlord_horn",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "raid_warlord_roar": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_roar",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_roar1",
+      "towntopia:raid_warlord/raid_warlord_roar2"
+    ]
+  },
+  "raid_warlord_step": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_step",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_step1",
+      "towntopia:raid_warlord/raid_warlord_step2",
+      "towntopia:raid_warlord/raid_warlord_step3"
+    ]
+  },
+  "raid_warlord_swing": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_swing",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_swing1",
+      "towntopia:raid_warlord/raid_warlord_swing2"
+    ]
+  },
+  "raid_warlord_slam": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_slam",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_slam"
+    ]
+  },
+  "raid_warlord_hurt": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_hurt",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_hurt1",
+      "towntopia:raid_warlord/raid_warlord_hurt2",
+      "towntopia:raid_warlord/raid_warlord_hurt3"
+    ]
+  },
+  "raid_warlord_idle": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_idle",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_idle1",
+      "towntopia:raid_warlord/raid_warlord_idle2"
+    ]
+  },
+  "raid_warlord_pound": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_pound",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_pound"
+    ]
+  },
+  "raid_warlord_death": {
+    "subtitle": "subtitles.dynamicvillages.raid_warlord_death",
+    "sounds": [
+      "towntopia:raid_warlord/raid_warlord_death1"
+    ]
+  }
+}

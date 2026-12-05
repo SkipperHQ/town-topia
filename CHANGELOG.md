@@ -2,9 +2,29 @@
 
 Newest update first. Each section can be pasted as the CurseForge changelog for that upload.
 
-## Next update (after 0.1.4)
+## 0.1.5
 
 ### New
+
+**See what villagers are making**
+- While a villager crafts, the item floats in a bubble above its crafting table, anvil, furnace, smoker or other
+  station, and stays a few seconds after it is made.
+- Blacksmith, Cook, Builder, Enchanter, the miner's torches, the archer's arrows and bows, tool crafting, bread
+  and the farmer's composter.
+- Only you see it. Turn it off with showCraftingBubbles in the client config.
+
+**Works with other mods (all optional, TownTopia runs fine without them)**
+- Map mods: villages show on Diorama, Xaero's Minimap and World Map, and JourneyMap: the village's land as an
+  outline, a bell icon with the owner and how the village is doing on hover, icons for your buildings (who lives and
+  works there), and villager job icons. Pins for raids, for a villager found with "Locate villager", and on starving
+  villagers. You see your own villages and the ones you have walked into. Each part can be switched in the configs.
+- Waystones: once a village's Town Hall is built, a waystone named after the village ("Village of Everton (Alex)")
+  is placed next to its bell and unlocked for its owner, officers and friends. Waystones on a village's land are
+  open to everyone but Hostile players; switch that off and the new "Use waystones" row on the Mayor's
+  Land > Rights page decides instead.
+- Jade, WTHIT and The One Probe: looking at a villager or nomad shows its job and level, health, what it is doing,
+  trained jobs for nomads, and warnings (no bed, stuck). Looking at a building token in an item frame shows the
+  building and whether it works, and why not. Every line can be switched on or off in the client config.
 
 **Villager Diary**
 - The villager window has two tabs above it: Profile (the window as before) and Diary.
@@ -54,10 +74,10 @@ Newest update first. Each section can be pasted as the CurseForge changelog for 
 ### Changed
 
 **Tidier Mayor Overview**
-- The top is one slim line: the owner and how old the village is, with Customise at its end. Hover it for the
-  full founding date. The village name is no longer shown twice.
-- The Villagers, Buildings, Land and Raids won cards sit four to a row, with the number big on top and its
-  name under it. Villagers has a clearer icon.
+- The top is its own box: the village name, with the owner and how old the village is under it, and Customise
+  beside them. Hover it for the full founding date.
+- The Villagers, Buildings, Land and Raids won cards are one line each, two to a row: icon, name, and the number
+  at the end. Villagers has a clearer icon.
 - Lately now shows as many recent events as fit, down to the bottom of the window, instead of only three.
 
 **Intelligence only comes from books and school**
@@ -84,3 +104,18 @@ Newest update first. Each section can be pasted as the CurseForge changelog for 
   else: the decorated tree is left standing.
 - The Butchery window's Checks line is now translated.
 - With shaders (Iris) on, the village border no longer shows a stray copy in the wrong place.
+- New buildings in a big village no longer fail as "too large" because the scan counted other buildings' floors.
+- Generated villages get the full 19x19 chunk border, like villages founded by hand (was 13x13). Older generated
+  villages grow on world load, only where that touches no other village.
+- Miners use the village's stored torches before crafting new ones, and gravel or sand above a dug block no
+  longer falls on them.
+- Farmers replant the same crop that grew on each tile.
+- Lumberjacks take a branch that rests on a bee nest.
+- Ranch: an animal leaning on the fence counts on the side it stands, and ranch and range tokens find a gate up
+  to two blocks from their post.
+- A lead held by a villager never drops a lead item.
+- Storage rooms no longer count containers on the floor above.
+- Village names: an operator-set founding date shows the same day for every player, whatever their time zone;
+  Customise always answers (it says when you are too far from the Mayor); a generated name never matches a
+  custom "Village of X"; turning welcome lines off and on no longer greets everyone already inside a village.
+- Big servers: the village names list is sent in parts, so it can't go over the packet size limit.

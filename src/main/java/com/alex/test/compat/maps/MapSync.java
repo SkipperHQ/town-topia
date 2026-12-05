@@ -127,7 +127,7 @@ public final class MapSync {
             }
             if (list.equals(sent.get(p.getUUID()))) continue;
             sent.put(p.getUUID(), list);
-            MapPayloads.send(p, new MapPayloads.Villages(list));
+            MapPayloads.sendVillages(p, list);
         }
     }
 

@@ -71,21 +71,37 @@ public final class MapPayloads {
     /** A finished building on the map, for players who belong to its village. kind = the building's class name; people = who lives or works there. */
     public record Building(String name, String kind, BlockPos pos, List<String> people) {}
 
-    /** Every village this player's map shows (replaces the list sent before). */
-    public record Villages(List<Village> villages) implements CustomPacketPayload {
+    /** Most villages in one {@link Villages} part. */
+    static final int PART_SIZE = 128;
+    /**
+     * Most estimated bytes in one part, well under Minecraft's 1 MiB packet limit: a village the player belongs to
+     * carries its buildings and who lives there, so a part of big villages fills up before {@link #PART_SIZE}.
+     */
+    static final int PART_BYTES = 512 * 1024;
+
+    /**
+     * One part of every village this player's map shows: {@code first} starts a new list, {@code last} makes it the
+     * map's (replacing the list sent before). Sent in parts so a server showing hundreds of villages never passes the
+     * packet size limit (that kicks the player).
+     */
+    public record Villages(List<Village> villages, boolean first, boolean last) implements CustomPacketPayload {
         public static final Type<Villages> TYPE = new Type<>(id("map_villages"));
         public static final StreamCodec<FriendlyByteBuf, Villages> CODEC = CustomPacketPayload.codec(Villages::write, Villages::read);
 
         private void write(FriendlyByteBuf buf) {
+            buf.writeBoolean(first);
+            buf.writeBoolean(last);
             buf.writeVarInt(villages.size());
             for (Village v : villages) v.write(buf);
         }
 
         private static Villages read(FriendlyByteBuf buf) {
-            int n = buf.readVarInt();
-            List<Village> list = new ArrayList<>(Math.min(n, 1024));
+            boolean first = buf.readBoolean();
+            boolean last = buf.readBoolean();
+            int n = Math.min(buf.readVarInt(), PART_SIZE);
+            List<Village> list = new ArrayList<>(n);
             for (int i = 0; i < n; i++) list.add(Village.read(buf));
-            return new Villages(list);
+            return new Villages(list, first, last);
         }
 
         @Override
@@ -215,10 +231,59 @@ public final class MapPayloads {
         return out;
     }
 
+    /**
+     * Sends this player's whole village list in parts: at most {@link #PART_SIZE} villages and about
+     * {@link #PART_BYTES} each. At least one part, so an empty list still clears the map.
+     */
+    public static void sendVillages(ServerPlayer player, List<Village> villages) {
+        if (!canReceive(player)) return;
+        List<List<Village>> parts = new ArrayList<>();
+        List<Village> part = new ArrayList<>();
+        int bytes = 0;
+        for (Village v : villages) {
+            int size = estimate(v);
+            if (!part.isEmpty() && (part.size() >= PART_SIZE || bytes + size > PART_BYTES)) {
+                parts.add(part);
+                part = new ArrayList<>();
+                bytes = 0;
+            }
+            part.add(v);
+            bytes += size;
+        }
+        parts.add(part);
+        for (int i = 0; i < parts.size(); i++) {
+            PacketDistributor.sendToPlayer(player, new Villages(parts.get(i), i == 0, i == parts.size() - 1));
+        }
+    }
+
+    /** Bytes a village takes at most once written (3 per character: UTF-8), as {@link Village#write} cuts it. */
+    private static int estimate(Village v) {
+        int chars = Math.min(v.name().length(), 256) + Math.min(v.dimension().length(), 256) + lineChars(v.info());
+        int bytes = 64;
+        int n = Math.min(v.buildings().size(), 512);
+        for (int i = 0; i < n; i++) {
+            Building b = v.buildings().get(i);
+            chars += Math.min(b.name().length(), 128) + Math.min(b.kind().length(), 64) + lineChars(b.people());
+            bytes += 16;
+        }
+        return bytes + chars * 3;
+    }
+
+    private static int lineChars(List<String> lines) {
+        int chars = 0;
+        int n = Math.min(lines.size(), 64);
+        for (int i = 0; i < n; i++) {
+            String s = lines.get(i);
+            chars += (s == null ? 0 : Math.min(s.length(), 256)) + 3;
+        }
+        return chars;
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1").optional();
+        // "2" since the village list goes in parts (12-05); a game on "1" just gets no map messages.
+        var registrar = event.registrar("2").optional();
         registrar.playToClient(Villages.TYPE, Villages.CODEC,
-                (p, ctx) -> ctx.enqueueWork(() -> com.alex.test.compat.maps.client.ClientMaps.villages(p.villages())));
+                (p, ctx) -> ctx.enqueueWork(() -> com.alex.test.compat.maps.client.ClientMaps.villagesPart(p.villages(), p.first(), p.last())));
         registrar.playToClient(Pin.TYPE, Pin.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.alex.test.compat.maps.client.ClientMaps.pin(p)));
         registrar.playToClient(Followed.TYPE, Followed.CODEC,

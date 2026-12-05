@@ -78,6 +78,19 @@ public final class ClientMaps {
         refresh();
     }
 
+    /** Parts of the list being received; null between lists. Client thread only. */
+    private static List<MapPayloads.Village> incoming;
+
+    /** One part of the village list: {@code first} starts it over, {@code last} swaps it in for the map. */
+    public static void villagesPart(List<MapPayloads.Village> part, boolean first, boolean last) {
+        if (first || incoming == null) incoming = new java.util.ArrayList<>();
+        incoming.addAll(part);
+        if (!last) return;
+        List<MapPayloads.Village> list = incoming;
+        incoming = null;
+        villages(list);
+    }
+
     public static void markers(List<MapPayloads.Marker> list) {
         markers = List.copyOf(list);
         refresh();
@@ -140,6 +153,7 @@ public final class ClientMaps {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         villages = List.of();
+        incoming = null;
         markers = List.of();
         for (Pinned p : pins) run("pin", p.remove());
         pins.clear();

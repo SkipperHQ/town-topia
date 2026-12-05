@@ -22,7 +22,7 @@ public final class ClaimRights {
 
     /** The grid's rows, top to bottom. */
     public static final List<Act> ROWS = List.of(Act.BUILD, Act.USE, Act.DOOR, Act.PEN_ANIMAL, Act.SHOP, Act.LOOK,
-            Act.MANAGE, Act.HARM_RESIDENT);
+            Act.MANAGE, Act.RAID_OMEN, Act.HARM_RESIDENT);
     /** The ranks the owner switches; Owner (all on) and Hostile (all off) are fixed. */
     public static final List<ClaimRank> COLUMNS = List.of(ClaimRank.OFFICER, ClaimRank.FRIEND, ClaimRank.VISITOR);
 

@@ -126,7 +126,12 @@ public final class ClaimLock {
         /** Hurting a villager, the Mayor or a golem: only the Owner (round 8). */
         HARM_RESIDENT(false),
         /** Hurting, leading, shearing, milking, feeding or riding an animal of a Ranch pen: Friend and up (round 8). */
-        PEN_ANIMAL(false);
+        PEN_ANIMAL(false),
+        /**
+         * Starting a Bad Omen raid on the village, or making one stronger (Minecraft's own raid too): Officer and
+         * Friend by default, never Visitor or Hostile unless the owner allows it ({@code OmenRights}).
+         */
+        RAID_OMEN(false);
 
         private final boolean land;
 

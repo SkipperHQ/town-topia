@@ -184,6 +184,12 @@ public final class RaidEvents {
         if (converted && village.raids().isChallengeActive()) return;
         MobEffectInstance omen = converted ? raidOmen : badOmen;
         int omenLevel = RaidOmenMath.clampLevel(omen.getAmplifier() + 1);
+        // Someone else's village: only the people its owner lets bring raids (OmenRights). The omen stays theirs.
+        if (!OmenRights.mayBring(player, village)) {
+            OmenRights.tellRefused(player, village);
+            if (converted) OmenRights.giveBack(player, omenLevel);
+            return;
+        }
         if (converted) player.clearRaidOmenPosition();
         boolean used = village.raids().onBadOmen(level, player, omenLevel);
         // Refused after Minecraft had already turned it into a Raid Omen: the Bad Omen comes back.

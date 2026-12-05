@@ -256,6 +256,7 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.builder.project.ProjectBlueprints.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.builder.copy.PlacedLand.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.raid.RaidEvents.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.raid.OmenRights.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.golem.GolemEvents.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.cleric.behavior.GuardianAngel.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.cleric.behavior.ClericCastDemo.class);

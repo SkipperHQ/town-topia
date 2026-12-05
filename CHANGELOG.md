@@ -126,4 +126,5 @@ Newest update first. Each section can be pasted as the CurseForge changelog for 
 - Village names: an operator-set founding date shows the same day for every player, whatever their time zone;
   Customise always answers (it says when you are too far from the Mayor); a generated name never matches a
   custom "Village of X"; turning welcome lines off and on no longer greets everyone already inside a village.
-- Big servers: the village names list is sent in parts, so it can't go over the packet size limit.
+- Big servers: the village names list and the villages sent to map mods go in parts, so they can't go over the
+  packet size limit and kick players.

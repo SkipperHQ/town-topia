@@ -26,6 +26,13 @@ Newest update first. Each section can be pasted as the CurseForge changelog for 
   trained jobs for nomads, and warnings (no bed, stuck). Looking at a building token in an item frame shows the
   building and whether it works, and why not. Every line can be switched on or off in the client config.
 
+**Bad Omen raids need the village's permission**
+- In a village someone owns, only players its new "Bring Bad Omen raids" row allows (Mayor > Land > Rights:
+  Owner, Officers and Friends to start with) can start a Bad Omen raid there. Minecraft's own raid, started just
+  outside the border, is stopped the same way.
+- Anyone else keeps their Bad Omen and is told why. Villages nobody owns are unchanged.
+- Server setting badOmenNeedsRight turns it off.
+
 **Villager Diary**
 - The villager window has two tabs above it: Profile (the window as before) and Diary.
 - The Diary is a book written in the villager's own words, one page per day, from waking up to going to bed.
@@ -110,7 +117,8 @@ Newest update first. Each section can be pasted as the CurseForge changelog for 
 - Miners use the village's stored torches before crafting new ones, and gravel or sand above a dug block no
   longer falls on them.
 - Farmers replant the same crop that grew on each tile.
-- Lumberjacks take a branch that rests on a bee nest.
+- Lumberjacks take a branch that rests on a bee nest, and put the apples they collect in storage instead of
+  carrying them all as lunch.
 - Ranch: an animal leaning on the fence counts on the side it stands, and ranch and range tokens find a gate up
   to two blocks from their post.
 - A lead held by a villager never drops a lead item.

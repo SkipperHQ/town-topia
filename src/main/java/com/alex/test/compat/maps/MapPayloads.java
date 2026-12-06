@@ -137,9 +137,22 @@ public final class MapPayloads {
     /**
      * A server map marker (from another server mod, through {@link MapMarkers}): an icon (an item id) at pos, or, with
      * area, a rectangle x1..x2, z1..z2 (blocks, inclusive) drawn as an outline. color is RGB; lines show on hover under the title.
+     * waypoint: also a waypoint on the player's screen in the world (Xaero's Minimap), for a player's own places such as
+     * party waypoints; without it the marker only shows on the maps.
      */
     public record Marker(String id, String dimension, BlockPos pos, String icon, String title, int color, List<String> lines,
-                         boolean area, int x1, int z1, int x2, int z2, boolean showIcon) {
+                         boolean area, int x1, int z1, int x2, int z2, boolean showIcon, boolean waypoint) {
+        /** A marker that only shows on the maps. */
+        public Marker(String id, String dimension, BlockPos pos, String icon, String title, int color, List<String> lines,
+                      boolean area, int x1, int z1, int x2, int z2, boolean showIcon) {
+            this(id, dimension, pos, icon, title, color, lines, area, x1, z1, x2, z2, showIcon, false);
+        }
+
+        /** This marker with or without the on-screen waypoint. */
+        public Marker withWaypoint(boolean on) {
+            return new Marker(id, dimension, pos, icon, title, color, lines, area, x1, z1, x2, z2, showIcon, on);
+        }
+
         void write(FriendlyByteBuf buf) {
             put(buf, id, 128);
             put(buf, dimension, 256);
@@ -154,11 +167,13 @@ public final class MapPayloads {
             buf.writeVarInt(x2);
             buf.writeVarInt(z2);
             buf.writeBoolean(showIcon);
+            buf.writeBoolean(waypoint);
         }
 
         static Marker read(FriendlyByteBuf buf) {
             return new Marker(buf.readUtf(128), buf.readUtf(256), buf.readBlockPos(), buf.readUtf(128), buf.readUtf(256), buf.readInt(),
-                    readLines(buf), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean());
+                    readLines(buf), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(),
+                    buf.readBoolean());
         }
     }
 
@@ -258,8 +273,9 @@ public final class MapPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        // "3" since the starving villager waypoints were removed; a game on an older version just gets no map messages.
-        var registrar = event.registrar("3").optional();
+        // "4" since markers can ask for an on-screen waypoint ("3": starving villager waypoints removed); a game on an
+        // older version just gets no map messages.
+        var registrar = event.registrar("4").optional();
         registrar.playToClient(Villages.TYPE, Villages.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.alex.test.compat.maps.client.ClientMaps.villagesPart(p.villages(), p.first(), p.last())));
         registrar.playToClient(Pin.TYPE, Pin.CODEC,

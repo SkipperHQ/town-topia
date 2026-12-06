@@ -165,9 +165,12 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
         if (!menu.isProfessionReplacement()) sizeForTab();
         super.init();
         if (menu.isProfessionReplacement()) return;
-        // The window's top is where the Profile window's top is, on every tab (redesign round 4, bigger book round 1):
-        // the tabs and header never jump when a tab changes the size. Kept on screen on short windows.
-        topPos = Math.clamp(baseTop(), TAB_HEIGHT, Math.max(TAB_HEIGHT, height - imageHeight));
+        // The window's top is where the Profile window's top is on Profile and Logs (redesign round 4): the tabs and
+        // header don't jump between them. The grown Diary window is centred on the screen itself, with the tabs' room
+        // above it and a row of controls' room under it. Kept on screen on short windows.
+        topPos = tab == TAB_DIARY
+                ? Math.clamp((height - imageHeight) / 2, TAB_HEIGHT, Math.max(TAB_HEIGHT, height - imageHeight - DIARY_BOTTOM_ROOM))
+                : Math.clamp(baseTop(), TAB_HEIGHT, Math.max(TAB_HEIGHT, height - imageHeight));
         if (diaryPage == null) diaryPage = new DiaryPage(font, menu.getDiary(), menu.getGoodDays(), menu.getProfession(), menu.getVillagerId(),
                 menu.getLeanings(), menu.getDiaryNumber());
         if (logsPage == null && menu.logsAllowed()) logsPage = new LogsPage(font, menu.getVillagerId());
@@ -796,7 +799,7 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
     /**
      * The window's size for the tab shown (docs/features/village-life/2026-12-05-diary-bigger-book.plan.md round 1).
      * Profile: its own size. Logs: as tall as the window with the pack (redesign round 4). Diary: grows into the free
-     * screen, wider on both sides (it stays centred) and taller downward (the top stays), never smaller than Logs.
+     * screen, wider on both sides and taller both ways (centred on the screen, init), never smaller than Logs.
      * Reads the screen's size, so call it before {@code super.init()}.
      */
     private void sizeForTab() {
@@ -805,7 +808,7 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
         imageHeight = tab == TAB_PROFILE ? baseHeight() : INVENTORY_HEIGHT;
         if (tab != TAB_DIARY) return;
         imageWidth = Math.clamp(width - DIARY_SIDE_ROOM * 2L, baseWidth, Math.max(baseWidth, DIARY_MAX_WIDTH));
-        imageHeight = Math.clamp(height - baseTop() - (long) DIARY_BOTTOM_ROOM, INVENTORY_HEIGHT, DIARY_MAX_HEIGHT);
+        imageHeight = Math.clamp(height - (long) TAB_HEIGHT - DIARY_BOTTOM_ROOM, INVENTORY_HEIGHT, DIARY_MAX_HEIGHT);
     }
 
     /** The Profile window's width and height: the size the tabs and the window's top are placed by. */

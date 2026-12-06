@@ -786,8 +786,12 @@ public final class VillagerScreen extends AbstractContainerScreen<VillagerMenu> 
 
     /** Biggest Diary window (bigger book round 1): wider lines stop being easy to read. */
     private static final int DIARY_MAX_WIDTH = 480, DIARY_MAX_HEIGHT = 300;
-    /** Screen kept free beside and under the grown Diary window. */
-    private static final int DIARY_SIDE_ROOM = 8, DIARY_BOTTOM_ROOM = 6;
+    /**
+     * Screen kept free beside and under the grown Diary window. The room underneath is one row of controls (24): add-ons
+     * draw bars and buttons right below the villager window, and with only a few pixels left they had to go above it,
+     * on top of the tabs.
+     */
+    private static final int DIARY_SIDE_ROOM = 8, DIARY_BOTTOM_ROOM = 24;
 
     /**
      * The window's size for the tab shown (docs/features/village-life/2026-12-05-diary-bigger-book.plan.md round 1).

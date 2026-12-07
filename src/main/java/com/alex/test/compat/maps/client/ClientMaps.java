@@ -25,7 +25,6 @@ public final class ClientMaps {
     private static volatile List<MapPayloads.Village> villages = List.of();
     private static volatile List<MapPayloads.Marker> markers = List.of();
     private static final List<Pinned> pins = new ArrayList<>();
-    /** waypoints that follow a villager until the server takes them down: key -> how to remove it from every map */
     private static int ticks;
 
     private record Pinned(long until, Runnable remove) {}
@@ -105,7 +104,7 @@ public final class ClientMaps {
         if (raid ? !ClientConfig.mapRaidPins() : !ClientConfig.mapLocatePins()) return;
         long until = System.currentTimeMillis() + ClientConfig.mapPinSeconds() * 1000L;
         int color = raid ? 0xFF5555 : 0x55FF55;
-        run("Diorama", () -> { if (diorama()) keep(until, DioramaMaps.pin(p)); });
+        run("Diorama", () -> { if (diorama()) keep(until, DioramaMaps.pin(p, raid, color)); });
         run("Xaero's Minimap", () -> { if (xaeroMinimap()) keep(until, XaeroMaps.pin(p, raid)); });
         run("JourneyMap", () -> { if (journeyMap()) keep(until, JourneyMapMaps.pin(p, color)); });
     }

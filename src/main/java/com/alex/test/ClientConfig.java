@@ -187,11 +187,11 @@ public final class ClientConfig {
         MAP_JOURNEYMAP = BUILDER.comment("Show villages on JourneyMap.").define("journeyMap", true);
         MAP_VILLAGE_ICONS = BUILDER
                 .comment("A bell on the map at each village (your villages always, others once you have walked into them).",
-                        "Hover it for the owner and how the village is doing. On Xaero's maps it is a waypoint instead.")
+                        "Hover it for the owner and how the village is doing. On Xaero's it is a waypoint on the World Map only.")
                 .define("villageIcons", true);
         MAP_NAMED_WAYPOINTS = BUILDER
-                .comment("Also add named waypoints for villages (Diorama's \"TownTopia Villages\" folder, a JourneyMap group),",
-                        "coloured by your rank: green owner, aqua officer, blue friend, yellow visitor, red hostile.")
+                .comment("Also add named waypoints for villages (Diorama's \"TownTopia Villages\" folder, a JourneyMap group,",
+                        "on screen in the world on Xaero's), coloured by your rank: green owner, aqua officer, blue friend, yellow visitor, red hostile.")
                 .define("namedVillageWaypoints", false);
         MAP_VILLAGE_BORDERS = BUILDER
                 .comment("Each village's land drawn as an outline; hover inside it for the village's stats.",

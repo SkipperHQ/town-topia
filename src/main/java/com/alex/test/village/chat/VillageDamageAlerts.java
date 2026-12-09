@@ -56,6 +56,11 @@ public final class VillageDamageAlerts {
     /** A wait is forgotten this long after its last hit, so a hazard that stops and comes back starts afresh. */
     private static final long FORGET_TICKS = LASTING_HAZARD_COOLDOWN_TICKS;
     private static final int OUTLINE_DURATION_TICKS = 20 * 30;
+    /**
+     * A defender's blue outline is shorter (8 s, each hit starts it again): in a big fight nearly every
+     * defender is hit, and 30 s each kept the whole army outlined long after the blows.
+     */
+    private static final int GUARD_OUTLINE_TICKS = 20 * 8;
     private static final Map<AlertKey, AlertTimes> LAST_ALERTS = new HashMap<>();
 
     private static final String MARK_ATTACK = "⚔";
@@ -357,7 +362,7 @@ public final class VillageDamageAlerts {
     /** The glowing outline on the villager, for everyone in town but those with alerts Off. */
     private static void outline(List<ServerPlayer> audience, NpcEntity villager, Outline outline) {
         VillageVillagerAlertPayload payload = new VillageVillagerAlertPayload(villager.getUUID(),
-                OUTLINE_DURATION_TICKS, outline != Outline.GREEN, outline == Outline.YELLOW, outline == Outline.BLUE);
+                outline == Outline.BLUE ? GUARD_OUTLINE_TICKS : OUTLINE_DURATION_TICKS, outline != Outline.GREEN, outline == Outline.YELLOW, outline == Outline.BLUE);
         for (ServerPlayer player : audience) {
             if (TownAlertPrefs.of(player).seesFight()) PacketDistributor.sendToPlayer(player, payload);
         }

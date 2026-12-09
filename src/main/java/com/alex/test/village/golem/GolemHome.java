@@ -63,6 +63,13 @@ final class GolemHome {
         VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());
         BlockPos pos = golem.blockPosition();
         VillageManager inside = registry.findVillageAt(level, pos);
+        // A village on Hard or Very hard raids keeps no natural golems: its guards defend it.
+        // Golems a player built are theirs and always stay.
+        VillageManager owner = inside != null ? inside : villageId != null ? registry.get(villageId) : null;
+        if (owner != null && !golem.isPlayerCreated() && owner.raids().difficulty().isHard()) {
+            golem.discard();
+            return;
+        }
         if (inside != null) {
             home = inside;
             if (!inside.getVillageId().equals(villageId) || !pos.equals(lastInside)) {

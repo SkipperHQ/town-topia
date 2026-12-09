@@ -58,6 +58,16 @@ public final class RaidMath {
         return Math.max(MIN_BUDGET, Math.min(raw, cap));
     }
 
+    /**
+     * A village's Hard or Very hard raid: the budget times {@code scale}, but never more than {@code cap}
+     * points, and never less than the normal budget (a raid already over the cap stays as it was).
+     */
+    public static int hardBudget(int budget, double scale, int cap) {
+        if (scale <= 1.0) return budget;
+        int scaled = (int) Math.round(budget * scale);
+        return Math.max(budget, Math.min(scaled, cap));
+    }
+
     /** 1 under 15 threat, 2 up to 35, 3 above: which raiders can come. */
     public static int tier(int threat) {
         if (threat < 15) return 1;

@@ -31,20 +31,29 @@ class RaidHordeTest {
     }
 
     @Test
-    void hordeSpendsOneAndAHalfTimesTheBudget() {
-        List<List<RaiderKind>> groups = RaidPlanner.planHorde(10, 1, 20, new Random(1), false, false);
-        assertEquals(15, cost(groups));
+    void hordeIsTheGivenNumberOfTheDead() {
+        for (long seed = 0; seed < 20; seed++) {
+            assertEquals(50, count(RaidPlanner.planHorde(50, 3, 20, new Random(seed), false, false)));
+            assertEquals(7, count(RaidPlanner.planHorde(7, 1, 20, new Random(seed), false, false)));
+        }
     }
 
     @Test
-    void groupsAreThreeToFiveZombies() {
+    void groupsAreFiveToEightOfTheDead() {
         for (long seed = 0; seed < 50; seed++) {
-            List<List<RaiderKind>> groups = RaidPlanner.planHorde(30, 2, 20, new Random(seed), false, false);
+            List<List<RaiderKind>> groups = RaidPlanner.planHorde(50, 2, 20, new Random(seed), false, false);
             for (int i = 0; i < groups.size(); i++) {
                 int size = groups.get(i).size();
-                assertTrue(size >= 1 && size <= 5, "size " + size);
-                if (i < groups.size() - 1) assertTrue(size >= 3, "early group " + size);
+                assertTrue(size >= 1 && size <= RaidPlanner.HORDE_GROUP_MAX, "size " + size);
+                if (i < groups.size() - 1) assertTrue(size >= RaidPlanner.HORDE_GROUP_MIN, "early group " + size);
             }
+        }
+    }
+
+    @Test
+    void groupsNeverPassTheServerCap() {
+        for (List<RaiderKind> group : RaidPlanner.planHorde(50, 2, 4, new Random(5), false, false)) {
+            assertTrue(group.size() <= 4);
         }
     }
 
@@ -84,8 +93,11 @@ class RaidHordeTest {
     }
 
     @Test
-    void neverMoreThanFortyOfTheDead() {
-        assertTrue(count(RaidPlanner.planHorde(200, 3, 20, new Random(3), false, false)) <= RaidPlanner.MAX_HORDE);
+    void hardHordeGrowsUpToItsCap() {
+        assertEquals(50, RaidMath.hardBudget(50, 1.0, 100));
+        assertEquals(75, RaidMath.hardBudget(50, 1.5, 100));
+        assertEquals(100, RaidMath.hardBudget(50, 2.0, 100));
+        assertEquals(80, RaidMath.hardBudget(50, 2.0, 80));
     }
 
     @Test

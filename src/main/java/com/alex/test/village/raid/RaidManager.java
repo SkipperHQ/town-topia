@@ -516,6 +516,16 @@ public final class RaidManager {
         return village.rules().raidFrequency();
     }
 
+    /** The village's raid difficulty, Normal when the server does not allow harder raids. */
+    public RaidDifficulty difficulty() {
+        return com.alex.test.Config.hardRaidsAllowed() ? village.rules().raidDifficulty() : RaidDifficulty.NORMAL;
+    }
+
+    /** The budget grown for a Hard or Very hard village, up to the server's cap. */
+    private int withDifficulty(int raidBudget) {
+        return RaidMath.hardBudget(raidBudget, difficulty().scale(), com.alex.test.Config.hardRaidMaxPoints());
+    }
+
     // =========================================================================
     // Ticking
     // =========================================================================
@@ -713,6 +723,8 @@ public final class RaidManager {
         budget = forcedBudget > 0 ? forcedBudget
                 : RaidMath.budget(threat, census.defense(), RaidCensus.difficultyScale(level.getDifficulty()));
         if (forcedBudget <= 0 && raidsSeen == 0) budget = Math.min(budget, FIRST_RAID_BUDGET);
+        // Hard and Very hard: bigger from the first raid on (the first one's small cap grows with it).
+        if (forcedBudget <= 0) budget = withDifficulty(budget);
         tier = RaidMath.tier(threat);
         defense = census.defense();
         villagersAtStart = census.villagers();
@@ -720,7 +732,11 @@ public final class RaidManager {
         sizeWord = RaidMath.sizeWord(budget, defense);
         if (faction == RaidFaction.HORDE) {
             boolean[] terrain = hordeTerrain(level);
-            waves = new ArrayList<>(RaidPlanner.planHorde(budget, tier, com.alex.test.Config.maxRaidersAlive(), rng, terrain[0], terrain[1]));
+            // A set number of the dead (the server's hordeZombies), half as many again or twice as many on
+            // Hard or Very hard, up to hardHordeMaxZombies.
+            int zombies = RaidMath.hardBudget(com.alex.test.Config.hordeZombies(), difficulty().scale(),
+                    com.alex.test.Config.hardHordeMaxZombies());
+            waves = new ArrayList<>(RaidPlanner.planHorde(zombies, tier, com.alex.test.Config.maxRaidersAlive(), rng, terrain[0], terrain[1]));
             twists.clear();
         } else if (faction == RaidFaction.KIDNAPPERS) {
             waves = new ArrayList<>(RaidPlanner.planKidnappers(tier));
@@ -3229,10 +3245,11 @@ public final class RaidManager {
     public String threatReport(ServerLevel level) {
         RaidCensus census = RaidCensus.of(village, level);
         int threat = RaidMath.threat(census.villagers(), census.wealth(), fame);
-        int raidBudget = RaidMath.budget(threat, census.defense(), RaidCensus.difficultyScale(level.getDifficulty()));
-        return String.format("villagers=%d wealth=%.0f fame=%d threat=%d defense=%.1f defenders=%d budget=%d tier=%d size='%s'",
+        int raidBudget = withDifficulty(
+                RaidMath.budget(threat, census.defense(), RaidCensus.difficultyScale(level.getDifficulty())));
+        return String.format("villagers=%d wealth=%.0f fame=%d threat=%d defense=%.1f defenders=%d budget=%d tier=%d size='%s' difficulty=%s",
                 census.villagers(), census.wealth(), fame, threat, census.defense(), census.defenders(),
-                raidBudget, RaidMath.tier(threat), RaidMath.sizeWord(raidBudget, census.defense()));
+                raidBudget, RaidMath.tier(threat), RaidMath.sizeWord(raidBudget, census.defense()), difficulty().label());
     }
 
     /**

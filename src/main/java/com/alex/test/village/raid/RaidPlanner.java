@@ -19,10 +19,9 @@ public final class RaidPlanner {
     /** Chance a raider bought with 3 or more points left is a vindicator rather than a pillager. */
     static final double VINDICATOR_CHANCE = 0.4;
 
-    /** The horde gets this many times the budget: the dead are weak, and burn at sunrise. */
-    public static final double HORDE_SCALE = 1.5;
-    /** Never more of the dead than this in one night. */
-    public static final int MAX_HORDE = 40;
+    /** The smallest and biggest group of the dead that comes at once (also never over the server's raider cap). */
+    public static final int HORDE_GROUP_MIN = 5;
+    public static final int HORDE_GROUP_MAX = 8;
 
     private RaidPlanner() {}
 
@@ -77,23 +76,23 @@ public final class RaidPlanner {
     }
 
     /**
-     * The night horde in groups of three to five (the last may be smaller),
-     * spending {@link #HORDE_SCALE} times the budget. Husks in the desert,
-     * some drowned near water, babies and zombie villagers anywhere, brutes
-     * at tier 3.
+     * The night horde: {@code zombies} of the dead in groups of {@link #HORDE_GROUP_MIN} to
+     * {@link #HORDE_GROUP_MAX} (the last may be smaller), each coming once the last is mostly down
+     * or after a while. Husks in the desert, some drowned near water, babies and zombie villagers
+     * anywhere, brutes at tier 3. How many come is the server's {@code hordeZombies}, grown on Hard.
      */
-    public static List<List<RaiderKind>> planHorde(int budget, int tier, int maxAlive, RandomGenerator rng,
+    public static List<List<RaiderKind>> planHorde(int zombies, int tier, int maxAlive, RandomGenerator rng,
                                                    boolean desert, boolean water) {
-        int left = (int) Math.round(Math.max(0, budget) * HORDE_SCALE);
+        int left = Math.max(1, zombies);
         int cap = Math.max(1, maxAlive);
-        int total = 0;
         List<List<RaiderKind>> groups = new ArrayList<>();
-        while (left > 0 && total < MAX_HORDE) {
-            int size = Math.min(Math.min(left, cap), 3 + rng.nextInt(3));
+        while (left > 0) {
+            int size = Math.min(Math.min(left, cap),
+                    HORDE_GROUP_MIN + rng.nextInt(HORDE_GROUP_MAX - HORDE_GROUP_MIN + 1));
             List<RaiderKind> group = new ArrayList<>();
-            while (group.size() < size && left > 0 && total < MAX_HORDE) {
+            while (group.size() < size) {
                 RaiderKind kind;
-                if (tier >= 3 && left >= RaiderKind.BRUTE.cost() && rng.nextDouble() < 0.15) {
+                if (tier >= 3 && rng.nextDouble() < 0.15) {
                     kind = RaiderKind.BRUTE;
                 } else {
                     double roll = rng.nextDouble();
@@ -103,13 +102,10 @@ public final class RaidPlanner {
                     else kind = desert ? RaiderKind.HUSK : RaiderKind.ZOMBIE;
                 }
                 group.add(kind);
-                left -= kind.cost();
-                total++;
             }
-            if (group.isEmpty()) break;
+            left -= group.size();
             groups.add(group);
         }
-        if (groups.isEmpty()) groups.add(new ArrayList<>(List.of(desert ? RaiderKind.HUSK : RaiderKind.ZOMBIE)));
         return groups;
     }
 

@@ -39,28 +39,32 @@ class RaidHordeTest {
     }
 
     @Test
-    void smallHordesComeThreeToFiveBigOnesInBiggerGroups() {
-        for (long seed = 0; seed < 50; seed++) {
-            List<List<RaiderKind>> small = RaidPlanner.planHorde(12, 2, 20, new Random(seed), false, false);
-            for (int i = 0; i < small.size() - 1; i++) {
-                int size = small.get(i).size();
-                assertTrue(size >= 3 && size <= 5, "small " + size);
-            }
-            List<List<RaiderKind>> big = RaidPlanner.planHorde(100, 2, 20, new Random(seed), false, false);
-            for (int i = 0; i < big.size() - 1; i++) {
-                int size = big.get(i).size();
-                assertTrue(size >= 8 && size <= 10, "big " + size);
-            }
+    void hordesComeInASetNumberOfWaves() {
+        assertEquals(1, RaidPlanner.planHorde(9, 1, 20, new Random(1), false, false).size());
+        assertEquals(3, RaidPlanner.planHorde(24, 2, 20, new Random(1), false, false).size());
+        assertEquals(5, RaidPlanner.planHorde(60, 2, 20, new Random(1), false, false).size());
+        assertEquals(6, RaidPlanner.planHorde(114, 3, 20, new Random(1), false, false).size());
+        // 150 in six would be 25 a wave, over the cap of 20 alive: eight waves instead.
+        assertEquals(8, RaidPlanner.planHorde(150, 3, 20, new Random(1), false, false).size());
+    }
+
+    @Test
+    void wavesAreEvenLaterOnesNeverSmaller() {
+        List<List<RaiderKind>> waves = RaidPlanner.planHorde(62, 2, 20, new Random(3), false, false);
+        for (int i = 0; i < waves.size(); i++) {
+            int size = waves.get(i).size();
+            assertTrue(size == 12 || size == 13, "wave " + size);
+            if (i > 0) assertTrue(size >= waves.get(i - 1).size());
         }
     }
 
     @Test
     void hordeGrowsWithTheVillagesDefenseAndLevelsOff() {
-        assertEquals(9, RaidMath.hordeSize(6, 0, 1.0, 100));          // young village, no guards
-        assertEquals(51, RaidMath.hordeSize(28, 20, 1.0, 100));       // four or five guards
-        assertEquals(76, RaidMath.hordeSize(55, 51.4, 1.0, 100));     // established
-        assertEquals(100, RaidMath.hordeSize(90, 108.4, 1.0, 100));   // strong military, at the cap
-        assertEquals(3, RaidMath.hordeSize(0, 0, 1.0, 100));
+        assertEquals(9, RaidMath.hordeSize(6, 0, 1.0, 60));           // young village, no guards
+        assertEquals(51, RaidMath.hordeSize(28, 20, 1.0, 60));        // four or five guards
+        assertEquals(60, RaidMath.hordeSize(55, 51.4, 1.0, 60));      // established, at the cap
+        assertEquals(60, RaidMath.hordeSize(90, 108.4, 1.0, 60));     // strong military, the same
+        assertEquals(3, RaidMath.hordeSize(0, 0, 1.0, 60));
     }
 
     @Test

@@ -138,8 +138,8 @@ public final class RaidManager {
     public static final long HORDE_CLOCK_START = 13_500L;
     /** ...and no new horde attack starts this late in the night (it would meet the sunrise at once). */
     public static final long HORDE_CLOCK_END = 22_000L;
-    /** A new group of the dead after this long, if the last one is still about (40 s). */
-    public static final int HORDE_GROUP_TICKS = 40 * 20;
+    /** The next wave of the dead comes after this long even if the last one is still about (2 minutes). */
+    public static final int HORDE_WAVE_TICKS = 120 * 20;
     /** The horde's sides: two or three spots around the village. */
     private static final int HORDE_SIDES_MIN = 2;
     private static final int HORDE_SIDES_MAX = 3;
@@ -734,7 +734,7 @@ public final class RaidManager {
         if (faction == RaidFaction.HORDE) {
             boolean[] terrain = hordeTerrain(level);
             // Grows with the raid's size and the village's defense, levelling off: a few for a young village,
-            // about 75 for an established one, 100 for a strong military. Hard and Very hard grow the horde
+            // 60 for an established one or a strong military. Hard and Very hard grow the horde
             // itself (x1.5, x2), each up to its own cap.
             RaidDifficulty hordeDifficulty = forcedBudget > 0 ? RaidDifficulty.NORMAL : difficulty();
             int zombies = RaidMath.hordeSize(normalBudget, defense, hordeDifficulty.scale(),
@@ -1476,9 +1476,11 @@ public final class RaidManager {
     }
 
     /**
-     * The night horde never breaks and runs: it comes in groups until it is
+     * The night horde never breaks and runs: it comes in waves until it is
      * spent and lasts until sunrise, when the dead still about burn or slip
-     * away into the dark.
+     * away into the dark. The next wave comes once the last is mostly beaten
+     * (a third or less left), or after 2 minutes so one stuck zombie cannot
+     * hold up the night; waves still to come at sunrise never come.
      */
     private void tickHorde(ServerLevel level, long day, long now) {
         if (day > attackDay) {
@@ -1488,7 +1490,7 @@ public final class RaidManager {
         } else if (alive.isEmpty() && wavesSent >= waves.size()) {
             finish(level, day, true, null);
         } else if (wavesSent < waves.size() && campTicking(level) && roomForNextWave()
-                && (alive.size() <= Math.max(1, lastWaveSize / 3) || now - lastWaveAt >= HORDE_GROUP_TICKS)) {
+                && (alive.size() <= Math.max(1, lastWaveSize / 3) || now - lastWaveAt >= HORDE_WAVE_TICKS)) {
             spawnNextWave(level);
             lastWaveAt = now;
         }

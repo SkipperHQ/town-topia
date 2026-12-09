@@ -19,10 +19,6 @@ public final class RaidPlanner {
     /** Chance a raider bought with 3 or more points left is a vindicator rather than a pillager. */
     static final double VINDICATOR_CHANCE = 0.4;
 
-    /** The smallest group of the dead that comes at once; bigger hordes come in bigger groups (about 12 in all). */
-    public static final int HORDE_GROUP_MIN = 3;
-    /** How many groups a big horde is split into, roughly. */
-    public static final int HORDE_GROUPS = 12;
 
     private RaidPlanner() {}
 
@@ -77,19 +73,28 @@ public final class RaidPlanner {
     }
 
     /**
-     * The night horde: {@code zombies} of the dead in groups (the last may be smaller), each coming once
-     * the last is mostly down or after a while. A small horde comes 3 to 5 at a time; a big one in groups
-     * of about a twelfth of it, never over the server's raider cap. Husks in the desert, some drowned near
+     * How many waves a horde of {@code zombies} comes in: one for up to 10, three for up to 30, five for
+     * up to 75, six above that. More only when a wave would pass the server's raider cap.
+     */
+    public static int hordeWaves(int zombies, int maxAlive) {
+        int count = Math.max(1, zombies);
+        int waves = count <= 10 ? 1 : count <= 30 ? 3 : count <= 75 ? 5 : 6;
+        int cap = Math.max(1, maxAlive);
+        return Math.max(waves, (count + cap - 1) / cap);
+    }
+
+    /**
+     * The night horde: {@code zombies} of the dead in a set number of even waves (see {@link #hordeWaves}),
+     * later waves a zombie bigger when it does not split evenly. Husks in the desert, some drowned near
      * water, babies and zombie villagers anywhere, brutes at tier 3. See {@link RaidMath#hordeSize}.
      */
     public static List<List<RaiderKind>> planHorde(int zombies, int tier, int maxAlive, RandomGenerator rng,
                                                    boolean desert, boolean water) {
-        int left = Math.max(1, zombies);
-        int cap = Math.max(1, maxAlive);
-        int smallest = Math.max(HORDE_GROUP_MIN, left / HORDE_GROUPS);
+        int total = Math.max(1, zombies);
+        int count = hordeWaves(total, maxAlive);
         List<List<RaiderKind>> groups = new ArrayList<>();
-        while (left > 0) {
-            int size = Math.min(Math.min(left, cap), smallest + rng.nextInt(3));
+        for (int i = 0; i < count; i++) {
+            int size = total / count + (i >= count - total % count ? 1 : 0);
             List<RaiderKind> group = new ArrayList<>();
             while (group.size() < size) {
                 RaiderKind kind;
@@ -104,7 +109,6 @@ public final class RaidPlanner {
                 }
                 group.add(kind);
             }
-            left -= group.size();
             groups.add(group);
         }
         return groups;

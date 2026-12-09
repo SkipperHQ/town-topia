@@ -211,7 +211,7 @@
   "towntopia.configuration.hardRaidMaxPoints": "Hard raid cap",
   "towntopia.configuration.hardRaidMaxPoints.tooltip": "Hard and Very hard never grow a raid past this many points (a pillager costs 2, a ravager 8).\nA raid already bigger stays as it was.",
   "towntopia.configuration.hordeMaxZombies": "Biggest night horde",
-  "towntopia.configuration.hordeMaxZombies.tooltip": "Most of the dead a night horde brings. Hordes grow with the village and its defenders, levelling off:\na handful for a young village, about 75 for an established one, this many for a strong military.",
+  "towntopia.configuration.hordeMaxZombies.tooltip": "Most of the dead a night horde brings. Hordes grow with the village and its defenders, levelling off:\na handful for a young village, this many for an established one or a strong military. It comes in up to six waves.",
   "towntopia.configuration.hardHordeMaxZombies": "Hard night horde cap",
   "towntopia.configuration.hardHordeMaxZombies.tooltip": "Most of the dead a night horde brings to a village on Hard raids (1.5 times the Normal horde).",
   "towntopia.configuration.veryHardHordeMaxZombies": "Very hard night horde cap",

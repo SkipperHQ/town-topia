@@ -86,11 +86,10 @@ public final class Config {
             BUILDER
                     .comment(
                             "Most of the dead a night horde brings. A horde grows with the village's raid size and its",
-                            "defenders, levelling off: a handful for a young village, about 75 for an established one,",
-                            "this many for a strong military. They come in",
-                            "groups, the next once the last is mostly down (or after 40 seconds), never more alive than",
-                            "maxRaidersAlive.")
-                    .defineInRange("hordeMaxZombies", 100, 5, 300);
+                            "defenders, levelling off: a handful for a young village, this many for an established one or",
+                            "a strong military. It comes in up to six waves, the next once the last is mostly beaten (or",
+                            "after 2 minutes), never more alive than maxRaidersAlive.")
+                    .defineInRange("hordeMaxZombies", 60, 5, 300);
 
     private static final ModConfigSpec.IntValue HARD_HORDE_MAX_ZOMBIES =
             BUILDER
@@ -276,7 +275,7 @@ public final class Config {
 
     /** The most of the dead a night horde brings. */
     public static int hordeMaxZombies() {
-        return SPEC.isLoaded() ? Math.clamp(HORDE_MAX_ZOMBIES.getAsInt(), 5, 300) : 100;
+        return SPEC.isLoaded() ? Math.clamp(HORDE_MAX_ZOMBIES.getAsInt(), 5, 300) : 60;
     }
 
     /** The most of the dead a Hard horde grows to. */

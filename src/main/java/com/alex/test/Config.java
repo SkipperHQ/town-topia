@@ -86,7 +86,8 @@ public final class Config {
             BUILDER
                     .comment(
                             "Most of the dead a night horde brings. A horde grows with the village's raid size and its",
-                            "defenders: a handful for a young village, near this many for a strong military. They come in",
+                            "defenders, levelling off: a handful for a young village, about 75 for an established one,",
+                            "this many for a strong military. They come in",
                             "groups, the next once the last is mostly down (or after 40 seconds), never more alive than",
                             "maxRaidersAlive.")
                     .defineInRange("hordeMaxZombies", 100, 5, 300);
@@ -94,8 +95,16 @@ public final class Config {
     private static final ModConfigSpec.IntValue HARD_HORDE_MAX_ZOMBIES =
             BUILDER
                     .comment(
-                            "Most of the dead a night horde brings to a village on Hard or Very hard raids.")
-                    .defineInRange("hardHordeMaxZombies", 150, 5, 400);
+                            "Most of the dead a night horde brings to a village on Hard raids (its horde is 1.5 times",
+                            "the Normal one).")
+                    .defineInRange("hardHordeMaxZombies", 120, 5, 400);
+
+    private static final ModConfigSpec.IntValue VERY_HARD_HORDE_MAX_ZOMBIES =
+            BUILDER
+                    .comment(
+                            "Most of the dead a night horde brings to a village on Very hard raids (its horde is twice",
+                            "the Normal one).")
+                    .defineInRange("veryHardHordeMaxZombies", 150, 5, 400);
 
     private static final ModConfigSpec.BooleanValue FAR_VILLAGERS_AWAKE =
             BUILDER
@@ -270,9 +279,14 @@ public final class Config {
         return SPEC.isLoaded() ? Math.clamp(HORDE_MAX_ZOMBIES.getAsInt(), 5, 300) : 100;
     }
 
-    /** The most of the dead a Hard or Very hard horde grows to. */
+    /** The most of the dead a Hard horde grows to. */
     public static int hardHordeMaxZombies() {
-        return SPEC.isLoaded() ? Math.clamp(HARD_HORDE_MAX_ZOMBIES.getAsInt(), 5, 400) : 150;
+        return SPEC.isLoaded() ? Math.clamp(HARD_HORDE_MAX_ZOMBIES.getAsInt(), 5, 400) : 120;
+    }
+
+    /** The most of the dead a Very hard horde grows to. */
+    public static int veryHardHordeMaxZombies() {
+        return SPEC.isLoaded() ? Math.clamp(VERY_HARD_HORDE_MAX_ZOMBIES.getAsInt(), 5, 400) : 150;
     }
 
     /** The most points a Hard or Very hard raid grows to. */

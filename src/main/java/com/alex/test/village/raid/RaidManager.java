@@ -723,6 +723,7 @@ public final class RaidManager {
         budget = forcedBudget > 0 ? forcedBudget
                 : RaidMath.budget(threat, census.defense(), RaidCensus.difficultyScale(level.getDifficulty()));
         if (forcedBudget <= 0 && raidsSeen == 0) budget = Math.min(budget, FIRST_RAID_BUDGET);
+        int normalBudget = budget;
         // Hard and Very hard: bigger from the first raid on (the first one's small cap grows with it).
         if (forcedBudget <= 0) budget = withDifficulty(budget);
         tier = RaidMath.tier(threat);
@@ -732,10 +733,16 @@ public final class RaidManager {
         sizeWord = RaidMath.sizeWord(budget, defense);
         if (faction == RaidFaction.HORDE) {
             boolean[] terrain = hordeTerrain(level);
-            // Grows with the raid's size and the village's defense: a few for a young village, near a hundred
-            // for a strong military. Hard and Very hard grow it through the budget, up to their own cap.
-            int zombies = RaidMath.hordeSize(budget, defense, difficulty().isHard()
-                    ? com.alex.test.Config.hardHordeMaxZombies() : com.alex.test.Config.hordeMaxZombies());
+            // Grows with the raid's size and the village's defense, levelling off: a few for a young village,
+            // about 75 for an established one, 100 for a strong military. Hard and Very hard grow the horde
+            // itself (x1.5, x2), each up to its own cap.
+            RaidDifficulty hordeDifficulty = forcedBudget > 0 ? RaidDifficulty.NORMAL : difficulty();
+            int zombies = RaidMath.hordeSize(normalBudget, defense, hordeDifficulty.scale(),
+                    switch (hordeDifficulty) {
+                        case NORMAL -> com.alex.test.Config.hordeMaxZombies();
+                        case HARD -> com.alex.test.Config.hardHordeMaxZombies();
+                        case VERY_HARD -> com.alex.test.Config.veryHardHordeMaxZombies();
+                    });
             waves = new ArrayList<>(RaidPlanner.planHorde(zombies, tier, com.alex.test.Config.maxRaidersAlive(), rng, terrain[0], terrain[1]));
             twists.clear();
         } else if (faction == RaidFaction.KIDNAPPERS) {

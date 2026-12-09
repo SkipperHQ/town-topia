@@ -55,11 +55,21 @@ class RaidHordeTest {
     }
 
     @Test
-    void hordeGrowsWithTheVillagesDefense() {
-        assertEquals(9, RaidMath.hordeSize(6, 0, 100));        // young village, no guards
-        assertEquals(57, RaidMath.hordeSize(22, 16, 100));     // four or five guards
-        assertEquals(100, RaidMath.hordeSize(60, 45, 100));    // a strong military, at the cap
-        assertEquals(3, RaidMath.hordeSize(0, 0, 100));
+    void hordeGrowsWithTheVillagesDefenseAndLevelsOff() {
+        assertEquals(9, RaidMath.hordeSize(6, 0, 1.0, 100));          // young village, no guards
+        assertEquals(51, RaidMath.hordeSize(28, 20, 1.0, 100));       // four or five guards
+        assertEquals(76, RaidMath.hordeSize(55, 51.4, 1.0, 100));     // established
+        assertEquals(100, RaidMath.hordeSize(90, 108.4, 1.0, 100));   // strong military, at the cap
+        assertEquals(3, RaidMath.hordeSize(0, 0, 1.0, 100));
+    }
+
+    @Test
+    void hardAndVeryHardGrowTheHordeUpToTheirCaps() {
+        assertEquals(14, RaidMath.hordeSize(6, 0, 1.5, 120));
+        assertEquals(18, RaidMath.hordeSize(6, 0, 2.0, 150));
+        assertEquals(114, RaidMath.hordeSize(55, 51.4, 1.5, 120));
+        assertEquals(120, RaidMath.hordeSize(90, 108.4, 1.5, 120));
+        assertEquals(150, RaidMath.hordeSize(90, 108.4, 2.0, 150));
     }
 
     @Test

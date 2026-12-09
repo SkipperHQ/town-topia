@@ -3,8 +3,7 @@ package com.alex.test.village.raid;
 /**
  * How hard a village's raids are, set at the Mayor (Settings > Village rules > Raids page). Hard and
  * Very hard make each raid bigger, from the very first one, up to the server's cap
- * ({@code Config.hardRaidMaxPoints}); a raid is never made smaller by it. In a village on Hard or
- * Very hard, iron golems that were not built by a player leave: the guards do the defending.
+ * ({@code Config.hardRaidMaxPoints}); a raid is never made smaller by it.
  */
 public enum RaidDifficulty {
     NORMAL("Normal", 1.0),

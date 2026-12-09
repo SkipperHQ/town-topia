@@ -74,8 +74,8 @@ final class RaidsPage extends MayorPart {
                     ? Tr.s("screen.dynamicvillages.mayor.raids.difficulty.off", "The server keeps raids at Normal")
                     : switch (difficulty) {
                         case NORMAL -> Tr.s("screen.dynamicvillages.mayor.raids.difficulty.normal", "Raids sized to the village");
-                        case HARD -> Tr.s("screen.dynamicvillages.mayor.raids.difficulty.hard", "Half as big again, no natural golems");
-                        case VERY_HARD -> Tr.s("screen.dynamicvillages.mayor.raids.difficulty.very_hard", "Twice as big, no natural golems");
+                        case HARD -> Tr.s("screen.dynamicvillages.mayor.raids.difficulty.hard", "Raids half as big again");
+                        case VERY_HARD -> Tr.s("screen.dynamicvillages.mayor.raids.difficulty.very_hard", "Raids twice as big");
                     };
             drawRuleRow(graphics, x, lineY, width, Items.IRON_SWORD,
                     Tr.s("screen.dynamicvillages.mayor.raids.difficulty", "Difficulty"), desc,

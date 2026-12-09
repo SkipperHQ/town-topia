@@ -732,10 +732,10 @@ public final class RaidManager {
         sizeWord = RaidMath.sizeWord(budget, defense);
         if (faction == RaidFaction.HORDE) {
             boolean[] terrain = hordeTerrain(level);
-            // A set number of the dead (the server's hordeZombies), half as many again or twice as many on
-            // Hard or Very hard, up to hardHordeMaxZombies.
-            int zombies = RaidMath.hardBudget(com.alex.test.Config.hordeZombies(), difficulty().scale(),
-                    com.alex.test.Config.hardHordeMaxZombies());
+            // Grows with the raid's size and the village's defense: a few for a young village, near a hundred
+            // for a strong military. Hard and Very hard grow it through the budget, up to their own cap.
+            int zombies = RaidMath.hordeSize(budget, defense, difficulty().isHard()
+                    ? com.alex.test.Config.hardHordeMaxZombies() : com.alex.test.Config.hordeMaxZombies());
             waves = new ArrayList<>(RaidPlanner.planHorde(zombies, tier, com.alex.test.Config.maxRaidersAlive(), rng, terrain[0], terrain[1]));
             twists.clear();
         } else if (faction == RaidFaction.KIDNAPPERS) {

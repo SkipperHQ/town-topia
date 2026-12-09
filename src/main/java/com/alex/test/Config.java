@@ -71,8 +71,8 @@ public final class Config {
             BUILDER
                     .comment(
                             "Village owners and officers may set their raids to Hard (half as big again) or Very hard",
-                            "(twice as big) at the Mayor (Settings > Village rules > Raids). A Hard village's natural",
-                            "iron golems leave; golems players build stay. Turned off, every village has normal raids.")
+                            "(twice as big) at the Mayor (Settings > Village rules > Raids).",
+                            "Turned off, every village has normal raids.")
                     .define("hardRaidsAllowed", true);
 
     private static final ModConfigSpec.IntValue HARD_RAID_MAX_POINTS =
@@ -82,18 +82,20 @@ public final class Config {
                             "a vindicator 3, a ravager 8). A raid already bigger than this stays as it was.")
                     .defineInRange("hardRaidMaxPoints", 60, 10, 500);
 
-    private static final ModConfigSpec.IntValue HORDE_ZOMBIES =
+    private static final ModConfigSpec.IntValue HORDE_MAX_ZOMBIES =
             BUILDER
                     .comment(
-                            "How many of the dead a night horde brings. They come in groups of 5 to 8, the next group",
-                            "once the last is mostly down (or after 40 seconds), never more alive than maxRaidersAlive.")
-                    .defineInRange("hordeZombies", 50, 5, 200);
+                            "Most of the dead a night horde brings. A horde grows with the village's raid size and its",
+                            "defenders: a handful for a young village, near this many for a strong military. They come in",
+                            "groups, the next once the last is mostly down (or after 40 seconds), never more alive than",
+                            "maxRaidersAlive.")
+                    .defineInRange("hordeMaxZombies", 100, 5, 300);
 
     private static final ModConfigSpec.IntValue HARD_HORDE_MAX_ZOMBIES =
             BUILDER
                     .comment(
-                            "Hard brings half as many of the dead again, Very hard twice as many, but never more than this.")
-                    .defineInRange("hardHordeMaxZombies", 100, 5, 400);
+                            "Most of the dead a night horde brings to a village on Hard or Very hard raids.")
+                    .defineInRange("hardHordeMaxZombies", 150, 5, 400);
 
     private static final ModConfigSpec.BooleanValue FAR_VILLAGERS_AWAKE =
             BUILDER
@@ -263,14 +265,14 @@ public final class Config {
         return !SPEC.isLoaded() || HARD_RAIDS_ALLOWED.getAsBoolean();
     }
 
-    /** How many of the dead a night horde brings. */
-    public static int hordeZombies() {
-        return SPEC.isLoaded() ? Math.clamp(HORDE_ZOMBIES.getAsInt(), 5, 200) : 50;
+    /** The most of the dead a night horde brings. */
+    public static int hordeMaxZombies() {
+        return SPEC.isLoaded() ? Math.clamp(HORDE_MAX_ZOMBIES.getAsInt(), 5, 300) : 100;
     }
 
     /** The most of the dead a Hard or Very hard horde grows to. */
     public static int hardHordeMaxZombies() {
-        return SPEC.isLoaded() ? Math.clamp(HARD_HORDE_MAX_ZOMBIES.getAsInt(), 5, 400) : 100;
+        return SPEC.isLoaded() ? Math.clamp(HARD_HORDE_MAX_ZOMBIES.getAsInt(), 5, 400) : 150;
     }
 
     /** The most points a Hard or Very hard raid grows to. */

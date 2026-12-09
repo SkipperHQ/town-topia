@@ -158,7 +158,7 @@ public final class VillageRules {
         raidFrequency = value != null ? value : RaidFrequency.DEFAULT;
     }
 
-    /** How hard raids are here; Hard and Very hard make them bigger and send natural iron golems away. */
+    /** How hard raids are here; Hard and Very hard make them bigger. */
     public RaidDifficulty raidDifficulty() {
         return raidDifficulty;
     }

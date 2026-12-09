@@ -68,6 +68,20 @@ public final class RaidMath {
         return Math.max(budget, Math.min(scaled, cap));
     }
 
+    /** The night horde: this many of the dead per raid budget point, and per point of the village's defense. */
+    public static final double HORDE_PER_BUDGET = 1.5;
+    public static final double HORDE_PER_DEFENSE = 1.5;
+
+    /**
+     * How many of the dead a night horde brings: 1.5 per budget point (as before) plus 1.5 per point of
+     * defense, so a young village meets a handful and a strong military near a hundred; never more than
+     * {@code max}, never fewer than 3.
+     */
+    public static int hordeSize(int budget, double defense, int max) {
+        int size = (int) Math.round(Math.max(0, budget) * HORDE_PER_BUDGET + Math.max(0.0, defense) * HORDE_PER_DEFENSE);
+        return Math.max(3, Math.min(Math.max(3, max), size));
+    }
+
     /** 1 under 15 threat, 2 up to 35, 3 above: which raiders can come. */
     public static int tier(int threat) {
         if (threat < 15) return 1;

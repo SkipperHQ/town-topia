@@ -416,6 +416,12 @@ public final class VillageManager {
                              @javax.annotation.Nullable BlockPos workSpot) {
             this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, workSpot, null);
         }
+
+        /** The same marker without its box: a building found gone is no longer locked by its village's claim. */
+        public SavedBuilding withoutShell() {
+            return new SavedBuilding(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity,
+                    workSpot, null);
+        }
     }
 
     /** A building's box in x and z, both ends included ({@code Building.shellMin}/{@code shellMax}), any height. */

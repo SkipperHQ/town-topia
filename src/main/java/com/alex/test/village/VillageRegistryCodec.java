@@ -86,9 +86,10 @@ final class VillageRegistryCodec {
     private static final String TAG_INTERIOR_DIRECTION = "interiorDirection";
     /** On a Butchery: the butcher's spot the player picked (10-24). Absent when automatic and in older saves. */
     private static final String TAG_WORK_SPOT_X = "workSpotX";
-    private static final String TAG_SHELL = "shell";
     private static final String TAG_WORK_SPOT_Y = "workSpotY";
     private static final String TAG_WORK_SPOT_Z = "workSpotZ";
+    /** A building's box, {minX, minZ, maxX, maxZ}: its village's claim locks it until the building is back. */
+    private static final String TAG_SHELL = "shell";
     /** Pre-rework founding queue; read for old saves, no longer written. */
     private static final String TAG_NOMAD_WELCOME = "nomadWelcome";
     private static final String TAG_ACTIVE_NOMADS = "activeNomads";

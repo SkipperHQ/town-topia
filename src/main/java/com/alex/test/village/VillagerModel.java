@@ -514,10 +514,21 @@ public final class VillagerModel {
         // Capture entity positions on the server thread. The async pathfinder
         // may read the graph, but it must never query live world entities.
         Set<Long> occupied = nearbyOccupiedFeet(goal);
+        // Round a monster that stands still and hurts nobody, where there is another way. Defenders go to it.
+        VillageManager village = puppet.level() instanceof ServerLevel serverLevel
+                ? puppet.resolveVillageManager(serverLevel) : null;
+        if (village != null && village.quietDangers().any() && !puppet.getProfession().isDefender()) {
+            // The tile the route really ends on (AStarPathfinder snaps the goal the same way): the goal itself is
+            // often a chest or a bed beside it. Told to avoid that tile, the search would end the route elsewhere.
+            NavNode end = graph.nearestRoutable(goal, GOAL_SNAP_XZ_RADIUS, GOAL_SNAP_Y_RADIUS);
+            occupied = new HashSet<>(occupied);
+            occupied.addAll(village.quietDangers().keepClear(start, end != null ? end.feetPos() : goal));
+        }
+        Set<Long> avoid = occupied;
         pendingPath = CompletableFuture.supplyAsync(
                 () -> !excluded.isEmpty()
-                        ? AStarPathfinder.findRoute(graph, start, goal, false, occupied, excluded)
-                        : AStarPathfinder.findRoute(graph, start, goal, smoothPath, occupied, Set.of()));
+                        ? AStarPathfinder.findRoute(graph, start, goal, false, avoid, excluded)
+                        : AStarPathfinder.findRoute(graph, start, goal, smoothPath, avoid, Set.of()));
 
         return true;
     }

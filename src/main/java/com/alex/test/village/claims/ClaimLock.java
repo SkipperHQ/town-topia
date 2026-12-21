@@ -276,7 +276,7 @@ public final class ClaimLock {
         for (VillageManager village : registry.all()) {
             if (!village.claim().hasOwner() || village.getLevel() == null
                     || !village.getLevel().dimension().equals(level.dimension())) continue;
-            int[] land = village.landChunks();
+            int[] land = village.lockedLandChunks();
             if (land != null && chunkX >= land[0] && chunkX <= land[2] && chunkZ >= land[1] && chunkZ <= land[3]) {
                 return village;
             }
@@ -639,7 +639,7 @@ public final class ClaimLock {
                     || !village.getLevel().dimension().equals(level.dimension())) continue;
             int refused = village.claim().refusedActs(player.getUUID()) & LAND_ACTS;
             if (refused == 0) continue;
-            int[] land = village.landChunks();
+            int[] land = village.lockedLandChunks();
             if (land != null) out.add(new Locked(land[0], land[1], land[2], land[3], village.claim().ownerName(), refused));
         }
         return out;

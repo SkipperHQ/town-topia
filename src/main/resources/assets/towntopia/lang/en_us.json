@@ -3012,6 +3012,7 @@
   "chat.dynamicvillages.size.shrunk_line": "%1$s made the village smaller: %2$s chunks each way (%3$s x %3$s blocks).",
   "chat.dynamicvillages.size.paused": "The village is paused (its Town Hall is gone). Put the Town Hall back first.",
   "chat.dynamicvillages.size.waking": "The village is waking up. Try again in a few seconds.",
+  "chat.dynamicvillages.size.unprotected": "Land past %s chunks is the villagers' to work, but the claim doesn't protect it.",
   "chat.dynamicvillages.delete.paused": "%s is only paused, not deleted: its villagers, land and border stay until its Town Hall works again.",
   "chat.dynamicvillages.delete.paused.button": "[Delete it for good]",
   "chat.dynamicvillages.delete.paused.button.tooltip": "Stand on its land. It shows what would go and asks first.",

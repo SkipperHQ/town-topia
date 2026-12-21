@@ -81,7 +81,7 @@ public final class LandGuard {
         for (VillageManager village : registry.all()) {
             if (!village.claim().hasOwner() || !village.claim().guards(kind) || village.getLevel() == null
                     || !village.getLevel().dimension().equals(level.dimension())) continue;
-            int[] land = village.landChunks();
+            int[] land = village.lockedLandChunks();
             if (land != null) out.add(land);
         }
         return out;

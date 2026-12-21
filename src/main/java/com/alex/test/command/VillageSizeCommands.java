@@ -11,6 +11,7 @@ import com.alex.test.village.names.VillageNames;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -58,6 +59,7 @@ public final class VillageSizeCommands {
             source.sendSuccess(() -> Tr.c("chat.dynamicvillages.size.reserved",
                     "Other villages still keep %s chunks away, so it can grow back.", kept), false);
         }
+        if (r > VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS) source.sendSuccess(() -> unprotected(), false);
         source.sendSuccess(() -> Tr.c("chat.dynamicvillages.size.limits",
                 "The owner can pick %1$s to %2$s with /village size <chunks>.",
                 Config.villageSizeMin(), Config.villageSizeMax()), false);
@@ -136,6 +138,7 @@ public final class VillageSizeCommands {
             VillageLog.record(village, level, VillageLog.Kind.TOWN_HALL, line, null, at);
         }
         source.sendSuccess(() -> line, true);
+        if (chunks > VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS) source.sendSuccess(() -> unprotected(), false);
         return 1;
     }
 
@@ -168,6 +171,13 @@ public final class VillageSizeCommands {
     private static int reach(@Nullable BlockPos pos, int cx, int cz) {
         if (pos == null) return 0;
         return Math.max(Math.abs((pos.getX() >> 4) - cx), Math.abs((pos.getZ() >> 4) - cz));
+    }
+
+    /** A border past the standard size: the outer ring is worked, not locked (VillageManager.lockedLandChunks). */
+    private static Component unprotected() {
+        return Tr.c("chat.dynamicvillages.size.unprotected",
+                "Land past %s chunks is the villagers' to work, but the claim doesn't protect it.",
+                VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS).withStyle(ChatFormatting.GRAY);
     }
 
     private static int blocks(int chunks) {

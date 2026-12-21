@@ -74,10 +74,10 @@ public final class MapSync {
         return out;
     }
 
-    /** The village's land in chunks {minX, minZ, maxX, maxZ}; just the bell's chunk before the land is known. */
+    /** The village's protected land in chunks {minX, minZ, maxX, maxZ} (never past the standard size); just the bell's chunk before the land is known. */
     private static int[] land(VillageManager village) {
         try {
-            int[] c = village.landChunks();
+            int[] c = village.lockedLandChunks();
             if (c != null && c.length == 4) return c;
         } catch (RuntimeException ignored) {
             // the bell's chunk below

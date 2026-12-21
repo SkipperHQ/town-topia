@@ -100,7 +100,7 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
     @Nullable
     public static LandView of(ServerLevel level, @Nullable VillageManager village) {
         if (village == null || level.getServer() == null) return null;
-        Square square = Square.of(village.landChunks());
+        Square square = Square.of(village.lockedLandChunks());
         BlockPos townHall = village.getBellPos();
         if (square == null || townHall == null) return null;
         VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());
@@ -109,7 +109,7 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         for (VillageManager other : registry.all()) {
             if (other == village || other.getLevel() == null
                     || !other.getLevel().dimension().equals(level.dimension())) continue;
-            Square theirs = Square.of(other.landChunks());
+            Square theirs = Square.of(other.lockedLandChunks());
             if (theirs == null || !theirs.overlaps(view)) continue;
             String name = com.alex.test.village.names.VillageNames.hasCustomName(other)
                     ? com.alex.test.village.names.VillageNames.plain(other, com.alex.test.village.names.VillageNames.Form.TITLE)

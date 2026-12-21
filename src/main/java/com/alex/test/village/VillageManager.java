@@ -2890,6 +2890,23 @@ public final class VillageManager {
         return new int[] {cx - graphChunkRadius, cz - graphChunkRadius, cx + graphChunkRadius, cz + graphChunkRadius};
     }
 
+    /**
+     * The land an owner's claim protects, {minX, minZ, maxX, maxZ} in chunks: {@link #landChunks}, but never more than
+     * the standard {@value VillageManagerRegistry#DEFAULT_VILLAGE_RADIUS} chunks each way from the Town Hall. A border
+     * made bigger with {@code /village size} is the villagers' to work, not locked: else a player's house in the new
+     * ring would be shut to them at once. Null with no Town Hall.
+     */
+    @Nullable
+    public int[] lockedLandChunks() {
+        int[] land = landChunks();
+        if (land == null || bellPos == null) return land;
+        int cx = bellPos.getX() >> 4;
+        int cz = bellPos.getZ() >> 4;
+        int r = VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS;
+        return new int[] {Math.max(land[0], cx - r), Math.max(land[1], cz - r),
+                Math.min(land[2], cx + r), Math.min(land[3], cz + r)};
+    }
+
     String shortId() { return villageId.toString().substring(0, 8); }
 
     // =========================================================================

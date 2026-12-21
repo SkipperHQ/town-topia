@@ -42,7 +42,10 @@ final class VillageRestore {
     /** How long one villager or frame waits for its chunk before it is left in the backup. */
     private static final int WAIT_TICKS = 1200;
 
-    private record Entry(CompoundTag tag, BlockPos at, boolean frame) {}
+    /** One villager or frame to put back, in the dimension it was saved in. */
+    private record Entry(CompoundTag tag, ServerLevel level, BlockPos at, boolean frame) {}
+
+    private record FrameBack(ServerLevel level, BlockPos at) {}
 
     @Nullable private static VillageRestore running;
 
@@ -50,7 +53,7 @@ final class VillageRestore {
     private final ServerLevel level;
     private final CompoundTag backup;
     private final List<Entry> waiting = new ArrayList<>();
-    private final List<BlockPos> framesBack = new ArrayList<>();
+    private final List<FrameBack> framesBack = new ArrayList<>();
     private boolean entryBack;
     private int ticks;
     private int returned;
@@ -68,7 +71,7 @@ final class VillageRestore {
 
     static int start(CommandSourceStack source, String folder) {
         MinecraftServer server = source.getServer();
-        if (!VillageBackup.names(server).contains(folder)) {
+        if (!VillageBackup.exists(server, folder)) {
             return DeleteChat.fail(source, "No backup called that. /village delete restore lists them.");
         }
         if (running != null) {
@@ -92,9 +95,9 @@ final class VillageRestore {
             }
             VillageRestore restore = new VillageRestore(source, level, backup);
             Set<UUID> seen = new HashSet<>();
-            for (Tag frame : backup.getList("frames", Tag.TAG_COMPOUND)) restore.queue((CompoundTag) frame, seen);
-            for (Tag person : backup.getList("people", Tag.TAG_COMPOUND)) restore.queue((CompoundTag) person, seen);
-            for (CompoundTag late : VillageBackup.readLate(server, folder)) restore.queue(late, seen);
+            for (Tag frame : backup.getList("frames", Tag.TAG_COMPOUND)) restore.queue(server, (CompoundTag) frame, seen);
+            for (Tag person : backup.getList("people", Tag.TAG_COMPOUND)) restore.queue(server, (CompoundTag) person, seen);
+            for (CompoundTag late : VillageBackup.readLate(server, folder)) restore.queue(server, late, seen);
 
             DeletedVillages.get(server).remove(id);
             running = restore;
@@ -111,12 +114,27 @@ final class VillageRestore {
         }
     }
 
-    private void queue(CompoundTag tag, Set<UUID> seen) {
-        if (!tag.hasUUID("UUID") || !seen.add(tag.getUUID("UUID"))) return;
+    /**
+     * Queues one saved villager or frame for the dimension it was in ({@link VillageBackup#DIMENSION}; the village's
+     * own for a backup from before that was written down). One whose dimension is gone counts as not put back.
+     */
+    private void queue(MinecraftServer server, CompoundTag saved, Set<UUID> seen) {
+        if (!saved.hasUUID("UUID") || !seen.add(saved.getUUID("UUID"))) return;
+        CompoundTag tag = saved.copy();
+        ServerLevel in = level;
+        if (tag.contains(VillageBackup.DIMENSION, Tag.TAG_STRING)) {
+            ResourceLocation dimension = ResourceLocation.tryParse(tag.getString(VillageBackup.DIMENSION));
+            tag.remove(VillageBackup.DIMENSION);
+            in = dimension == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
+        }
+        if (in == null) {
+            failed++;
+            return;
+        }
         ListTag pos = tag.getList("Pos", Tag.TAG_DOUBLE);
         boolean frame = EntityType.by(tag)
                 .map(type -> type == EntityType.ITEM_FRAME || type == EntityType.GLOW_ITEM_FRAME).orElse(false);
-        waiting.add(new Entry(tag, BlockPos.containing(pos.getDouble(0), pos.getDouble(1), pos.getDouble(2)), frame));
+        waiting.add(new Entry(tag, in, BlockPos.containing(pos.getDouble(0), pos.getDouble(1), pos.getDouble(2)), frame));
     }
 
     static void tick() {
@@ -132,14 +150,14 @@ final class VillageRestore {
             ticks = 0; // The people get their own wait.
             VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());
             registry.restoreVillage(level, backup.getCompound("registry"));
-            for (BlockPos frame : framesBack) registry.onFrameTokenLeaving(level, frame); // Every token is looked at again.
+            for (FrameBack frame : framesBack) registry.onFrameTokenLeaving(frame.level(), frame.at()); // Every token is looked at again.
             return false;
         }
         for (Iterator<Entry> entries = waiting.iterator(); entries.hasNext(); ) {
             Entry entry = entries.next();
             if (framesLeft && !entry.frame()) continue;
-            if (ticks % 20 == 1) hold(level, entry.at());
-            if (!level.areEntitiesLoaded(ChunkPos.asLong(entry.at()))) {
+            if (ticks % 20 == 1) hold(entry.level(), entry.at());
+            if (!entry.level().areEntitiesLoaded(ChunkPos.asLong(entry.at()))) {
                 if (ticks > WAIT_TICKS) {
                     entries.remove();
                     failed++;
@@ -156,7 +174,7 @@ final class VillageRestore {
             if (!back) failed++;
             else {
                 returned++;
-                if (entry.frame()) framesBack.add(entry.at());
+                if (entry.frame()) framesBack.add(new FrameBack(entry.level(), entry.at()));
             }
         }
         if (!entryBack || !waiting.isEmpty()) return false;
@@ -169,6 +187,7 @@ final class VillageRestore {
     }
 
     private boolean put(Entry entry) {
+        ServerLevel level = entry.level();
         Entity there = level.getEntity(entry.tag().getUUID("UUID"));
         if (entry.frame() && there instanceof ItemFrame frame) {
             if (!frame.getItem().isEmpty()) return false; // Somebody put something else in it.

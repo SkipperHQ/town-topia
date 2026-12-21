@@ -53,19 +53,47 @@ final class VillageBackup {
         return server.getWorldPath(LevelResource.ROOT).resolve("deleted-villages").normalize();
     }
 
-    /** The folders that hold a village, newest first. */
+    /** The newest {@value #MOST_LISTED} folders that hold a village, newest first: what the list and the suggestions show. */
     static List<String> names(MinecraftServer server) {
+        List<String> all = allNames(server);
+        return all.size() > MOST_LISTED ? all.subList(0, MOST_LISTED) : all;
+    }
+
+    /** Every folder that holds a village, newest first. */
+    static List<String> allNames(MinecraftServer server) {
         List<String> out = new ArrayList<>();
         Path root = root(server);
         if (!Files.isDirectory(root)) return out;
         try (Stream<Path> folders = Files.list(root)) {
             folders.filter(folder -> Files.isRegularFile(folder.resolve("village.nbt")))
                     .map(folder -> folder.getFileName().toString())
-                    .sorted(Comparator.reverseOrder()).limit(MOST_LISTED).forEach(out::add);
+                    .sorted(Comparator.reverseOrder()).forEach(out::add);
         } catch (IOException e) {
             LOGGER.warn("[Village delete] Could not list the backups: {}", e.toString());
         }
         return out;
+    }
+
+    /**
+     * True when {@code folder} is one backup folder straight inside {@link #root} holding a village: any of them,
+     * not only the ones listed. Nothing that leads out of that folder ({@code ..}, a slash) counts.
+     */
+    static boolean exists(MinecraftServer server, String folder) {
+        if (folder.isBlank() || folder.contains("/") || folder.contains("\\") || folder.startsWith(".")) return false;
+        Path root = root(server);
+        Path dir = root.resolve(folder).normalize();
+        return root.equals(dir.getParent()) && Files.isRegularFile(dir.resolve("village.nbt"));
+    }
+
+    /**
+     * Where an entity of the backup was, beside its own saved data: restore puts it back in that dimension. A
+     * villager can be away from its village's (a trip through a Nether portal). Older backups have none: the
+     * village's own dimension.
+     */
+    static final String DIMENSION = "TownTopiaDimension";
+
+    private static void markDimension(CompoundTag tag, Entity entity) {
+        tag.putString(DIMENSION, entity.level().dimension().location().toString());
     }
 
     /** Writes everything and reads it back. Throws, with nothing deleted yet, when any of it fails. */
@@ -210,9 +238,12 @@ final class VillageBackup {
         return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
     }
 
+    /** The entity as saved, with the dimension it is in ({@link #DIMENSION}); null when it can't be saved. */
     @Nullable
     private static CompoundTag saved(Entity entity) {
         CompoundTag tag = new CompoundTag();
-        return entity.saveAsPassenger(tag) ? tag : null;
+        if (!entity.saveAsPassenger(tag)) return null;
+        markDimension(tag, entity);
+        return tag;
     }
 }

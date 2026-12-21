@@ -234,6 +234,11 @@ public final class VillageDelete {
     private static int listBackups(CommandSourceStack source) {
         List<String> names = VillageBackup.names(source.getServer());
         if (names.isEmpty()) return DeleteChat.fail(source, "No backups of deleted villages.");
+        int older = VillageBackup.allNames(source.getServer()).size() - names.size();
+        if (older > 0) {
+            DeleteChat.line(source, white(DeleteChat.count(older, "older backup") + " not listed. Restore takes any "
+                    + "folder name in deleted-villages: /village delete restore <folder>"));
+        }
         DeleteChat.line(source, white("Backups of deleted villages (click to put the command in your chat box):"));
         for (String name : names) {
             DeleteChat.line(source, white(" - ").append(DeleteChat.suggest(Component.literal(name),
@@ -353,6 +358,8 @@ public final class VillageDelete {
 
         // First of all: anyone and anything in unloaded chunks goes when it loads.
         DeletedVillages.get(server).add(id, folder, hallFrame);
+        // A raid warning or a Bad Omen countdown may still have its bar up; nothing would take it down after this.
+        village.raids().clearBar();
         registry.deleteVillage(id);
         for (Entity person : people) {
             if (person instanceof LivingEntity living && living.isSleeping()) living.stopSleeping(); // Frees the bed.
@@ -362,6 +369,14 @@ public final class VillageDelete {
             // A village takes its id from its Town Hall's frame: a new token in it would be the same village again.
             if (frame.getUUID().equals(hallFrame)) frame.discard();
             else frame.setItem(ItemStack.EMPTY, false);
+        }
+        // The village list and the deleted list go to disk now, not at the next autosave. Otherwise a crash before it,
+        // after a chunk had already saved its villagers as gone, would bring the village back empty, and a village
+        // that exists can't be restored from its backup.
+        try {
+            server.overworld().getDataStorage().save();
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Village delete] Could not save the village list right away: {}", e.toString());
         }
 
         LOGGER.info("[Village delete] {} deleted {} ({}): {} people, {} token frames. Backup: {}", countdown.byName,

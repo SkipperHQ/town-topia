@@ -109,7 +109,7 @@ public final class ClaimCommands {
             return 0;
         }
         GameProfile profile = profiles.iterator().next();
-        village.claim().setOwner(profile.getId(), profile.getName());
+        village.setClaimOwner(profile.getId(), profile.getName());
         com.alex.test.village.names.VillageNames.noteFounded(village);
         village.markPersistentDataDirty();
         source.sendSuccess(() -> Component.literal(profile.getName() + " now owns village "

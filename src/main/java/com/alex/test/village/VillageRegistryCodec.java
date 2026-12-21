@@ -545,6 +545,8 @@ final class VillageRegistryCodec {
                         + "overlap village {}.", id, neighbour.id().toString().substring(0, 8));
                 continue;
             }
+            // An owned one keeps its lock at the old size: the ring it grows into may hold a neighbour's house.
+            com.alex.test.village.claims.VillageClaim.fixLockInSave(village.claim(), OLD_GENERATED_RADIUS);
             villages.set(i, village.withRadius(full));
             grew = true;
             DynamicVillages.LOGGER.info("[Registry] Village {} border grown from {} to {} chunks each way.",

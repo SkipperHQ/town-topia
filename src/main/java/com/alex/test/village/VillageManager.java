@@ -352,6 +352,16 @@ public final class VillageManager {
     private final com.alex.test.village.claims.VillageClaim claim = new com.alex.test.village.claims.VillageClaim();
 
     public com.alex.test.village.claims.VillageClaim claim() { return claim; }
+
+    /**
+     * A player becomes the owner. Taking a village nobody owned fixes its lock at its border now, at most the
+     * standard size: growing the border later never widens it. A new owner of an owned village keeps its lock.
+     */
+    public void setClaimOwner(java.util.UUID playerId, String name) {
+        boolean newlyOwned = !claim.hasOwner();
+        claim.setOwner(playerId, name);
+        if (newlyOwned) claim.setLockRadius(Math.min(graphChunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS));
+    }
     /** Persistent bed assignments: one bed per villager, one villager per bed. */
     private final VillageBeds beds = new VillageBeds(this, buildings);
 
@@ -1768,6 +1778,13 @@ public final class VillageManager {
         if (chunkRadius == graphChunkRadius) return;
         int old = graphChunkRadius;
         graphChunkRadius = chunkRadius;
+        // An owned village's lock never grows with its border, and a smaller border lowers it for good. One from an
+        // older save gets its size now, from the border it had.
+        if (claim.hasOwner()) {
+            int lock = claim.lockRadius() >= 0 ? claim.lockRadius()
+                    : Math.min(old, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
+            claim.setLockRadius(Math.min(lock, chunkRadius));
+        }
         // An old small village made bigger holds that much from now on, up to the standard size; else set back to
         // its old size it would be taken for an old generated village and grown to the full size at the next load.
         reservedChunkRadius = Math.max(reservedChunkRadius,
@@ -2892,9 +2909,10 @@ public final class VillageManager {
 
     /**
      * The land an owner's claim protects, {minX, minZ, maxX, maxZ} in chunks: {@link #landChunks}, but never more than
-     * the standard {@value VillageManagerRegistry#DEFAULT_VILLAGE_RADIUS} chunks each way from the Town Hall. A border
+     * the standard {@value VillageManagerRegistry#DEFAULT_VILLAGE_RADIUS} chunks each way from the Town Hall, nor
+     * more than the claim's lock size (its border when it got its owner, lowered by a smaller border since). A border
      * made bigger with {@code /village size} is the villagers' to work, not locked: else a player's house in the new
-     * ring would be shut to them at once. Null with no Town Hall.
+     * ring would be shut to them at once (its own buildings out there stay locked, ClaimLock). Null with no Town Hall.
      */
     @Nullable
     public int[] lockedLandChunks() {
@@ -2908,6 +2926,7 @@ public final class VillageManager {
         int cx = bellPos.getX() >> 4;
         int cz = bellPos.getZ() >> 4;
         int r = VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS;
+        if (claim.lockRadius() >= 0) r = Math.min(r, claim.lockRadius());
         return new int[] {Math.max(land[0], cx - r), Math.max(land[1], cz - r),
                 Math.min(land[2], cx + r), Math.min(land[3], cz + r)};
     }

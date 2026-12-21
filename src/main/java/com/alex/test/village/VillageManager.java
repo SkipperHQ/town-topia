@@ -354,6 +354,20 @@ public final class VillageManager {
     public com.alex.test.village.claims.VillageClaim claim() { return claim; }
 
     /**
+     * How many chunks each way the claim locks, as {@link #lockedLandChunks} cuts it, from the sizes (the map may
+     * still be the old one just after a resize).
+     */
+    public int lockReachChunks() {
+        int reach = Math.min(graphChunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
+        return claim.lockRadius() >= 0 ? Math.min(reach, claim.lockRadius()) : reach;
+    }
+
+    /** An owned village whose border reaches past what its claim locks: the ring between is worked, not locked. */
+    public boolean hasWorkedRing() {
+        return claim.hasOwner() && lockReachChunks() < graphChunkRadius;
+    }
+
+    /**
      * A player becomes the owner. Taking a village nobody owned fixes its lock at its border now, at most the
      * standard size: growing the border later never widens it. A new owner of an owned village keeps its lock.
      */

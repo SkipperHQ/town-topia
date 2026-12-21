@@ -182,13 +182,10 @@ public final class VillageSizeCommands {
      */
     @Nullable
     private static Component unprotected(VillageManager village) {
-        int border = village.getGraphChunkRadius();
-        int reach = Math.min(border, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
-        if (village.claim().lockRadius() >= 0) reach = Math.min(reach, village.claim().lockRadius());
-        if (!village.claim().hasOwner() || reach >= border) return null;
+        if (!village.hasWorkedRing()) return null;
         return Tr.c("chat.dynamicvillages.size.unprotected",
                 "The claim protects %s chunks each way. Past that the land is the villagers' to work: only their own buildings there stay locked.",
-                reach).withStyle(ChatFormatting.GRAY);
+                village.lockReachChunks()).withStyle(ChatFormatting.GRAY);
     }
 
     private static int blocks(int chunks) {

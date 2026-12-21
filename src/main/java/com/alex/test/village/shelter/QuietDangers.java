@@ -25,19 +25,18 @@ import java.util.UUID;
  * ({@link #keepClear}) where there is another way. Defenders are still told of it and still fight it. It counts as a
  * danger again the moment it moves, hits somebody, or is after somebody it can see. Raiders always count.
  *
+ * <p>Standing still only counts while it could have walked off: with no player within 32 blocks Minecraft lets every
+ * monster stand about, and a healthy one at the door is no safer for it ({@link QuietDanger.Body}).
+ *
  * <p>One per village, looked at once a second. Server thread only.
  */
 public final class QuietDangers {
 
     private static final int LOOK_TICKS = 20;
-    /** Routes keep this many blocks from it... */
-    private static final int CLEAR_RADIUS = 4;
-    /** ...on its own floor. */
-    private static final int CLEAR_HEIGHT = 2;
 
     private final Map<UUID, QuietDanger> watched = new HashMap<>();
-    private final Set<UUID> quiet = new HashSet<>();
-    private Set<Long> keepClear = Set.of();
+    /** The ones that count as harmless now, and the tile each stands on. */
+    private final Map<UUID, BlockPos> quiet = new HashMap<>();
 
     /**
      * Whether {@code danger} has been still and harmless long enough for villagers to carry on. Asking starts the
@@ -46,7 +45,7 @@ public final class QuietDangers {
     public boolean isQuiet(VillageManager village, @Nullable LivingEntity danger) {
         if (danger == null) return false;
         watch(village, danger);
-        return quiet.contains(danger.getUUID());
+        return quiet.containsKey(danger.getUUID());
     }
 
     /** Starts the count for a monster not seen before. */
@@ -58,26 +57,49 @@ public final class QuietDangers {
 
     /** As {@link #isQuiet(VillageManager, LivingEntity)} for one already known, by id. */
     public boolean isQuiet(UUID danger) {
-        return quiet.contains(danger);
+        return quiet.containsKey(danger);
     }
 
     /** {@code attacker} hurt a villager or a player: it is a danger again. */
     public void hurtSomeone(LivingEntity attacker) {
         QuietDanger danger = watched.get(attacker.getUUID());
         if (danger != null) danger.hurtSomeone(attacker.level().getGameTime());
-        if (quiet.remove(attacker.getUUID())) keepClear = Set.of(); // Worked out again on the next look.
+        quiet.remove(attacker.getUUID());
     }
 
-    /** The feet cells villagers' routes go round where they can; empty nearly always. */
-    public Set<Long> keepClear() {
-        return keepClear;
+    /** Whether there is any for routes to go round; false nearly always. */
+    public boolean any() {
+        return !quiet.isEmpty();
+    }
+
+    /**
+     * The feet cells a route between these two tiles goes round where it can: those near every one of them, except
+     * one that {@code from} or {@code to} is itself near. The route search moves a goal it is told to avoid to the
+     * nearest other tile, up to three blocks off and maybe behind a wall: a villager whose bed was beside a stuck
+     * monster would stop short of it, and try again all night.
+     */
+    public Set<Long> keepClear(BlockPos from, BlockPos to) {
+        Set<Long> clear = new HashSet<>();
+        for (BlockPos at : quiet.values()) {
+            if (isNear(at, from) || isNear(at, to)) continue;
+            for (BlockPos cell : BlockPos.betweenClosed(
+                    at.offset(-QuietDanger.CLEAR_RADIUS, -QuietDanger.CLEAR_HEIGHT, -QuietDanger.CLEAR_RADIUS),
+                    at.offset(QuietDanger.CLEAR_RADIUS, QuietDanger.CLEAR_HEIGHT, QuietDanger.CLEAR_RADIUS))) {
+                clear.add(cell.asLong());
+            }
+        }
+        return clear;
+    }
+
+    private static boolean isNear(BlockPos monster, BlockPos tile) {
+        return QuietDanger.inClearArea(tile.getX() - monster.getX(), tile.getY() - monster.getY(),
+                tile.getZ() - monster.getZ());
     }
 
     public void tick(ServerLevel level) {
         if (watched.isEmpty() || level.getGameTime() % LOOK_TICKS != 0) return;
         long now = level.getGameTime();
         quiet.clear();
-        Set<Long> clear = new HashSet<>();
         for (Iterator<Map.Entry<UUID, QuietDanger>> all = watched.entrySet().iterator(); all.hasNext(); ) {
             Map.Entry<UUID, QuietDanger> entry = all.next();
             Entity entity = level.getEntity(entry.getKey());
@@ -87,15 +109,10 @@ public final class QuietDangers {
             }
             LivingEntity target = mob.getTarget();
             boolean aiming = target != null && target.isAlive() && mob.hasLineOfSight(target);
-            entry.getValue().look(mob.getX(), mob.getY(), mob.getZ(), mob.getLastHurtMobTimestamp(), aiming, now);
-            if (!entry.getValue().isQuiet(now)) continue;
-            quiet.add(entry.getKey());
-            BlockPos at = mob.blockPosition();
-            for (BlockPos cell : BlockPos.betweenClosed(at.offset(-CLEAR_RADIUS, -CLEAR_HEIGHT, -CLEAR_RADIUS),
-                    at.offset(CLEAR_RADIUS, CLEAR_HEIGHT, CLEAR_RADIUS))) {
-                clear.add(cell.asLong());
-            }
+            QuietDanger.Body body = QuietDanger.Body.of(!mob.isNoAi(),
+                    level.isPositionEntityTicking(mob.blockPosition()), mob.getNoActionTime());
+            entry.getValue().look(mob.getX(), mob.getY(), mob.getZ(), mob.getLastHurtMobTimestamp(), aiming, body, now);
+            if (entry.getValue().isQuiet(now)) quiet.put(entry.getKey(), mob.blockPosition());
         }
-        keepClear = clear.isEmpty() ? Set.of() : clear;
     }
 }

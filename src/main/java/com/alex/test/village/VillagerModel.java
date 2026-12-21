@@ -517,10 +517,12 @@ public final class VillagerModel {
         // Round a monster that stands still and hurts nobody, where there is another way. Defenders go to it.
         VillageManager village = puppet.level() instanceof ServerLevel serverLevel
                 ? puppet.resolveVillageManager(serverLevel) : null;
-        Set<Long> keepClear = village != null ? village.quietDangers().keepClear() : Set.of();
-        if (!keepClear.isEmpty() && !puppet.getProfession().isDefender()) {
+        if (village != null && village.quietDangers().any() && !puppet.getProfession().isDefender()) {
+            // The tile the route really ends on (AStarPathfinder snaps the goal the same way): the goal itself is
+            // often a chest or a bed beside it. Told to avoid that tile, the search would end the route elsewhere.
+            NavNode end = graph.nearestRoutable(goal, GOAL_SNAP_XZ_RADIUS, GOAL_SNAP_Y_RADIUS);
             occupied = new HashSet<>(occupied);
-            occupied.addAll(keepClear);
+            occupied.addAll(village.quietDangers().keepClear(start, end != null ? end.feetPos() : goal));
         }
         Set<Long> avoid = occupied;
         pendingPath = CompletableFuture.supplyAsync(

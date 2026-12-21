@@ -1127,7 +1127,10 @@ public final class NavGraph {
                 // an ordinary walkable surface. Resolve the ladder first so
                 // that its bottom node keeps the vertical chain attached.
                 NavNode ladderEntry = scanLadderNeighbour(level, nodes, queue, cur, nx, nz, levelMinY, levelMaxY);
-                if (ladderEntry != null) continue;
+                // A hatch over the ladder's top is a rung and, shut, a floor as well: the floor
+                // over it is read below too, so a room with a hatch in it is still walked across
+                // it, and only a route going down the ladder steps into the hatch's own cell.
+                if (ladderEntry != null && !Hatches.isOverLadder(level, ladderEntry.feetPos())) continue;
 
                 Integer surfY = findReachableSurfaceY(level, cur.feetY, nx, nz, levelMinY, levelMaxY);
                 if (surfY != null) {
@@ -1669,8 +1672,9 @@ public final class NavGraph {
         // its collision shape is full height, so it read as a solid block to
         // stand on. Set in a floor it is a hole.
         if (isOpenTrapdoor(state)) return false;
-        // A hatch over a ladder or a staircase is a way through, shut or not.
-        if (Hatches.isHatch(level, pos, state)) return false;
+        // A shut hatch over a ladder or a staircase is still a floor to walk across, as any shut
+        // trapdoor is. The way down through it is the extra climb step its own cell gives
+        // (isRung, isPassable): the two live side by side, one feet cell apart.
         // A carpet, or a closed trapdoor lying on the floor, is not a floor of
         // its own: the block under it is. Counting it put every tile on a
         // carpet one block above the room's real floor — above the bed and
@@ -1807,6 +1811,8 @@ public final class NavGraph {
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof CarpetBlock || state.getBlock() instanceof TrapDoorBlock)) return -1;
         if (!state.getFluidState().isEmpty() || isOpenTrapdoor(state)) return -1;
+        // A hatch is a way through, not a covering: over a staircase it would stand the top step
+        // on its plate, a block and a fifth over the step below, too high to walk up to.
         if (Hatches.isHatch(level, pos, state)) return -1;
         VoxelShape shape = state.getCollisionShape(level, pos);
         if (shape.isEmpty()) return -1;
@@ -1820,7 +1826,15 @@ public final class NavGraph {
     private static boolean crossesTrapdoorPlate(Level level, NavNode cur, int nx, int nFeetY, int nz) {
         int hi = Math.max(cur.feetY, nFeetY);
         // Off a rung the body climbs to the landing's height first, over a plate in the floor.
-        return crossesPlate(level, cur.x, cur.z, nx, nz, cur.climb ? hi : Math.min(cur.feetY, nFeetY), hi);
+        int lo = cur.climb ? hi : Math.min(cur.feetY, nFeetY);
+        Direction step = nx > cur.x ? Direction.EAST : nx < cur.x ? Direction.WEST
+                : nz > cur.z ? Direction.SOUTH : Direction.NORTH;
+        for (int y = lo; y <= hi + 1; y++) {
+            // A shut hatch one of the two stands on is its floor, walked over, not through.
+            if (y != cur.surfaceY && hasTrapdoorPlateOn(level, cur.x, y, cur.z, step)) return true;
+            if (y != nFeetY - 1 && hasTrapdoorPlateOn(level, nx, y, nz, step.getOpposite())) return true;
+        }
+        return false;
     }
 
     private static boolean crossesPlate(Level level, int x, int z, int nx, int nz, int feetY) {

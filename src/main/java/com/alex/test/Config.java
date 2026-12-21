@@ -53,6 +53,15 @@ public final class Config {
                             "starts one. Villages nobody owns, or with village claims off, take anyone's omen.")
                     .define("badOmenNeedsRight", true);
 
+    private static final ModConfigSpec.BooleanValue VILLAGE_DELETE =
+            BUILDER
+                    .comment(
+                            "Operators (permission level 3) can delete the village they stand in with",
+                            "/village delete. It asks for a code, counts down, and writes a backup to",
+                            "deleted-villages in the world's folder first; /village delete restore puts",
+                            "a village back. Turned off, the command is gone.")
+                    .define("villageDelete", true);
+
     private static final ModConfigSpec.IntValue MAX_RAIDERS_ALIVE =
             BUILDER
                     .comment(
@@ -74,6 +83,16 @@ public final class Config {
                             "a player is in their village. Their ground stays loaded but quiet, and",
                             "the mod moves them itself. Turned off, they stand still out there like before.")
                     .define("farVillagersAwake", true);
+
+    private static final ModConfigSpec.BooleanValue PLACED_ORE_GIVES_NOTHING =
+            BUILDER
+                    .comment(
+                            "Ore a player placed (silk-touched ore put into a mine) gives a Miner nothing:",
+                            "it is dug out like rock so the tunnel goes on, but no ore, no experience,",
+                            "and Miners don't go out of their way for it. Without this, a player's ore",
+                            "came back as the village's own diamonds, emeralds and iron. Turned off,",
+                            "placed ore gives its usual yield again.")
+                    .define("placedOreGivesNothing", true);
 
     private static final ModConfigSpec.BooleanValue VILLAGE_WELCOME =
             BUILDER
@@ -195,6 +214,11 @@ public final class Config {
         return !SPEC.isLoaded() || MAP_BUILDING_PINS.getAsBoolean();
     }
 
+    /** Whether ore a player placed gives a Miner nothing (PlacedOre). */
+    public static boolean placedOreGivesNothing() {
+        return !SPEC.isLoaded() || PLACED_ORE_GIVES_NOTHING.getAsBoolean();
+    }
+
     /** Whether players see a village's name when they walk in. */
     public static boolean villageWelcome() {
         return !SPEC.isLoaded() || VILLAGE_WELCOME.getAsBoolean();
@@ -218,6 +242,11 @@ public final class Config {
     /** Whether a Bad Omen raid on an owned village needs the village's "Bring Bad Omen raids" right. */
     public static boolean badOmenNeedsRight() {
         return !SPEC.isLoaded() || BAD_OMEN_NEEDS_RIGHT.getAsBoolean();
+    }
+
+    /** Whether operators have {@code /village delete}. */
+    public static boolean villageDelete() {
+        return !SPEC.isLoaded() || VILLAGE_DELETE.getAsBoolean();
     }
 
     /** Most raiders of one raid alive at once. */

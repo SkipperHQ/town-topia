@@ -72,6 +72,8 @@ final class LandTab extends MayorPart {
     private static final int UNLOADED = 0xFF1C1C1C;
     private static final int NEIGHBOUR_EDGE = 0xFFB8B8B8;
     private static final int PAUSED_EDGE = 0xFF6E6E6E;
+    /** The edge of a village's whole border, where it reaches past the land its claim locks. */
+    private static final int WORKED_EDGE = 0xFF8A6D2C;
     private static final int OWNER_CARD_H = 36;
     private static final int LINE_H = 11;
     /** The People list's rows. */
@@ -293,11 +295,14 @@ final class LandTab extends MayorPart {
         for (int cz = 0; cz < depth; cz++) {
             for (int cx = 0; cx < width; cx++) {
                 boolean ours = land.square().contains(view.minX() + cx, view.minZ() + cz);
+                boolean worked = !ours && land.border().contains(view.minX() + cx, view.minZ() + cz);
                 for (int sz = 0; sz < sub; sz++) {
                     for (int sx = 0; sx < sub; sx++) {
                         int colour = ground[((cz * width + cx) * sub + sz) * sub + sx];
-                        // Land outside this village is drawn darker, so its square stands out.
-                        if (!ours) colour = shade(colour, 0.5f);
+                        // Land outside this village is drawn darker, so its square stands out; its worked ring
+                        // (a border bigger than its lock) a little less dark.
+                        if (worked) colour = shade(colour, 0.75f);
+                        else if (!ours) colour = shade(colour, 0.5f);
                         int px = mx + cx * cell + sx * subPx;
                         int py = my + cz * cell + sz * subPx;
                         int w = sx == sub - 1 ? cell - sx * subPx : subPx;
@@ -308,8 +313,13 @@ final class LandTab extends MayorPart {
             }
         }
         for (LandView.Neighbour neighbour : land.neighbours()) {
-            drawEdge(graphics, neighbour.square(), view, cell, mx, my, neighbour.paused() ? PAUSED_EDGE : NEIGHBOUR_EDGE);
+            int edge = neighbour.paused() ? PAUSED_EDGE : NEIGHBOUR_EDGE;
+            if (!neighbour.border().equals(neighbour.square())) {
+                drawEdge(graphics, neighbour.border(), view, cell, mx, my, shade(edge, 0.6f));
+            }
+            drawEdge(graphics, neighbour.square(), view, cell, mx, my, edge);
         }
+        if (land.hasWorkedRing()) drawEdge(graphics, land.border(), view, cell, mx, my, WORKED_EDGE);
         drawEdge(graphics, land.square(), view, cell, mx, my, GOLD);
 
         int hallX = mapX(land.townHall().getX(), view, cell, mx);
@@ -376,10 +386,19 @@ final class LandTab extends MayorPart {
         if (land.square().contains(chunkX, chunkZ)) {
             lines.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.land.tip_ours", "This village's land")));
             lines.add(ownerLine(land.ownerId() != null ? land.ownerName() : ""));
+        } else if (land.border().contains(chunkX, chunkZ)) {
+            lines.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.land.tip_ours_worked",
+                    "This village's land: worked, not protected")));
+            lines.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.land.tip_worked_buildings",
+                    "Only its own buildings are locked here")).withStyle(ChatFormatting.GRAY));
+            lines.add(ownerLine(land.ownerId() != null ? land.ownerName() : ""));
         } else {
             LandView.Neighbour neighbour = neighbourAt(land, chunkX, chunkZ);
             if (neighbour != null) {
-                lines.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.land.tip_other", "Another village's land")));
+                lines.add(Component.literal(neighbour.square().contains(chunkX, chunkZ)
+                        ? Tr.s("screen.dynamicvillages.mayor.land.tip_other", "Another village's land")
+                        : Tr.s("screen.dynamicvillages.mayor.land.tip_other_worked",
+                                "Another village's land: worked, not protected")));
                 if (!neighbour.villageName().isEmpty()) {
                     lines.add(Component.literal(neighbour.villageName()).withStyle(ChatFormatting.YELLOW));
                 }
@@ -406,7 +425,7 @@ final class LandTab extends MayorPart {
     @Nullable
     private static LandView.Neighbour neighbourAt(LandView land, int chunkX, int chunkZ) {
         for (LandView.Neighbour neighbour : land.neighbours()) {
-            if (neighbour.square().contains(chunkX, chunkZ)) return neighbour;
+            if (neighbour.border().contains(chunkX, chunkZ)) return neighbour;
         }
         return null;
     }
@@ -438,13 +457,25 @@ final class LandTab extends MayorPart {
         // The land and where you are.
         int ly = y + OWNER_CARD_H + 6;
         String size = Tr.s("screen.dynamicvillages.mayor.land.size", "Land: %s x %s chunks",
-                land.square().widthChunks(), land.square().depthChunks());
+                land.border().widthChunks(), land.border().depthChunks());
         graphics.drawString(font, trim(size, w), x, ly, TEXT, false);
         if (inside(mouseX, mouseY, x, ly - 1, w, LINE_H)) {
-            screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.land.size_tip",
-                    "Everything inside the gold edge,\nfrom the bottom of the world to the sky.\nVillages never overlap."))));
+            screen.setDeferredTooltip(tooltipLines(linesOf(land.hasWorkedRing()
+                    ? Tr.s("screen.dynamicvillages.mayor.land.size_tip_worked",
+                            "Everything inside the outer edge,\nfrom the bottom of the world to the sky.\nVillages never overlap.")
+                    : Tr.s("screen.dynamicvillages.mayor.land.size_tip",
+                            "Everything inside the gold edge,\nfrom the bottom of the world to the sky.\nVillages never overlap."))));
         }
         ly += LINE_H;
+        if (land.hasWorkedRing()) {
+            graphics.drawString(font, trim(Tr.s("screen.dynamicvillages.mayor.land.protected", "Protected: %s x %s chunks",
+                    land.square().widthChunks(), land.square().depthChunks()), w), x, ly, MUTED, false);
+            if (inside(mouseX, mouseY, x, ly - 1, w, LINE_H)) {
+                screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.land.protected_tip",
+                        "The claim locks the land inside the gold edge.\nPast it, up to the outer edge, the villagers work\nthe land, but only their own buildings are locked."))));
+            }
+            ly += LINE_H;
+        }
         graphics.drawString(font, trim(whereYouAre(land, player), w), x, ly, MUTED, false);
         ly += LINE_H;
         graphics.drawString(font, trim(Tr.s("screen.dynamicvillages.mayor.land.people_count", "People listed: %s",
@@ -461,8 +492,8 @@ final class LandTab extends MayorPart {
         }
 
         // The key under it all, when the column has room for it.
-        int keyY = top() + innerBottom() - 4 * LINE_H + 2;
-        if (keyY >= ly + 4) drawKey(graphics, x, keyY, w);
+        int keyY = top() + innerBottom() - (land.hasWorkedRing() ? 5 : 4) * LINE_H + 2;
+        if (keyY >= ly + 4) drawKey(graphics, x, keyY, w, land.hasWorkedRing());
     }
 
     private String whereYouAre(LandView land, @Nullable LocalPlayer player) {
@@ -472,15 +503,24 @@ final class LandTab extends MayorPart {
         if (land.square().contains(chunkX, chunkZ)) {
             return Tr.s("screen.dynamicvillages.mayor.land.you_inside", "You: inside the land");
         }
+        if (land.border().contains(chunkX, chunkZ)) {
+            return Tr.s("screen.dynamicvillages.mayor.land.you_worked", "You: in the worked ring");
+        }
         return land.view().contains(chunkX, chunkZ)
                 ? Tr.s("screen.dynamicvillages.mayor.land.you_outside", "You: outside the land")
                 : Tr.s("screen.dynamicvillages.mayor.land.you_far", "You: off the map");
     }
 
-    private void drawKey(GuiGraphics graphics, int x, int y, int w) {
+    private void drawKey(GuiGraphics graphics, int x, int y, int w, boolean worked) {
         keySquare(graphics, x, y, GOLD);
         graphics.drawString(font, trim(Tr.s("screen.dynamicvillages.mayor.land.key_village", "This village"), w - 14),
                 x + 14, y, MUTED, false);
+        if (worked) {
+            y += LINE_H;
+            keySquare(graphics, x, y, WORKED_EDGE);
+            graphics.drawString(font, trim(Tr.s("screen.dynamicvillages.mayor.land.key_worked", "Worked, not protected"),
+                    w - 14), x + 14, y, MUTED, false);
+        }
         keySquare(graphics, x, y + LINE_H, NEIGHBOUR_EDGE);
         graphics.drawString(font, trim(Tr.s("screen.dynamicvillages.mayor.land.key_other", "Another village"), w - 14),
                 x + 14, y + LINE_H, MUTED, false);

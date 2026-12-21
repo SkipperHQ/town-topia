@@ -61,6 +61,15 @@ public final class Config {
                             "it. Turned off, they hide for as long as it is near.")
                     .define("ignoreStillMonsters", true);
 
+    private static final ModConfigSpec.BooleanValue VILLAGE_DELETE =
+            BUILDER
+                    .comment(
+                            "Operators (permission level 3) can delete the village they stand in with",
+                            "/village delete. It asks for a code, counts down, and writes a backup to",
+                            "deleted-villages in the world's folder first; /village delete restore puts",
+                            "a village back. Turned off, the command is gone.")
+                    .define("villageDelete", true);
+
     private static final ModConfigSpec.IntValue MAX_RAIDERS_ALIVE =
             BUILDER
                     .comment(
@@ -75,6 +84,25 @@ public final class Config {
                             "first saw it. The village also needs six grown villagers.")
                     .defineInRange("firstRaidDays", 8, 0, 100);
 
+    private static final ModConfigSpec.IntValue VILLAGE_SIZE_MIN =
+            BUILDER
+                    .comment(
+                            "Smallest border a village's owner can pick with /village size, in chunks each way",
+                            "from the Town Hall. A smaller village still keeps the standard 9 chunks each way",
+                            "free of other villages, so it can always grow back.")
+                    .defineInRange("villageSizeMin", 5, 2, 9);
+
+    private static final ModConfigSpec.IntValue VILLAGE_SIZE_MAX =
+            BUILDER
+                    .comment(
+                            "Biggest border a village's owner can pick with /village size, in chunks each way",
+                            "from the Town Hall (the standard is 9). A bigger border never reaches into another",
+                            "village's. Villagers find their way over the whole border, so a big one costs more",
+                            "server time: 12 is about 1.7 times the standard, 24 about 6.7 times. An owner's",
+                            "claim protects at most the standard 9, and never more than the border it had when",
+                            "claimed: the land past it is worked, not locked (the village's own buildings stay locked).")
+                    .defineInRange("villageSizeMax", 12, 9, 24);
+
     private static final ModConfigSpec.BooleanValue FAR_VILLAGERS_AWAKE =
             BUILDER
                     .comment(
@@ -82,6 +110,16 @@ public final class Config {
                             "a player is in their village. Their ground stays loaded but quiet, and",
                             "the mod moves them itself. Turned off, they stand still out there like before.")
                     .define("farVillagersAwake", true);
+
+    private static final ModConfigSpec.BooleanValue PLACED_ORE_GIVES_NOTHING =
+            BUILDER
+                    .comment(
+                            "Ore a player placed (silk-touched ore put into a mine) gives a Miner nothing:",
+                            "it is dug out like rock so the tunnel goes on, but no ore, no experience,",
+                            "and Miners don't go out of their way for it. Without this, a player's ore",
+                            "came back as the village's own diamonds, emeralds and iron. Turned off,",
+                            "placed ore gives its usual yield again.")
+                    .define("placedOreGivesNothing", true);
 
     private static final ModConfigSpec.BooleanValue VILLAGE_WELCOME =
             BUILDER
@@ -203,6 +241,11 @@ public final class Config {
         return !SPEC.isLoaded() || MAP_BUILDING_PINS.getAsBoolean();
     }
 
+    /** Whether ore a player placed gives a Miner nothing (PlacedOre). */
+    public static boolean placedOreGivesNothing() {
+        return !SPEC.isLoaded() || PLACED_ORE_GIVES_NOTHING.getAsBoolean();
+    }
+
     /** Whether players see a village's name when they walk in. */
     public static boolean villageWelcome() {
         return !SPEC.isLoaded() || VILLAGE_WELCOME.getAsBoolean();
@@ -233,6 +276,11 @@ public final class Config {
         return !SPEC.isLoaded() || IGNORE_STILL_MONSTERS.getAsBoolean();
     }
 
+    /** Whether operators have {@code /village delete}. */
+    public static boolean villageDelete() {
+        return !SPEC.isLoaded() || VILLAGE_DELETE.getAsBoolean();
+    }
+
     /** Most raiders of one raid alive at once. */
     public static int maxRaidersAlive() {
         return SPEC.isLoaded() ? Math.clamp(MAX_RAIDERS_ALIVE.getAsInt(), 4, 60) : 20;
@@ -241,6 +289,16 @@ public final class Config {
     /** Village days before a village's first raid. */
     public static int firstRaidDays() {
         return SPEC.isLoaded() ? Math.clamp(FIRST_RAID_DAYS.getAsInt(), 0, 100) : 8;
+    }
+
+    /** Smallest border /village size allows, in chunks each way. */
+    public static int villageSizeMin() {
+        return SPEC.isLoaded() ? Math.clamp(VILLAGE_SIZE_MIN.getAsInt(), 2, 9) : 5;
+    }
+
+    /** Biggest border /village size allows, in chunks each way. */
+    public static int villageSizeMax() {
+        return SPEC.isLoaded() ? Math.clamp(VILLAGE_SIZE_MAX.getAsInt(), 9, 24) : 12;
     }
 
     /** Whether far villagers stay awake (FarAwake); {@code /villager farawake on|off} changes it live. */

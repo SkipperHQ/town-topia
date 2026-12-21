@@ -331,7 +331,7 @@ public final class VillageManagerRegistry extends SavedData {
                     markVillageInactive(level, existingId, null);
                 }
                 if (findOverlappingActiveVillage(level, scan.doorPos(),
-                        existing.getGraphChunkRadius()) != null) {
+                        existing.getClaimChunkRadius()) != null) {
                     if (!wasPaused && inactiveVillages.contains(existingId)) logPaused(level, existing, movedTokenFailed());
                     return rejectTownHall(level, frame, "restore this Town Hall inside its own village in a valid room");
                 }
@@ -426,7 +426,7 @@ public final class VillageManagerRegistry extends SavedData {
         // The player who hung this token owns the village; none for one that founded itself.
         var founder = townHallHangers.take(frameId, level.getServer().getTickCount());
         if (founder != null) {
-            mgr.claim().setOwner(founder.playerId(), founder.name());
+            mgr.setClaimOwner(founder.playerId(), founder.name());
             com.alex.test.village.names.VillageNames.noteFounded(mgr);
             LOGGER.info("[Claims] Village {} is owned by its founder {}.", shortId(villageId), founder.name());
         }
@@ -587,9 +587,25 @@ public final class VillageManagerRegistry extends SavedData {
         for (VillageManager other : villages.values()) {
             if (other == village || inactiveVillages.contains(other.getVillageId())) continue;
             if (dimMatch(other, level) && other.overlapsCandidateBounds(
-                    village.getBellPos(), village.getGraphChunkRadius())) return true;
+                    village.getBellPos(), village.getClaimChunkRadius())) return true;
         }
         return false;
+    }
+
+    /**
+     * The village whose claim {@code village}'s would share a chunk with if its border were {@code chunkRadius}
+     * chunks each way (its reserved square still counts when smaller), paused villages included; null for none.
+     */
+    @Nullable
+    public VillageManager resizeBlockedBy(VillageManager village, int chunkRadius) {
+        ServerLevel level = village.getLevel();
+        if (level == null || village.getBellPos() == null) return null;
+        int claim = Math.max(chunkRadius, village.getReservedChunkRadius());
+        for (VillageManager other : villages.values()) {
+            if (other == village || !dimMatch(other, level)) continue;
+            if (other.overlapsCandidateBounds(village.getBellPos(), claim)) return other;
+        }
+        return null;
     }
 
     /**
@@ -1143,6 +1159,7 @@ public final class VillageManagerRegistry extends SavedData {
             manager = new VillageManager(
                     villageId, pendingVillage.bell(), level);
             manager.setPersistentStateDirtyCallback(this::setDirty);
+            manager.setReservedChunkRadius(pendingVillage.reservedRadius());
             if (buildLater(pendingVillage)) {
                 // Asleep when the world was saved: its map waits until a
                 // player comes near, so the loading screen does not grow
@@ -1261,7 +1278,10 @@ public final class VillageManagerRegistry extends SavedData {
             manager.pauseForMissingTownHall();
             rememberedVillagersByVillage.put(
                     villageId, new LinkedHashSet<>(manager.getVillagerIds()));
-            if (why != null) logPaused(level, manager, why);
+            if (why != null) {
+                logPaused(level, manager, why);
+                com.alex.test.village.delete.VillageDelete.onPaused(level, manager);
+            }
         }
         missingSince.put(villageId, level.getGameTime());
         townHallLoadGrace.remove(villageId);
@@ -1599,6 +1619,50 @@ public final class VillageManagerRegistry extends SavedData {
         return VillageRegistryCodec.write(tag, entries);
     }
 
+    /** One village's saved entry, in the layout of {@link #save}; null when there is no such village. */
+    @Nullable
+    public CompoundTag saveVillage(UUID villageId) {
+        VillageManager manager = villages.get(villageId);
+        return manager == null ? null
+                : VillageRegistryCodec.write(new CompoundTag(), List.of(snapshotRuntimeVillage(manager)));
+    }
+
+    /**
+     * Forgets a village for good ({@code /village delete}). Its villagers and token frames in the world are the
+     * caller's to remove.
+     */
+    public void deleteVillage(UUID villageId) {
+        VillageManager manager = villages.remove(villageId);
+        if (manager == null) return;
+        townHallFrameVillages.remove(villageId);
+        townHallFrameByVillage.remove(villageId);
+        inactiveVillages.remove(villageId);
+        missingSince.remove(villageId);
+        rememberedMayorByVillage.remove(villageId);
+        rememberedVillagersByVillage.remove(villageId);
+        townHallLoadGrace.remove(villageId);
+        townHallTokenMissingTicks.remove(villageId);
+        townHallTokenWarned.remove(villageId);
+        townHallTokenGeneration.remove(villageId);
+        pendingVillagerUnbinds.values().removeIf(unbind -> villageId.equals(unbind.villageId()));
+        dormancy.forget(villageId);
+        manager.teardown();
+        setDirty();
+        com.alex.test.village.names.VillageNames.namesChanged();
+        if (manager.getLevel() != null) broadcastBounds(manager.getLevel(), null);
+        LOGGER.info("[Registry] Village {} was deleted.", shortId(villageId));
+    }
+
+    /** Puts a deleted village back from what {@link #saveVillage} gave. */
+    public void restoreVillage(ServerLevel level, CompoundTag saved) {
+        // Read on its own, an old small village would grow without its neighbours checked: the next load grows it.
+        pending.addAll(VillageRegistryCodec.read(saved, false).villages());
+        initializePendingVillages(level);
+        setDirty();
+        com.alex.test.village.names.VillageNames.namesChanged();
+        broadcastBounds(level, null);
+    }
+
     /** Ticks the server has run with nobody online, ever; see {@link VillageDormancy#countEmptyServerTick}. */
     private static final String TAG_EMPTY_SERVER_TICKS = "emptyServerTicks";
     /** The world's claims switch; absent in older saves, which read as on. */
@@ -1687,7 +1751,8 @@ public final class VillageManagerRegistry extends SavedData {
                 manager.lastSeenSpots(),
                 manager.lastSeenDimensions(),
                 dormancy.saveExtra(villageId),
-                manager.claim().save());
+                manager.claim().save(),
+                manager.getReservedChunkRadius());
     }
 
     /**

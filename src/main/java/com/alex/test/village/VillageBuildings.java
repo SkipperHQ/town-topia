@@ -320,6 +320,53 @@ final class VillageBuildings {
         return false;
     }
 
+    /**
+     * The saved boxes of buildings not back yet after a load (asleep, paused, or their land not loaded yet), so the
+     * claim keeps them locked meanwhile; a village that never tries to restore (asleep, paused) stays locked, the safe
+     * side. A building a restore found gone (token or door) has no box any more ({@link #restoreSavedBuildings}).
+     * Walks every marker (each registered building has one): a few dozen, no allocation unless one is waiting.
+     */
+    List<VillageManager.Shell> waitingShells() {
+        if (savedBuildingMarkers.isEmpty()) return List.of();
+        List<VillageManager.Shell> out = null;
+        for (Map.Entry<UUID, SavedBuilding> entry : savedBuildingMarkers.entrySet()) {
+            SavedBuilding saved = entry.getValue();
+            if (saved.shell() == null || buildings.containsKey(entry.getKey())) continue;
+            if (out == null) out = new ArrayList<>();
+            out.add(saved.shell());
+        }
+        return out == null ? List.of() : out;
+    }
+
+    /**
+     * What the village's claim locks past its protected square may have changed (a building came, went or changed
+     * size): games hear it again. Only an owned village whose border reaches past its lock has such buildings.
+     */
+    private void claimLandChanged() {
+        if (village.hasWorkedRing()) com.alex.test.village.claims.ClaimLock.markDirty();
+    }
+
+    /**
+     * Rescans a building's room. A box that changed (x and z) is saved soon, so a restart locks the right one, and the
+     * games hear the claim lock again.
+     */
+    private void rebuildRoom(ServerLevel sl, Building building, UUID frameId) {
+        VillageManager.Shell before = shellOf(building);
+        building.rebuild(sl, village.getGraph(), rivalEntries(frameId));
+        if (!java.util.Objects.equals(before, shellOf(building))) {
+            village.markPersistentDataDirty();
+            claimLandChanged();
+        }
+    }
+
+    @Nullable
+    private static VillageManager.Shell shellOf(Building building) {
+        if (!building.hasShell()) return null;
+        BlockPos min = building.shellMin();
+        BlockPos max = building.shellMax();
+        return new VillageManager.Shell(min.getX(), min.getZ(), max.getX(), max.getZ());
+    }
+
     boolean isBarracks(UUID frameId) {
         Building building = buildings.get(frameId);
         if (building != null) return building instanceof BarracksBuilding;
@@ -392,7 +439,7 @@ final class VillageBuildings {
         if (frame == null || !frame.getUUID().equals(frameId) || !acceptTokenFrame(sl, frame)) {
             return false;
         }
-        existing.rebuild(sl, village.getGraph(), rivalEntries(frameId));
+        rebuildRoom(sl, existing, frameId);
         existing.setAccessValid(accessFailure(existing) == null);
         boolean valid = existing.isValid();
         ItemFrameTokenRegistry.setRegisteredGlint(frame, valid);
@@ -459,6 +506,7 @@ final class VillageBuildings {
                     || !ItemFrameTokenRegistry.savedTypeMatches(saved.type(), frame.getItem())
                     || !acceptTokenFrame(sl, frame))) {
                 savedBuildingMarkers.remove(saved.itemFrameId());
+                claimLandChanged();
                 if ("mine".equals(saved.type())) village.onMineLayoutChanged();
                 ItemFrameTokenRegistry.setRegisteredGlint(frame, false);
                 village.markPersistentDataDirty();
@@ -470,6 +518,17 @@ final class VillageBuildings {
                         && sl.hasChunkAt(saved.itemFramePos())) {
                     ItemFrameTokenRegistry.setRegisteredGlint(frame, false);
                 }
+                // Tried with its land and its token's entities loaded, and its token or door is gone (what a live
+                // building is removed for): it does not come back on its own, so its saved box stops being locked,
+                // for good (dropped from the marker, saved). Only the room failing its scan (a roof blown off, a map
+                // not caught up yet) keeps the box locked. A door put back still brings it back, with a box again.
+                boolean landLoaded = sl.hasChunkAt(saved.doorPos()) && sl.hasChunkAt(saved.itemFramePos())
+                        && sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(saved.itemFramePos()));
+                if (landLoaded && saved.shell() != null && (frame == null || !entranceIntact(sl, saved))) {
+                    savedBuildingMarkers.put(saved.itemFrameId(), saved.withoutShell());
+                    village.markPersistentDataDirty();
+                    claimLandChanged();
+                }
                 continue;
             }
 
@@ -479,6 +538,7 @@ final class VillageBuildings {
         }
 
         if (restored > 0) {
+            claimLandChanged();
             village.beds().hydrateSavedBedAssignments();
             village.beds().reconcileBedAssignments();
             int waiting = 0;
@@ -499,6 +559,20 @@ final class VillageBuildings {
         if (building.isValid() && building instanceof TownHallBuilding townHall) {
             village.mayors().onTownHallRegistered(sl, townHall);
         }
+    }
+
+    /** The saved building's door or gate is still there (an open stall, a mine and a watchtower have none). */
+    private boolean entranceIntact(ServerLevel sl, SavedBuilding saved) {
+        boolean enclosure = "farm".equals(saved.type()) || "ranch".equals(saved.type())
+                || ArcheryRangeBuilding.SAVED_TYPE.equals(saved.type());
+        // A mine has no door or room, and its anchor material is unrestricted.
+        boolean outcrop = "mine".equals(saved.type());
+        // An open-air stall has no entrance at all; the frame check is the whole test.
+        boolean openStall = MerchantStallBuilding.OPEN_AIR_SAVED_TYPE.equals(saved.type());
+        // A watchtower is its token and the platform around it: no entrance either.
+        boolean tower = WatchtowerBuilding.SAVED_TYPE.equals(saved.type());
+        return openStall || outcrop || tower
+                || (enclosure ? isGateBase(sl, saved.doorPos()) : isDoorBase(sl, saved.doorPos()));
     }
 
     @Nullable
@@ -524,9 +598,7 @@ final class VillageBuildings {
         boolean openStall = MerchantStallBuilding.OPEN_AIR_SAVED_TYPE.equals(saved.type());
         // A watchtower is its token and the platform around it: no entrance either.
         boolean tower = WatchtowerBuilding.SAVED_TYPE.equals(saved.type());
-        boolean entranceIntact = openStall || outcrop || tower
-                || (enclosure ? isGateBase(sl, saved.doorPos()) : isDoorBase(sl, saved.doorPos()));
-        if (!entranceIntact) return null;
+        if (!entranceIntact(sl, saved)) return null;
         ItemFrame frame = knownFrame != null
                 ? knownFrame
                 : ItemFrameTokenRegistry.findExactFrameAt(sl, saved.itemFramePos());
@@ -633,7 +705,9 @@ final class VillageBuildings {
                 building.getItemFramePos(),
                 building.getInteriorDirection(),
                 building instanceof HouseBuilding house ? house.getCapacity() : 0,
-                building instanceof ButcheryBuilding butchery ? butchery.chosenKillSpot() : null);
+                building instanceof ButcheryBuilding butchery ? butchery.chosenKillSpot() : null,
+                building.hasShell() ? new VillageManager.Shell(building.shellMin().getX(), building.shellMin().getZ(),
+                        building.shellMax().getX(), building.shellMax().getZ()) : null);
     }
 
     private static String buildingType(Building building) {
@@ -1044,7 +1118,7 @@ final class VillageBuildings {
             if (existing != null) {
                 boolean wasValid = existing.isValid();
                 boolean wasAccessible = existing.isAccessValid();
-                existing.rebuild(sl, village.getGraph(), rivalEntries(frameId));
+                rebuildRoom(sl, existing, frameId);
                 // A player asked about this building: answer now, no grace period.
                 accessLostSince.remove(existing);
                 existing.setAccessValid(accessFailure(existing) == null);
@@ -2265,7 +2339,7 @@ final class VillageBuildings {
         boolean wasAccessible = b.isAccessValid();
         String rangeBefore = b instanceof ArcheryRangeBuilding range ? range.summaryKey()
                 : b instanceof WatchtowerBuilding tower ? tower.summaryKey() : null;
-        b.rebuild(sl, village.getGraph(), rivalEntries(id));
+        rebuildRoom(sl, b, id);
         if (!graphStale || followUp) {
             recheckAccessWithGrace(sl, b);
         }
@@ -2621,6 +2695,7 @@ final class VillageBuildings {
         // A marker already saved (one waiting to be restored, or the same token again) is no news.
         boolean known = savedBuildingMarkers.containsKey(frameId);
         savedBuildingMarkers.put(frameId, savedBuilding(building));
+        claimLandChanged();
         if (valid && !known) {
             logBuilding(sl, building, VillageLog.Kind.BUILDING, "registered",
                     Tr.c("log.dynamicvillages.building.registered", "%s registered", buildingName(building)), null);
@@ -2740,6 +2815,7 @@ final class VillageBuildings {
                 Tr.c("log.dynamicvillages.building.removed", "%s removed", buildingName(removed)), why);
         if (removed instanceof MineBuilding) village.onMineLayoutChanged();
         savedBuildingMarkers.remove(frameId);
+        claimLandChanged();
         if (frame != null) ItemFrameTokenRegistry.setRegisteredGlint(frame, false);
         else ItemFrameTokenRegistry.setRegisteredGlintAt(sl, removed.getItemFramePos(), false);
         if (removed instanceof TownHallBuilding townHall) {

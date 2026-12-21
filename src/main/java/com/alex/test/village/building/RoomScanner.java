@@ -124,6 +124,13 @@ public final class  RoomScanner {
     private static final int FOOTPRINT_MARGIN = 2;
 
     /**
+     * How far outside the entry floor's footprint a storey reached by its own stairs or ladder may reach: a wide
+     * upper hall or a deep overhang fits, a long roofed walkway (a castle wall, a covered bridge) is cut off
+     * instead of being taken in up to {@link #MAX_ROOM_NODES} tiles, which would cost the building its upper floor.
+     */
+    static final int UPPER_FLOOR_MARGIN = 6;
+
+    /**
      * Sentinel returned by {@link #findCeilingY} when a column has no ceiling.
      *
      * <p>Deliberately not {@code -1}: since 1.18 the world extends to y=-64, so
@@ -218,8 +225,9 @@ public final class  RoomScanner {
      *       for what lies behind a door on another storey: nothing through such a
      *       door may lie more than {@value #FOOTPRINT_MARGIN} blocks outside that
      *       door's share of the entry floor. An upper floor reached by its stairs
-     *       or ladder, with no door in between, may be bigger than the floor below
-     *       (a tavern's wide upper hall); it still needs a roof over every tile, and
+     *       or ladder, with no door or doorway in between, may be bigger than the floor below
+     *       (a tavern's wide upper hall); it still needs a roof over every tile, may reach
+     *       at most {@value #UPPER_FLOOR_MARGIN} blocks past the footprint, and
      *       a climb that escapes into open ground leaves the entry floor alone.</li>
      *   <li>The entry floor is scanned on its own first, exactly as it always
      *       was. If that floor has no ladder or stair on it the answer stands;
@@ -514,6 +522,13 @@ public final class  RoomScanner {
                 return within(pass, nb, from.throughOpening(
                         pass.newSegment(from.segment()), roofY));
             }
+            // On another storey the same doorway or low passage, with no door in it, is where that floor's
+            // own hall ends: past it, as past a door, everything is held to the entry floor's footprint. Else
+            // two houses whose upper floors meet through an open doorway became one building.
+            if (!storey.isEntry() && !underStairs && Math.abs(roofY - from.roofY()) > MAX_ROOF_STEP
+                    && !(roofY - nb.feetY >= MIN_OPEN_HEADROOM && from.roofY() - cur.feetY >= MIN_OPEN_HEADROOM)) {
+                return within(pass, nb, from.next(storey, 0, roofY).fence());
+            }
             return within(pass, nb, from.next(storey, 0, roofY));
         }
         if (!pass.followStoreys) return null;
@@ -560,8 +575,12 @@ public final class  RoomScanner {
      */
     @Nullable
     private static Claim within(Pass pass, NavNode nb, Claim claim) {
-        if (!Footprint.holds(claim.storey().isEntry(), claim.inTransit(), claim.fenced())) return claim;
+        if (claim.storey().isEntry() && !claim.inTransit()) return claim;
         Footprint footprint = pass.footprints.get(claim.owner());
+        if (!Footprint.holds(claim.storey().isEntry(), claim.inTransit(), claim.fenced())) {
+            // Stairs, ladders and the floors they reach: the wide margin.
+            return footprint == null || footprint.contains(nb.x, nb.z, UPPER_FLOOR_MARGIN) ? claim : null;
+        }
         return footprint != null && footprint.contains(nb.x, nb.z) ? claim : null;
     }
 
@@ -727,7 +746,7 @@ public final class  RoomScanner {
          * of this storey. On the entry floor the ceiling may not jump across a
          * doorway or a low passage — that is what keeps porches and covered
          * paths out — while a sloped roof, a loft or a gallery is followed.
-         * Other storeys only need a roof, and are held to the footprint instead.
+         * Other storeys only need a roof; past a doorway they are held to the footprint.
          * Stepping under a staircase is never a doorway, however far the ceiling
          * drops ({@code underStairs}; see {@link #isStaircaseUnderside}).
          */
@@ -787,6 +806,11 @@ public final class  RoomScanner {
             return Integer.compare(distance, other.distance);
         }
 
+        /** The same claim, held to the entry floor's footprint from here on (see {@link Footprint#holds}). */
+        Claim fence() {
+            return fenced ? this : new Claim(owner, distance, storey, transitSteps, roofY, doors, segment, true);
+        }
+
         Claim contested() {
             return new Claim(CONTESTED, distance, storey, transitSteps, roofY, doors, segment, fenced);
         }
@@ -799,10 +823,10 @@ public final class  RoomScanner {
     record Footprint(int minX, int maxX, int minZ, int maxZ) {
         /**
          * Whether a step must stay over the entry floor's footprint: only what lies
-         * behind a door on a storey other than the entry floor. The entry floor
+         * behind a door, or a doorway or low passage, on a storey other than the entry floor. The entry floor
          * defines the footprint; stairs, ladders and the floors they lead to are
-         * held in by their roofs instead, so an upper floor wider than the one below
-         * keeps all of its tiles.
+         * held in by their roofs and the wider {@link #UPPER_FLOOR_MARGIN} instead,
+         * so an upper floor wider than the one below keeps its tiles.
          */
         static boolean holds(boolean entryStorey, boolean inTransit, boolean fenced) {
             if (entryStorey && !inTransit) return false;
@@ -819,8 +843,12 @@ public final class  RoomScanner {
         }
 
         boolean contains(int x, int z) {
-            return x >= minX - FOOTPRINT_MARGIN && x <= maxX + FOOTPRINT_MARGIN
-                    && z >= minZ - FOOTPRINT_MARGIN && z <= maxZ + FOOTPRINT_MARGIN;
+            return contains(x, z, FOOTPRINT_MARGIN);
+        }
+
+        boolean contains(int x, int z, int margin) {
+            return x >= minX - margin && x <= maxX + margin
+                    && z >= minZ - margin && z <= maxZ + margin;
         }
     }
 

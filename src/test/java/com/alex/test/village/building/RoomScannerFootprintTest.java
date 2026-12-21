@@ -40,4 +40,14 @@ class RoomScannerFootprintTest {
         RoomScanner.Footprint wider = ground.union(new RoomScanner.Footprint(10, 10, 1, 1));
         assertTrue(wider.contains(12, 3));
     }
+
+    @Test
+    void anUpperFloorReachedByItsStairsMayReachSixBlocksOut() {
+        // A wide upper hall fits; a long roofed walkway off it is cut off.
+        RoomScanner.Footprint ground = new RoomScanner.Footprint(0, 3, 0, 3);
+        int margin = RoomScanner.UPPER_FLOOR_MARGIN;
+        assertTrue(ground.contains(3 + margin, 1, margin));
+        assertTrue(ground.contains(-margin, -margin, margin));
+        assertFalse(ground.contains(4 + margin, 1, margin));
+    }
 }

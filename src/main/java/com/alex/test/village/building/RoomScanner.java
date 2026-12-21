@@ -522,11 +522,13 @@ public final class  RoomScanner {
                 return within(pass, nb, from.throughOpening(
                         pass.newSegment(from.segment()), roofY));
             }
-            // On another storey the same doorway or low passage, with no door in it, is where that floor's
-            // own hall ends: past it, as past a door, everything is held to the entry floor's footprint. Else
-            // two houses whose upper floors meet through an open doorway became one building.
-            if (!storey.isEntry() && !underStairs && Math.abs(roofY - from.roofY()) > MAX_ROOF_STEP
-                    && !(roofY - nb.feetY >= MIN_OPEN_HEADROOM && from.roofY() - cur.feetY >= MIN_OPEN_HEADROOM)) {
+            // On another storey a doorway with no door in it, a low passage or a gap one block wide in a wall
+            // is where that floor's own hall ends: past it, as past a door, everything is held to the entry
+            // floor's footprint. Else two houses whose upper floors meet through an open doorway, or a basement
+            // and the mine tunnel it opens into, became one building.
+            if (!storey.isEntry() && !underStairs && (isGapInWall(level, cur, nb)
+                    || Math.abs(roofY - from.roofY()) > MAX_ROOF_STEP
+                    && !(roofY - nb.feetY >= MIN_OPEN_HEADROOM && from.roofY() - cur.feetY >= MIN_OPEN_HEADROOM))) {
                 return within(pass, nb, from.next(storey, 0, roofY).fence());
             }
             return within(pass, nb, from.next(storey, 0, roofY));
@@ -570,8 +572,10 @@ public final class  RoomScanner {
     }
 
     /**
-     * Keeps everything off the entry floor over that door's share of it.
-     * The entry floor itself is unaffected; it is what defines the footprint.
+     * Keeps everything off the entry floor near that door's share of it: within
+     * {@value #FOOTPRINT_MARGIN} blocks past a door, doorway or gap on another
+     * storey, within {@value #UPPER_FLOOR_MARGIN} otherwise. The entry floor
+     * itself is unaffected; it is what defines the footprint.
      */
     @Nullable
     private static Claim within(Pass pass, NavNode nb, Claim claim) {
@@ -631,6 +635,26 @@ public final class  RoomScanner {
         BlockState ceiling = level.getBlockState(new BlockPos(node.x, roofY, node.z));
         return ceiling.getBlock() instanceof StairBlock
                 && ceiling.getValue(StairBlock.HALF) == Half.BOTTOM;
+    }
+
+    /**
+     * Whether the straight step onto {@code nb} goes into a gap one block wide in a wall: on both sides of it,
+     * across the step, something solid at feet and at head height. A doorway, an arch, a tunnel. Furniture is
+     * one block high and doesn't count; a diagonal step never does.
+     */
+    private static boolean isGapInWall(ServerLevel level, NavNode cur, NavNode nb) {
+        int dx = nb.x - cur.x;
+        int dz = nb.z - cur.z;
+        if (Math.abs(dx) + Math.abs(dz) != 1) return false;
+        Direction side = dx != 0 ? Direction.NORTH : Direction.EAST;
+        BlockPos feet = nb.feetPos();
+        return isWall(level, feet.relative(side)) && isWall(level, feet.relative(side.getOpposite()));
+    }
+
+    private static boolean isWall(ServerLevel level, BlockPos feet) {
+        BlockPos head = feet.above();
+        return !level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                && !level.getBlockState(head).getCollisionShape(level, head).isEmpty();
     }
 
     /** A ladder rung, or a stair block to walk up. */

@@ -81,6 +81,19 @@ public final class VillageSizeCommands {
                             "Only an operator can change the size of a village nobody owns."));
             return 0;
         }
+        VillageManagerRegistry registry = VillageManagerRegistry.get(source.getServer());
+        if (registry.isVillageInactive(village.getVillageId())) {
+            // A paused village doesn't tick: its new map would never be drawn, and its new land would stay loaded.
+            source.sendFailure(Tr.c("chat.dynamicvillages.size.paused",
+                    "The village is paused (its Town Hall is gone). Put the Town Hall back first."));
+            return 0;
+        }
+        if (village.isDeferredBuildStarted()) {
+            // Its map is being drawn at the old size right now.
+            source.sendFailure(Tr.c("chat.dynamicvillages.size.waking",
+                    "The village is waking up. Try again in a few seconds."));
+            return 0;
+        }
         int min = Config.villageSizeMin();
         int max = Config.villageSizeMax();
         if (chunks < min || chunks > max) {
@@ -103,7 +116,7 @@ public final class VillageSizeCommands {
                 return 0;
             }
         }
-        VillageManager blocker = VillageManagerRegistry.get(source.getServer()).resizeBlockedBy(village, chunks);
+        VillageManager blocker = registry.resizeBlockedBy(village, chunks);
         if (blocker != null) {
             source.sendFailure(Tr.c("chat.dynamicvillages.size.overlap",
                     "That border would reach into %s's land.", VillageNames.get(blocker, VillageNames.Form.TITLE)));
@@ -145,7 +158,7 @@ public final class VillageSizeCommands {
             needed = Math.max(needed, reach(saved.doorPos(), cx, cz));
         }
         if (village.getLevel() instanceof ServerLevel level) {
-            for (BlockPos post : GuardPostRegistry.get(level).validPostPositions(level, village)) {
+            for (BlockPos post : GuardPostRegistry.get(level).postPositionsInside(level, village)) {
                 needed = Math.max(needed, reach(post, cx, cz));
             }
         }
@@ -161,15 +174,21 @@ public final class VillageSizeCommands {
         return (chunks * 2 + 1) * 16;
     }
 
-    /** The village whose border holds the command's spot, running or paused; null for none. */
+    /**
+     * The village whose border holds the command's spot, running or paused; a running one first, since a paused
+     * village's land can overlap a running one's.
+     */
     @Nullable
     private static VillageManager villageAt(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         BlockPos pos = BlockPos.containing(source.getPosition());
-        for (VillageManager village : VillageManagerRegistry.get(source.getServer()).all()) {
-            if (village.getLevel() != level || village.getBellPos() == null) continue;
-            if (village.contains(pos)) return village;
+        VillageManagerRegistry registry = VillageManagerRegistry.get(source.getServer());
+        VillageManager paused = null;
+        for (VillageManager village : registry.all()) {
+            if (village.getLevel() != level || village.getBellPos() == null || !village.contains(pos)) continue;
+            if (!registry.isVillageInactive(village.getVillageId())) return village;
+            if (paused == null) paused = village;
         }
-        return null;
+        return paused;
     }
 }

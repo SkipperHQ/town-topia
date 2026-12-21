@@ -217,6 +217,8 @@ public final class VillageManager {
      * drawn once it is in; then it is let go like a woken village's ({@link #wakeHold}).
      */
     @Nullable private ChunkHold resizeHold;
+    /** True while that land is still loading: no map is drawn meanwhile, it would load the land itself. */
+    private boolean resizeWaitingForLand;
     /** Longest the new map waits for that land: past it, the map loads what is still missing as it is drawn. */
     private static final long RESIZE_LOAD_MAX_TICKS = 600L;
 
@@ -751,6 +753,7 @@ public final class VillageManager {
         }
         wakeHold = null;
         resizeHold = null;
+        resizeWaitingForLand = false;
         deferredInit = null;
         for (VillagerModel m : allVillagers.values()) m.stopMoving();
         mayorSpawnManager.teardown();
@@ -936,6 +939,8 @@ public final class VillageManager {
         // Bug 5 (irondoors): which iron doors redstone has shut, for the villagers' routes.
         if (navGraph != null && serverTick % 20 == 0) navGraph.refreshShutIronDoors(sl);
         if (pendingFullBuild != null) return; // advanced by tickNavSlices
+        // A bigger border's land is still loading: any map drawn now would load it on this thread.
+        if (resizeWaitingForLand) return;
         if (!fullBuildRequested && !navDirty.tickRebuildDue()) return;
         // Not on top of a tick that is already slow for another reason (a
         // farm rebuild, a brain spike); the rebuild stays due.
@@ -1752,6 +1757,10 @@ public final class VillageManager {
         if (chunkRadius == graphChunkRadius) return;
         int old = graphChunkRadius;
         graphChunkRadius = chunkRadius;
+        // An old small village made bigger holds that much from now on, up to the standard size; else set back to
+        // its old size it would be taken for an old generated village and grown to the full size at the next load.
+        reservedChunkRadius = Math.max(reservedChunkRadius,
+                Math.min(chunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS));
         markPersistentDataDirty();
         LOGGER.info("[VillageManager {}] Border resized from {} to {} chunks each way (reserved {}).",
                 shortId(), old, chunkRadius, reservedChunkRadius);
@@ -1764,9 +1773,14 @@ public final class VillageManager {
             resizeHold = null;
         }
         if (chunkRadius <= old) {
+            resizeWaitingForLand = false;
             fullBuildRequested = true;
             return;
         }
+        // Drawn once the land is in (tickResizeLoad), not by a request left from before (a smaller size just
+        // picked, a pruned map).
+        resizeWaitingForLand = true;
+        fullBuildRequested = false;
         // Bigger: its new land (and the ring the map looks into at the edge) loads in the background first.
         // Waiting for it here froze the whole server, for many seconds when the land had never been generated.
         int cx = effectiveOrigin().getX() >> 4;
@@ -1787,17 +1801,20 @@ public final class VillageManager {
             // Another full build has landed at the new size already.
             takeWakeHold(resizeHold);
             resizeHold = null;
+            resizeWaitingForLand = false;
             return;
         }
         if (asleep) {
             resizeHold.releaseAll(sl);
             resizeHold = null;
+            resizeWaitingForLand = false;
             fullBuildRequested = true;
             return;
         }
-        // Asked for already (or another full build is going at the new size): it lands above.
-        if (fullBuildRequested || pendingFullBuild != null) return;
+        // Asked for already: the map is being drawn, and the land is handed on when it lands.
+        if (!resizeWaitingForLand) return;
         if (!resizeHold.loaded(sl, RESIZE_LOAD_MAX_TICKS)) return;
+        resizeWaitingForLand = false;
         fullBuildRequested = true;
         if (resizeHold.missing(sl) > 0) {
             LOGGER.info("[VillageManager {}] {} chunks of the bigger border still not loaded after {} ticks; the map "

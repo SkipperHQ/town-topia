@@ -19,7 +19,8 @@
     "ServerChunkCacheStallMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerPlaceRecipeMixin",
-    "TrackedEntityAccessor"
+    "TrackedEntityAccessor",
+    "TrapDoorBlockAccessor"
   ],
   "client": [
     "BufferSourceAccessor",

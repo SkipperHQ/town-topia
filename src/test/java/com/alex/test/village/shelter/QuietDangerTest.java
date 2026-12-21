@@ -86,6 +86,7 @@ class QuietDangerTest {
     @Test
     void movingStartsTheCountAgain() {
         QuietDanger danger = new QuietDanger(0, 64, 0, 0, 0);
+        watch(danger, AWAKE, 0, QUIET - 20);
         danger.look(3, 64, 0, 0, false, AWAKE, QUIET);
         assertFalse(danger.isQuiet(QUIET));
         assertTrue(danger.isQuiet(2L * QUIET));
@@ -100,11 +101,13 @@ class QuietDangerTest {
 
     @Test
     void hittingOrAimingAtSomebodyStartsTheCountAgain() {
-        QuietDanger hit = new QuietDanger(0, 64, 0, 5, 0);
+        QuietDanger hit = new QuietDanger(0, 64, 0, 0, 0);
+        watch(hit, AWAKE, 0, QUIET - 20);
         hit.look(0, 64, 0, 9, false, AWAKE, QUIET);
         assertFalse(hit.isQuiet(QUIET));
 
         QuietDanger aiming = new QuietDanger(0, 64, 0, 0, 0);
+        watch(aiming, AWAKE, 0, QUIET - 20);
         aiming.look(0, 64, 0, 0, true, AWAKE, QUIET);
         assertFalse(aiming.isQuiet(QUIET));
 

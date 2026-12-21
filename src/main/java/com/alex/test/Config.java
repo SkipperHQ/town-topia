@@ -90,7 +90,9 @@ public final class Config {
                             "Biggest border a village's owner can pick with /village size, in chunks each way",
                             "from the Town Hall (the standard is 9). A bigger border never reaches into another",
                             "village's. Villagers find their way over the whole border, so a big one costs more",
-                            "server time: 12 is about 1.7 times the standard, 24 about 6.7 times.")
+                            "server time: 12 is about 1.7 times the standard, 24 about 6.7 times. An owner's",
+                            "claim protects at most the standard 9, and never more than the border it had when",
+                            "claimed: the land past it is worked, not locked (the village's own buildings stay locked).")
                     .defineInRange("villageSizeMax", 12, 9, 24);
 
     private static final ModConfigSpec.BooleanValue FAR_VILLAGERS_AWAKE =

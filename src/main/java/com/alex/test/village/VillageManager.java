@@ -352,6 +352,34 @@ public final class VillageManager {
     private final com.alex.test.village.claims.VillageClaim claim = new com.alex.test.village.claims.VillageClaim();
 
     public com.alex.test.village.claims.VillageClaim claim() { return claim; }
+
+    /**
+     * How many chunks each way the claim locks, as {@link #lockedLandChunks} cuts it, from the sizes (the map may
+     * still be the old one just after a resize).
+     */
+    public int lockReachChunks() {
+        int reach = Math.min(graphChunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
+        return claim.lockRadius() >= 0 ? Math.min(reach, claim.lockRadius()) : reach;
+    }
+
+    /** An owned village whose border reaches past what its claim locks: the ring between is worked, not locked. */
+    public boolean hasWorkedRing() {
+        return claim.hasOwner() && lockReachChunks() < graphChunkRadius;
+    }
+
+    /**
+     * A player becomes the owner. Taking a village nobody owned fixes its lock at its border now, at most the
+     * standard size, and never more than an earlier owner's lock (a village given up and claimed again): growing the
+     * border later never widens it. A new owner of an owned village keeps its lock.
+     */
+    public void setClaimOwner(java.util.UUID playerId, String name) {
+        boolean newlyOwned = !claim.hasOwner();
+        claim.setOwner(playerId, name);
+        if (!newlyOwned) return;
+        int lock = Math.min(graphChunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
+        if (claim.lockRadius() >= 0) lock = Math.min(lock, claim.lockRadius());
+        claim.setLockRadius(lock);
+    }
     /** Persistent bed assignments: one bed per villager, one villager per bed. */
     private final VillageBeds beds = new VillageBeds(this, buildings);
 
@@ -364,7 +392,11 @@ public final class VillageManager {
     /** Set by {@link VillageManagerRegistry}; defaults to "never dormant" for the singleton {@link #INSTANCE}. */
     private java.util.function.BooleanSupplier dormancyQuery = () -> false;
 
-    /** {@code workSpot}: a Butchery's butcher's spot the player picked (10-24), null when automatic or not a Butchery. */
+    /**
+     * {@code workSpot}: a Butchery's butcher's spot the player picked (10-24), null when automatic or not a Butchery.
+     * {@code shell}: the building's box as last saved (x and z), so its village's claim can lock it before it is back
+     * after a load (ClaimLock); null in older saves and for a building with no room yet.
+     */
     public record SavedBuilding(
             UUID itemFrameId,
             String type,
@@ -372,10 +404,30 @@ public final class VillageManager {
             BlockPos itemFramePos,
             Direction interiorDirection,
             int housingCapacity,
-            @javax.annotation.Nullable BlockPos workSpot) {
+            @javax.annotation.Nullable BlockPos workSpot,
+            @javax.annotation.Nullable Shell shell) {
         public SavedBuilding(UUID itemFrameId, String type, BlockPos doorPos, BlockPos itemFramePos,
                              Direction interiorDirection, int housingCapacity) {
-            this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, null);
+            this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, null, null);
+        }
+
+        public SavedBuilding(UUID itemFrameId, String type, BlockPos doorPos, BlockPos itemFramePos,
+                             Direction interiorDirection, int housingCapacity,
+                             @javax.annotation.Nullable BlockPos workSpot) {
+            this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, workSpot, null);
+        }
+
+        /** The same marker without its box: a building found gone is no longer locked by its village's claim. */
+        public SavedBuilding withoutShell() {
+            return new SavedBuilding(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity,
+                    workSpot, null);
+        }
+    }
+
+    /** A building's box in x and z, both ends included ({@code Building.shellMin}/{@code shellMax}), any height. */
+    public record Shell(int minX, int minZ, int maxX, int maxZ) {
+        public boolean holds(int x, int z) {
+            return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
         }
     }
 
@@ -1642,6 +1694,14 @@ public final class VillageManager {
         beds.rememberBedAssignments(assignments);
     }
 
+    /**
+     * The saved boxes of buildings not back yet after a load that may still come back (village claims: they stay
+     * locked meanwhile). See {@link VillageBuildings#waitingShells}.
+     */
+    public List<Shell> waitingBuildingShells() {
+        return buildings.waitingShells();
+    }
+
     public void rememberSavedBuildings(Collection<SavedBuilding> savedBuildings) {
         buildings.rememberSavedBuildings(savedBuildings);
         onMineLayoutChanged();
@@ -1768,6 +1828,13 @@ public final class VillageManager {
         if (chunkRadius == graphChunkRadius) return;
         int old = graphChunkRadius;
         graphChunkRadius = chunkRadius;
+        // An owned village's lock never grows with its border, and a smaller border lowers it for good. One from an
+        // older save gets its size now, from the border it had.
+        if (claim.hasOwner() || claim.lockRadius() >= 0) {
+            int lock = claim.lockRadius() >= 0 ? claim.lockRadius()
+                    : Math.min(old, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
+            claim.setLockRadius(Math.min(lock, chunkRadius));
+        }
         // An old small village made bigger holds that much from now on, up to the standard size; else set back to
         // its old size it would be taken for an old generated village and grown to the full size at the next load.
         reservedChunkRadius = Math.max(reservedChunkRadius,
@@ -2888,6 +2955,30 @@ public final class VillageManager {
         int cx = bellPos.getX() >> 4;
         int cz = bellPos.getZ() >> 4;
         return new int[] {cx - graphChunkRadius, cz - graphChunkRadius, cx + graphChunkRadius, cz + graphChunkRadius};
+    }
+
+    /**
+     * The land an owner's claim protects, {minX, minZ, maxX, maxZ} in chunks: {@link #landChunks}, but never more than
+     * the standard {@value VillageManagerRegistry#DEFAULT_VILLAGE_RADIUS} chunks each way from the Town Hall, nor
+     * more than the claim's lock size (its border when it got its owner, lowered by a smaller border since). A border
+     * made bigger with {@code /village size} is the villagers' to work, not locked: else a player's house in the new
+     * ring would be shut to them at once (its own buildings out there stay locked, ClaimLock). Null with no Town Hall.
+     */
+    @Nullable
+    public int[] lockedLandChunks() {
+        return lockedLandChunks(landChunks());
+    }
+
+    /** {@link #lockedLandChunks()} from a {@link #landChunks()} already in hand. */
+    @Nullable
+    public int[] lockedLandChunks(@Nullable int[] land) {
+        if (land == null || bellPos == null) return land;
+        int cx = bellPos.getX() >> 4;
+        int cz = bellPos.getZ() >> 4;
+        int r = VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS;
+        if (claim.lockRadius() >= 0) r = Math.min(r, claim.lockRadius());
+        return new int[] {Math.max(land[0], cx - r), Math.max(land[1], cz - r),
+                Math.min(land[2], cx + r), Math.min(land[3], cz + r)};
     }
 
     String shortId() { return villageId.toString().substring(0, 8); }

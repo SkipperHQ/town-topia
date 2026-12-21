@@ -426,7 +426,7 @@ public final class VillageManagerRegistry extends SavedData {
         // The player who hung this token owns the village; none for one that founded itself.
         var founder = townHallHangers.take(frameId, level.getServer().getTickCount());
         if (founder != null) {
-            mgr.claim().setOwner(founder.playerId(), founder.name());
+            mgr.setClaimOwner(founder.playerId(), founder.name());
             com.alex.test.village.names.VillageNames.noteFounded(mgr);
             LOGGER.info("[Claims] Village {} is owned by its founder {}.", shortId(villageId), founder.name());
         }

@@ -11,6 +11,7 @@ import com.alex.test.village.names.VillageNames;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -58,6 +59,8 @@ public final class VillageSizeCommands {
             source.sendSuccess(() -> Tr.c("chat.dynamicvillages.size.reserved",
                     "Other villages still keep %s chunks away, so it can grow back.", kept), false);
         }
+        Component lockLine = unprotected(village);
+        if (lockLine != null) source.sendSuccess(() -> lockLine, false);
         source.sendSuccess(() -> Tr.c("chat.dynamicvillages.size.limits",
                 "The owner can pick %1$s to %2$s with /village size <chunks>.",
                 Config.villageSizeMin(), Config.villageSizeMax()), false);
@@ -136,6 +139,8 @@ public final class VillageSizeCommands {
             VillageLog.record(village, level, VillageLog.Kind.TOWN_HALL, line, null, at);
         }
         source.sendSuccess(() -> line, true);
+        Component lockLine = unprotected(village);
+        if (lockLine != null) source.sendSuccess(() -> lockLine, false);
         return 1;
     }
 
@@ -168,6 +173,19 @@ public final class VillageSizeCommands {
     private static int reach(@Nullable BlockPos pos, int cx, int cz) {
         if (pos == null) return 0;
         return Math.max(Math.abs((pos.getX() >> 4) - cx), Math.abs((pos.getZ() >> 4) - cz));
+    }
+
+    /**
+     * An owned village whose border reaches past its lock (VillageManager.lockedLandChunks): the outer ring is
+     * worked, not locked, except its own buildings. Null when the lock covers the whole border, or nobody owns it.
+     * From the sizes, not the map: just after a resize the old map is still in use.
+     */
+    @Nullable
+    private static Component unprotected(VillageManager village) {
+        if (!village.hasWorkedRing()) return null;
+        return Tr.c("chat.dynamicvillages.size.unprotected",
+                "The claim protects %s chunks each way. Past that the land is the villagers' to work: only their own buildings there stay locked.",
+                village.lockReachChunks()).withStyle(ChatFormatting.GRAY);
     }
 
     private static int blocks(int chunks) {

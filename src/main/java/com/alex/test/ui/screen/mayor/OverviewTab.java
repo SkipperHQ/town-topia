@@ -223,13 +223,22 @@ final class OverviewTab extends MayorPart {
                 String.valueOf(snapshot.buildingCount()), List.of(),
                 () -> screen.showInfo(InfoTab.Section.BUILDINGS), true));
         LandView land = menu.land();
-        if (land != null && land.square() != null) {
-            int chunks = land.square().widthChunks() * land.square().depthChunks();
+        if (land != null && land.border() != null) {
+            LandView.Square border = land.border();
+            int chunks = border.widthChunks() * border.depthChunks();
+            List<Component> tip = new ArrayList<>();
+            tip.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.overview.tip.land",
+                    "%1$s chunks (%2$s x %3$s)", chunks, border.widthChunks(), border.depthChunks())));
+            if (land.hasWorkedRing()) {
+                LandView.Square locked = land.square();
+                tip.add(Component.literal(Tr.s("screen.dynamicvillages.mayor.overview.tip.land_protected",
+                        "Protected: %1$s chunks (%2$s x %3$s)", locked.widthChunks() * locked.depthChunks(),
+                        locked.widthChunks(), locked.depthChunks())));
+            }
             out.add(new Card(new ItemStack(Items.FILLED_MAP),
                     Tr.s("screen.dynamicvillages.mayor.overview.land", "Land"),
                     String.valueOf(chunks),
-                    List.of(Component.literal(Tr.s("screen.dynamicvillages.mayor.overview.tip.land",
-                            "%1$s chunks (%2$s x %3$s)", chunks, land.square().widthChunks(), land.square().depthChunks()))),
+                    List.copyOf(tip),
                     () -> screen.switchTab(MayorStatsScreen.Tab.LAND), true));
         }
         out.add(new Card(new ItemStack(Items.CROSSBOW),

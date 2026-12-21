@@ -74,7 +74,7 @@ public final class MapSync {
         return out;
     }
 
-    /** The village's land in chunks {minX, minZ, maxX, maxZ}; just the bell's chunk before the land is known. */
+    /** The village's land (its whole border) in chunks {minX, minZ, maxX, maxZ}; just the bell's chunk before the land is known. */
     private static int[] land(VillageManager village) {
         try {
             int[] c = village.landChunks();
@@ -149,6 +149,9 @@ public final class MapSync {
         out.add(claim != null && claim.hasOwner()
                 ? Tr.s("map.dynamicvillages.info.owner", "Owner: %s", claim.ownerName())
                 : Tr.s("map.dynamicvillages.info.unclaimed", "Unclaimed"));
+        if (village.hasWorkedRing()) {
+            out.add(Tr.s("map.dynamicvillages.info.lock_reach", "Claim protects %s chunks each way", village.lockReachChunks()));
+        }
         out.add(Tr.s("map.dynamicvillages.info.you", "You: %s", rankName(rank)));
         try {
             int villagers = 0, children = 0, defenders = 0, homeless = 0, hungry = 0;

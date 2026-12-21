@@ -303,13 +303,17 @@ public final class ClaimLock {
         for (Building building : village.getBuildings()) {
             if (building.shellHoldsXZ(x, z)) return true;
         }
+        // Not back yet after a load (asleep, or its land not loaded): its saved box, until it is.
+        for (VillageManager.Shell shell : village.waitingBuildingShells()) {
+            if (shell.holds(x, z)) return true;
+        }
         return false;
     }
 
     /**
      * The block boxes {x0, z0, x1, z1} of this village's own buildings that reach past its protected square, when its
      * border does (else none), cut to the border: the same spots {@link #ownedLandAt} finds, for each game and the
-     * land guards.
+     * land guards. With the saved boxes of buildings not back yet after a load.
      */
     public static List<int[]> ownBuildingBoxesPastLock(VillageManager village) {
         int[] border = village.landChunks();
@@ -320,16 +324,24 @@ public final class ClaimLock {
             if (!building.hasShell()) continue;
             BlockPos min = building.shellMin();
             BlockPos max = building.shellMax();
-            boolean inside = (min.getX() >> 4) >= locked[0] && (max.getX() >> 4) <= locked[2]
-                    && (min.getZ() >> 4) >= locked[1] && (max.getZ() >> 4) <= locked[3];
-            if (inside) continue;
-            int x0 = Math.max(min.getX(), border[0] << 4);
-            int z0 = Math.max(min.getZ(), border[1] << 4);
-            int x1 = Math.min(max.getX(), (border[2] << 4) + 15);
-            int z1 = Math.min(max.getZ(), (border[3] << 4) + 15);
-            if (x0 <= x1 && z0 <= z1) out.add(new int[] {x0, z0, x1, z1});
+            addPastLock(out, border, locked, min.getX(), min.getZ(), max.getX(), max.getZ());
+        }
+        for (VillageManager.Shell shell : village.waitingBuildingShells()) {
+            addPastLock(out, border, locked, shell.minX(), shell.minZ(), shell.maxX(), shell.maxZ());
         }
         return out;
+    }
+
+    /** A building's box, unless wholly inside the protected square; cut to the border. */
+    private static void addPastLock(List<int[]> out, int[] border, int[] locked, int minX, int minZ, int maxX, int maxZ) {
+        boolean inside = (minX >> 4) >= locked[0] && (maxX >> 4) <= locked[2]
+                && (minZ >> 4) >= locked[1] && (maxZ >> 4) <= locked[3];
+        if (inside) return;
+        int x0 = Math.max(minX, border[0] << 4);
+        int z0 = Math.max(minZ, border[1] << 4);
+        int x1 = Math.min(maxX, (border[2] << 4) + 15);
+        int z1 = Math.min(maxZ, (border[3] << 4) + 15);
+        if (x0 <= x1 && z0 <= z1) out.add(new int[] {x0, z0, x1, z1});
     }
 
     /**

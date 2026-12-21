@@ -320,6 +320,27 @@ final class VillageBuildings {
         return false;
     }
 
+    /**
+     * The saved boxes of buildings not back yet that may still come back: the village's map is not drawn yet (asleep
+     * at load), or the door's chunk or the frame's entities are not loaded. One whose land is loaded and still did not
+     * come back (its token or door gone) is left out, so a gone building never stays locked. Usually empty.
+     */
+    List<VillageManager.Shell> waitingShells() {
+        if (savedBuildingMarkers.isEmpty()) return List.of();
+        ServerLevel sl = village.getLevel();
+        List<VillageManager.Shell> out = null;
+        for (Map.Entry<UUID, SavedBuilding> entry : savedBuildingMarkers.entrySet()) {
+            SavedBuilding saved = entry.getValue();
+            if (saved.shell() == null || buildings.containsKey(entry.getKey())) continue;
+            boolean mayComeBack = sl == null || village.getGraph() == null || !sl.hasChunkAt(saved.doorPos())
+                    || !sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(saved.itemFramePos()));
+            if (!mayComeBack) continue;
+            if (out == null) out = new ArrayList<>();
+            out.add(saved.shell());
+        }
+        return out == null ? List.of() : out;
+    }
+
     boolean isBarracks(UUID frameId) {
         Building building = buildings.get(frameId);
         if (building != null) return building instanceof BarracksBuilding;
@@ -633,7 +654,9 @@ final class VillageBuildings {
                 building.getItemFramePos(),
                 building.getInteriorDirection(),
                 building instanceof HouseBuilding house ? house.getCapacity() : 0,
-                building instanceof ButcheryBuilding butchery ? butchery.chosenKillSpot() : null);
+                building instanceof ButcheryBuilding butchery ? butchery.chosenKillSpot() : null,
+                building.hasShell() ? new VillageManager.Shell(building.shellMin().getX(), building.shellMin().getZ(),
+                        building.shellMax().getX(), building.shellMax().getZ()) : null);
     }
 
     private static String buildingType(Building building) {

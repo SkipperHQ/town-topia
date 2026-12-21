@@ -392,7 +392,11 @@ public final class VillageManager {
     /** Set by {@link VillageManagerRegistry}; defaults to "never dormant" for the singleton {@link #INSTANCE}. */
     private java.util.function.BooleanSupplier dormancyQuery = () -> false;
 
-    /** {@code workSpot}: a Butchery's butcher's spot the player picked (10-24), null when automatic or not a Butchery. */
+    /**
+     * {@code workSpot}: a Butchery's butcher's spot the player picked (10-24), null when automatic or not a Butchery.
+     * {@code shell}: the building's box as last saved (x and z), so its village's claim can lock it before it is back
+     * after a load (ClaimLock); null in older saves and for a building with no room yet.
+     */
     public record SavedBuilding(
             UUID itemFrameId,
             String type,
@@ -400,10 +404,24 @@ public final class VillageManager {
             BlockPos itemFramePos,
             Direction interiorDirection,
             int housingCapacity,
-            @javax.annotation.Nullable BlockPos workSpot) {
+            @javax.annotation.Nullable BlockPos workSpot,
+            @javax.annotation.Nullable Shell shell) {
         public SavedBuilding(UUID itemFrameId, String type, BlockPos doorPos, BlockPos itemFramePos,
                              Direction interiorDirection, int housingCapacity) {
-            this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, null);
+            this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, null, null);
+        }
+
+        public SavedBuilding(UUID itemFrameId, String type, BlockPos doorPos, BlockPos itemFramePos,
+                             Direction interiorDirection, int housingCapacity,
+                             @javax.annotation.Nullable BlockPos workSpot) {
+            this(itemFrameId, type, doorPos, itemFramePos, interiorDirection, housingCapacity, workSpot, null);
+        }
+    }
+
+    /** A building's box in x and z, both ends included ({@code Building.shellMin}/{@code shellMax}), any height. */
+    public record Shell(int minX, int minZ, int maxX, int maxZ) {
+        public boolean holds(int x, int z) {
+            return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
         }
     }
 
@@ -1668,6 +1686,14 @@ public final class VillageManager {
 
     public void rememberBedAssignments(Collection<SavedBedAssignment> assignments) {
         beds.rememberBedAssignments(assignments);
+    }
+
+    /**
+     * The saved boxes of buildings not back yet after a load that may still come back (village claims: they stay
+     * locked meanwhile). See {@link VillageBuildings#waitingShells}.
+     */
+    public List<Shell> waitingBuildingShells() {
+        return buildings.waitingShells();
     }
 
     public void rememberSavedBuildings(Collection<SavedBuilding> savedBuildings) {

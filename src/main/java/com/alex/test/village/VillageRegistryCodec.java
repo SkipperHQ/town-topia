@@ -86,6 +86,7 @@ final class VillageRegistryCodec {
     private static final String TAG_INTERIOR_DIRECTION = "interiorDirection";
     /** On a Butchery: the butcher's spot the player picked (10-24). Absent when automatic and in older saves. */
     private static final String TAG_WORK_SPOT_X = "workSpotX";
+    private static final String TAG_SHELL = "shell";
     private static final String TAG_WORK_SPOT_Y = "workSpotY";
     private static final String TAG_WORK_SPOT_Z = "workSpotZ";
     /** Pre-rework founding queue; read for old saves, no longer written. */
@@ -291,6 +292,10 @@ final class VillageRegistryCodec {
                 buildingTag.putInt(TAG_WORK_SPOT_X, building.workSpot().getX());
                 buildingTag.putInt(TAG_WORK_SPOT_Y, building.workSpot().getY());
                 buildingTag.putInt(TAG_WORK_SPOT_Z, building.workSpot().getZ());
+            }
+            if (building.shell() != null) {
+                VillageManager.Shell shell = building.shell();
+                buildingTag.putIntArray(TAG_SHELL, new int[] {shell.minX(), shell.minZ(), shell.maxX(), shell.maxZ()});
             }
             buildingsTag.add(buildingTag);
         }
@@ -598,7 +603,17 @@ final class VillageRegistryCodec {
                 tag.contains(TAG_WORK_SPOT_X, Tag.TAG_INT) && tag.contains(TAG_WORK_SPOT_Y, Tag.TAG_INT)
                         && tag.contains(TAG_WORK_SPOT_Z, Tag.TAG_INT)
                         ? new BlockPos(tag.getInt(TAG_WORK_SPOT_X), tag.getInt(TAG_WORK_SPOT_Y), tag.getInt(TAG_WORK_SPOT_Z))
-                        : null);
+                        : null,
+                loadShell(tag));
+    }
+
+    /** A saved building's box; null in older saves, or a broken one. */
+    @Nullable
+    private static VillageManager.Shell loadShell(CompoundTag tag) {
+        if (!tag.contains(TAG_SHELL, Tag.TAG_INT_ARRAY)) return null;
+        int[] box = tag.getIntArray(TAG_SHELL);
+        if (box.length != 4 || box[0] > box[2] || box[1] > box[3]) return null;
+        return new VillageManager.Shell(box[0], box[1], box[2], box[3]);
     }
 
     private static int housingCapacityForType(String type) {

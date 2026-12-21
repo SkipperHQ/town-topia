@@ -89,7 +89,10 @@ final class VillageRestore {
             if (level == null) {
                 return DeleteChat.fail(source, "Its dimension (" + backup.getString("dimension") + ") doesn't exist any more.");
             }
-            if (registry.overlapsActiveVillage(level, BlockPos.of(backup.getLong("bell")), backup.getInt("radius"))) {
+            // A village made smaller (/village size) still holds its reserved square: that must be free too.
+            int radius = Math.max(backup.getInt("radius"), backup.getCompound("registry")
+                    .getList("entries", Tag.TAG_COMPOUND).getCompound(0).getInt("reserved_radius"));
+            if (registry.overlapsActiveVillage(level, BlockPos.of(backup.getLong("bell")), radius)) {
                 return DeleteChat.fail(source,
                         "Another village is in its place, or too close. It can't come back while that one is there.");
             }

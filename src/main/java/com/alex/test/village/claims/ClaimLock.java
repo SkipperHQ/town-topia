@@ -287,7 +287,9 @@ public final class ClaimLock {
             int[] land = village.lockedLandChunks(border);
             if (land == null) continue;
             if (chunkX >= land[0] && chunkX <= land[2] && chunkZ >= land[1] && chunkZ <= land[3]) return village;
-            if (grownPastLock(border, land) && ownBuildingAt(village, pos.getX(), pos.getZ())) return village;
+            // Its own buildings past the lock, inside its border only: never in a neighbour's land next to it.
+            if (grownPastLock(border, land) && chunkX >= border[0] && chunkX <= border[2] && chunkZ >= border[1]
+                    && chunkZ <= border[3] && ownBuildingAt(village, pos.getX(), pos.getZ())) return village;
         }
         return null;
     }
@@ -306,7 +308,8 @@ public final class ClaimLock {
 
     /**
      * The block boxes {x0, z0, x1, z1} of this village's own buildings that reach past its protected square, when its
-     * border does (else none): the same spots {@link #ownedLandAt} finds, for each game and the land guards.
+     * border does (else none), cut to the border: the same spots {@link #ownedLandAt} finds, for each game and the
+     * land guards.
      */
     public static List<int[]> ownBuildingBoxesPastLock(VillageManager village) {
         int[] border = village.landChunks();
@@ -319,7 +322,12 @@ public final class ClaimLock {
             BlockPos max = building.shellMax();
             boolean inside = (min.getX() >> 4) >= locked[0] && (max.getX() >> 4) <= locked[2]
                     && (min.getZ() >> 4) >= locked[1] && (max.getZ() >> 4) <= locked[3];
-            if (!inside) out.add(new int[] {min.getX(), min.getZ(), max.getX(), max.getZ()});
+            if (inside) continue;
+            int x0 = Math.max(min.getX(), border[0] << 4);
+            int z0 = Math.max(min.getZ(), border[1] << 4);
+            int x1 = Math.min(max.getX(), (border[2] << 4) + 15);
+            int z1 = Math.min(max.getZ(), (border[3] << 4) + 15);
+            if (x0 <= x1 && z0 <= z1) out.add(new int[] {x0, z0, x1, z1});
         }
         return out;
     }
@@ -673,6 +681,9 @@ public final class ClaimLock {
         VillageManagerRegistry registry = VillageManagerRegistry.get(player.server);
         if (!registry.claimsEnabled() || bypass.contains(player.getUUID())) return List.of();
         List<Locked> out = new ArrayList<>();
+        // Every village's square first, then the building boxes: a list cut short at the payload's cap then drops
+        // boxes, never a whole village.
+        List<Locked> boxes = new ArrayList<>();
         ServerLevel level = player.serverLevel();
         for (VillageManager village : registry.all()) {
             if (!village.claim().hasOwner() || village.getLevel() == null
@@ -684,9 +695,10 @@ public final class ClaimLock {
             String owner = village.claim().ownerName();
             out.add(new Locked(land[0], land[1], land[2], land[3], owner, refused, false));
             for (int[] box : ownBuildingBoxesPastLock(village)) {
-                out.add(new Locked(box[0], box[1], box[2], box[3], owner, refused, true));
+                boxes.add(new Locked(box[0], box[1], box[2], box[3], owner, refused, true));
             }
         }
+        out.addAll(boxes);
         return out;
     }
 

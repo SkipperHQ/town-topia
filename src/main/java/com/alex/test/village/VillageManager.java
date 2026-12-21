@@ -369,12 +369,16 @@ public final class VillageManager {
 
     /**
      * A player becomes the owner. Taking a village nobody owned fixes its lock at its border now, at most the
-     * standard size: growing the border later never widens it. A new owner of an owned village keeps its lock.
+     * standard size, and never more than an earlier owner's lock (a village given up and claimed again): growing the
+     * border later never widens it. A new owner of an owned village keeps its lock.
      */
     public void setClaimOwner(java.util.UUID playerId, String name) {
         boolean newlyOwned = !claim.hasOwner();
         claim.setOwner(playerId, name);
-        if (newlyOwned) claim.setLockRadius(Math.min(graphChunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS));
+        if (!newlyOwned) return;
+        int lock = Math.min(graphChunkRadius, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
+        if (claim.lockRadius() >= 0) lock = Math.min(lock, claim.lockRadius());
+        claim.setLockRadius(lock);
     }
     /** Persistent bed assignments: one bed per villager, one villager per bed. */
     private final VillageBeds beds = new VillageBeds(this, buildings);
@@ -1794,7 +1798,7 @@ public final class VillageManager {
         graphChunkRadius = chunkRadius;
         // An owned village's lock never grows with its border, and a smaller border lowers it for good. One from an
         // older save gets its size now, from the border it had.
-        if (claim.hasOwner()) {
+        if (claim.hasOwner() || claim.lockRadius() >= 0) {
             int lock = claim.lockRadius() >= 0 ? claim.lockRadius()
                     : Math.min(old, VillageManagerRegistry.DEFAULT_VILLAGE_RADIUS);
             claim.setLockRadius(Math.min(lock, chunkRadius));

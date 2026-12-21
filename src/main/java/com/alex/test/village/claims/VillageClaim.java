@@ -46,9 +46,11 @@ public final class VillageClaim {
     /** The land guards the owner switched off (bit = {@link LandGuard.Kind} ordinal, round 10); 0 = all on. */
     private int guardsOff;
     /**
-     * How many chunks each way round the Town Hall the lock reaches, fixed when the village got its owner and only
-     * ever lowered after (a smaller border); -1 = not fixed yet (older saves, nobody's village): the border, at most
-     * the standard size. Growing the border never widens the lock, so a neighbour's house in the new ring stays theirs.
+     * How many chunks each way round the Town Hall the lock reaches, fixed when the village first got an owner and
+     * only ever lowered after (a smaller border, a later owner); -1 = not fixed yet (older saves, a village never
+     * owned): the border, at most the standard size. Growing the border never widens the lock, so a neighbour's house
+     * in the new ring stays theirs. Kept when the owner gives the village up: else giving up and claiming again
+     * would widen it.
      */
     private int lockRadius = -1;
 
@@ -87,14 +89,16 @@ public final class VillageClaim {
         ClaimLock.markDirty();
     }
 
-    /** No owner, and so nobody listed either: whoever claims it next starts with an empty list. */
+    /**
+     * No owner, and so nobody listed either: whoever claims it next starts with an empty list. The lock's size stays
+     * ({@link #lockRadius}).
+     */
     public void clearOwner() {
         ownerId = null;
         ownerName = "";
         members.clear();
         rights = ClaimRights.defaults();
         guardsOff = 0;
-        lockRadius = -1;
         ClaimLock.markDirty();
     }
 
@@ -215,7 +219,7 @@ public final class VillageClaim {
         if (tag.hasUUID(TAG_OWNER) && !tag.contains(TAG_LOCK_RADIUS, Tag.TAG_INT)) tag.putInt(TAG_LOCK_RADIUS, chunks);
     }
 
-    /** Empty when nobody owns the village, so older saves and unowned villages write nothing. */
+    /** Empty when nobody owns the village, so older saves and unowned villages write nothing (but a lock size, once fixed). */
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         if (ownerId != null) {
@@ -233,7 +237,6 @@ public final class VillageClaim {
                 tag.put(TAG_MEMBERS, list);
             }
             if (!rights.isDefault()) tag.put(TAG_RIGHTS, rights.save());
-            if (lockRadius >= 0) tag.putInt(TAG_LOCK_RADIUS, lockRadius);
             if (guardsOff != 0) {
                 ListTag off = new ListTag();
                 for (LandGuard.Kind kind : LandGuard.Kind.values()) {
@@ -242,11 +245,15 @@ public final class VillageClaim {
                 tag.put(TAG_GUARDS_OFF, off);
             }
         }
+        // Also with nobody owning it: a village given up keeps its lock's size for whoever claims it next.
+        if (lockRadius >= 0) tag.putInt(TAG_LOCK_RADIUS, lockRadius);
         return tag;
     }
 
     public void load(@Nullable CompoundTag tag) {
         clearOwner();
+        lockRadius = -1;
+        if (tag != null && tag.contains(TAG_LOCK_RADIUS, Tag.TAG_INT)) lockRadius = Math.max(0, tag.getInt(TAG_LOCK_RADIUS));
         if (tag == null || !tag.hasUUID(TAG_OWNER)) return;
         setOwner(tag.getUUID(TAG_OWNER), tag.getString(TAG_OWNER_NAME));
         ListTag list = tag.getList(TAG_MEMBERS, Tag.TAG_COMPOUND);
@@ -259,7 +266,6 @@ public final class VillageClaim {
             members.put(id, new Member(one.getString(TAG_NAME), rank));
         }
         if (tag.contains(TAG_RIGHTS, Tag.TAG_COMPOUND)) rights = ClaimRights.load(tag.getCompound(TAG_RIGHTS));
-        if (tag.contains(TAG_LOCK_RADIUS, Tag.TAG_INT)) lockRadius = Math.max(0, tag.getInt(TAG_LOCK_RADIUS));
         ListTag off = tag.getList(TAG_GUARDS_OFF, Tag.TAG_STRING);
         for (int i = 0; i < off.size(); i++) {
             for (LandGuard.Kind kind : LandGuard.Kind.values()) {

@@ -2706,6 +2706,13 @@ public final class FarmerManager {
         release(farmerId);
     }
 
+    /** Where the farmer's job in hand is, or null when it has none. */
+    @Nullable
+    public BlockPos jobTarget(UUID farmerId) {
+        Job job = assignments.get(farmerId);
+        return job == null ? null : job.target();
+    }
+
     public void release(UUID farmerId) {
         restoredAwaitingFarmer.remove(farmerId);
         Job job = assignments.remove(farmerId);

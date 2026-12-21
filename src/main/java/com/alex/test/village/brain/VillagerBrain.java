@@ -723,6 +723,26 @@ public final class VillagerBrain {
         }
     }
 
+    /**
+     * The village's border just got smaller ({@code /village size}): a tree or farm job now outside it is dropped
+     * the way a job whose setting was switched off is, and the villager picks other work.
+     */
+    public void dropWorkOutsideBorder(VillageManager mgr, ServerLevel level, NpcEntity npc) {
+        if (npc == null || !npc.isAlive()) return;
+        if (profession() == Profession.LUMBERJACK) {
+            TreeStructure tree = mgr.getClaimedTreeJob(model.npcId);
+            if (tree != null && !mgr.contains(tree.base())) {
+                onLumberjackSettingsChanged(mgr, level, npc, false, null);
+                // Cancelling hands the tree back to the known trees: outside the border it isn't one any more.
+                mgr.forgetTree(tree.base());
+                tryStartWorkImmediately(mgr, level, npc);
+            }
+        } else if (profession() == Profession.FARMER) {
+            BlockPos target = mgr.farmers().jobTarget(model.npcId);
+            if (target != null && !mgr.contains(target)) onFarmerSettingsChanged(mgr, level, npc);
+        }
+    }
+
     /** Release the old job's route and claims before starting a different profession. */
     public void onProfessionChanged(VillageManager mgr, ServerLevel level, NpcEntity npc) {
         if (current != null) {

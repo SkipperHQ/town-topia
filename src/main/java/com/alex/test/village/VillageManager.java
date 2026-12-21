@@ -1052,6 +1052,11 @@ public final class VillageManager {
             pendingKnowledgeScan = KnowledgeScanner.start(sl, navGraph, knowledgeBase, this::isProtectedTreePosition);
             pendingKnowledgeScanNanos = 0L;
             broadcastBounds();
+            // Work out past a smaller border is dropped, as when its setting is switched off.
+            for (VillagerModel m : new ArrayList<>(allVillagers.values())) {
+                NpcEntity npc = m.puppet();
+                if (npc != null) m.brain().dropWorkOutsideBorder(this, sl, npc);
+            }
             // The new land stays loaded while it is learned, then goes a few chunks per tick.
             if (resizeHold != null) {
                 takeWakeHold(resizeHold);

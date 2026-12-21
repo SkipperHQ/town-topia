@@ -350,6 +350,14 @@ final class VillageRegistryCodec {
     // =========================================================================
 
     static Loaded read(CompoundTag tag) {
+        return read(tag, true);
+    }
+
+    /**
+     * @param growOldGenerated false for a single village read on its own (a deleted village put back): growing it
+     *        here could only be checked against itself, so it waits for the next load, where every neighbour counts
+     */
+    static Loaded read(CompoundTag tag, boolean growOldGenerated) {
         List<SavedVillage> villages = new ArrayList<>();
         ListTag list = tag.getList(TAG_ENTRIES, Tag.TAG_COMPOUND);
         int loadedDataVersion = tag.contains(TAG_DATA_VERSION) ? tag.getInt(TAG_DATA_VERSION) : 0;
@@ -505,7 +513,7 @@ final class VillageRegistryCodec {
                     // Older saves have none: the border they were saved with is what they hold.
                     entry.contains(TAG_RESERVED_RADIUS) ? entry.getInt(TAG_RESERVED_RADIUS) : radius));
         }
-        if (growOldGeneratedVillages(villages)) migrated = true;
+        if (growOldGenerated && growOldGeneratedVillages(villages)) migrated = true;
         return new Loaded(villages, migrated, loadedVillagers);
     }
 

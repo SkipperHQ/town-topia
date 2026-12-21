@@ -1655,7 +1655,8 @@ public final class VillageManagerRegistry extends SavedData {
 
     /** Puts a deleted village back from what {@link #saveVillage} gave. */
     public void restoreVillage(ServerLevel level, CompoundTag saved) {
-        pending.addAll(VillageRegistryCodec.read(saved).villages());
+        // Read on its own, an old small village would grow without its neighbours checked: the next load grows it.
+        pending.addAll(VillageRegistryCodec.read(saved, false).villages());
         initializePendingVillages(level);
         setDirty();
         com.alex.test.village.names.VillageNames.namesChanged();

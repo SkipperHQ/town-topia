@@ -2898,7 +2898,12 @@ public final class VillageManager {
      */
     @Nullable
     public int[] lockedLandChunks() {
-        int[] land = landChunks();
+        return lockedLandChunks(landChunks());
+    }
+
+    /** {@link #lockedLandChunks()} from a {@link #landChunks()} already in hand. */
+    @Nullable
+    public int[] lockedLandChunks(@Nullable int[] land) {
         if (land == null || bellPos == null) return land;
         int cx = bellPos.getX() >> 4;
         int cz = bellPos.getZ() >> 4;

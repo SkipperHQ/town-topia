@@ -154,14 +154,18 @@ public final class ClaimLock {
      * A square of chunks where this game's own player is refused something: the owner's name and what they are
      * refused there (bit = {@link Act} ordinal, worked out by the server from the village's grid, round 9).
      */
-    public record Locked(int minX, int minZ, int maxX, int maxZ, String ownerName, int refused) {
+    /**
+     * A locked area: a village's protected square in chunks, or (blocks true) one of its own buildings past that
+     * square, in block x and z at any height. Both ends included.
+     */
+    public record Locked(int minX, int minZ, int maxX, int maxZ, String ownerName, int refused, boolean blocks) {
         boolean refuses(Act act) {
             return (refused >> act.ordinal() & 1) != 0;
         }
 
         boolean contains(BlockPos pos) {
-            int x = pos.getX() >> 4;
-            int z = pos.getZ() >> 4;
+            int x = blocks ? pos.getX() : pos.getX() >> 4;
+            int z = blocks ? pos.getZ() : pos.getZ() >> 4;
             return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
         }
     }
@@ -268,7 +272,10 @@ public final class ClaimLock {
                         VillageNames.get(village, VillageNames.Form.IN_SENTENCE)));
     }
 
-    /** The owned village whose square holds this spot, paused or running; null for none. */
+    /**
+     * The owned village whose protected square holds this spot, or one of whose own buildings past that square does
+     * (a border made bigger than the lock); paused or running; null for none.
+     */
     @Nullable
     public static VillageManager ownedLandAt(VillageManagerRegistry registry, ServerLevel level, BlockPos pos) {
         int chunkX = pos.getX() >> 4;
@@ -276,12 +283,45 @@ public final class ClaimLock {
         for (VillageManager village : registry.all()) {
             if (!village.claim().hasOwner() || village.getLevel() == null
                     || !village.getLevel().dimension().equals(level.dimension())) continue;
-            int[] land = village.lockedLandChunks();
-            if (land != null && chunkX >= land[0] && chunkX <= land[2] && chunkZ >= land[1] && chunkZ <= land[3]) {
-                return village;
-            }
+            int[] border = village.landChunks();
+            int[] land = village.lockedLandChunks(border);
+            if (land == null) continue;
+            if (chunkX >= land[0] && chunkX <= land[2] && chunkZ >= land[1] && chunkZ <= land[3]) return village;
+            if (grownPastLock(border, land) && ownBuildingAt(village, pos.getX(), pos.getZ())) return village;
         }
         return null;
+    }
+
+    /** Whether the village's border reaches past its protected square: then its own buildings out there are locked too. */
+    private static boolean grownPastLock(@Nullable int[] border, int[] locked) {
+        return border != null && !java.util.Arrays.equals(border, locked);
+    }
+
+    private static boolean ownBuildingAt(VillageManager village, int x, int z) {
+        for (Building building : village.getBuildings()) {
+            if (building.shellHoldsXZ(x, z)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The block boxes {x0, z0, x1, z1} of this village's own buildings that reach past its protected square, when its
+     * border does (else none): the same spots {@link #ownedLandAt} finds, for each game and the land guards.
+     */
+    public static List<int[]> ownBuildingBoxesPastLock(VillageManager village) {
+        int[] border = village.landChunks();
+        int[] locked = village.lockedLandChunks(border);
+        if (locked == null || !grownPastLock(border, locked)) return List.of();
+        List<int[]> out = new ArrayList<>();
+        for (Building building : village.getBuildings()) {
+            if (!building.hasShell()) continue;
+            BlockPos min = building.shellMin();
+            BlockPos max = building.shellMax();
+            boolean inside = (min.getX() >> 4) >= locked[0] && (max.getX() >> 4) <= locked[2]
+                    && (min.getZ() >> 4) >= locked[1] && (max.getZ() >> 4) <= locked[3];
+            if (!inside) out.add(new int[] {min.getX(), min.getZ(), max.getX(), max.getZ()});
+        }
+        return out;
     }
 
     /**
@@ -640,7 +680,12 @@ public final class ClaimLock {
             int refused = village.claim().refusedActs(player.getUUID()) & LAND_ACTS;
             if (refused == 0) continue;
             int[] land = village.lockedLandChunks();
-            if (land != null) out.add(new Locked(land[0], land[1], land[2], land[3], village.claim().ownerName(), refused));
+            if (land == null) continue;
+            String owner = village.claim().ownerName();
+            out.add(new Locked(land[0], land[1], land[2], land[3], owner, refused, false));
+            for (int[] box : ownBuildingBoxesPastLock(village)) {
+                out.add(new Locked(box[0], box[1], box[2], box[3], owner, refused, true));
+            }
         }
         return out;
     }

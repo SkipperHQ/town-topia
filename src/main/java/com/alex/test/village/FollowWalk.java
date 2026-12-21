@@ -1315,18 +1315,25 @@ public final class FollowWalk extends MoveToCommand {
     }
 
     /**
-     * The hatches ({@link Hatches}) in the feet or head cell of the route's tiles from the one the
-     * body is in to {@link #HATCH_TILES_AHEAD} ahead, on the ground or on a ladder: a ladder's top
-     * rung has the hatch in its head cell, the rung through it has it in its feet cell, and so do
-     * the steps under one. A hatch the route only walks over is the floor of a tile, never in it.
+     * The hatches ({@link Hatches}) the route's tiles meet, from the one the body is in to
+     * {@link #HATCH_TILES_AHEAD} ahead, on the ground or on a ladder. Gone through: one in a tile's
+     * feet, head or the cell over the head. A ladder's top rung has the hatch in its head cell, the
+     * rung through it in its feet cell; the lowest step under a staircase hatch has it over the
+     * head, and the body rises into that cell stepping up to the next step. Walked across: one
+     * that is a ground tile's floor.
      */
-    private void collectHatchesAhead(ServerLevel level, Set<BlockPos> out) {
+    private void collectHatchesAhead(ServerLevel level, Set<BlockPos> through, Set<BlockPos> over) {
         int last = Math.min(feet.size() - 1, ahead + HATCH_TILES_AHEAD);
         for (int k = Math.max(0, ahead - 1); k <= last; k++) {
             BlockPos at = feet.get(k);
-            if (Hatches.isHatch(level, at)) out.add(at);
-            BlockPos head = at.above();
-            if (Hatches.isHatch(level, head)) out.add(head);
+            for (int up = 0; up <= 2; up++) {
+                BlockPos cell = at.above(up);
+                if (Hatches.isHatch(level, cell)) through.add(cell);
+            }
+            if (kind[k] != FollowRoute.LADDER) {
+                BlockPos floor = at.below();
+                if (Hatches.isHatch(level, floor)) over.add(floor);
+            }
         }
     }
 

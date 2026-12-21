@@ -361,8 +361,8 @@ final class FollowRoute {
         double fromStand = from.standY;
         int base = Mth.floor(fromStand);
         int throughLo = Math.min(from.feetY, to.feetY), throughHi = Math.max(from.feetY, to.feetY) + 1;
-        List<AABB> fromBoxes = column(level, ctx, columns, from.x, from.z, base).boxes(throughLo, throughHi);
-        List<AABB> toBoxes = column(level, ctx, columns, to.x, to.z, base).boxes(throughLo, throughHi);
+        List<AABB> fromBoxes = column(level, ctx, columns, from.x, from.z, base).boxes(throughLo, throughHi, from.surfaceY);
+        List<AABB> toBoxes = column(level, ctx, columns, to.x, to.z, base).boxes(throughLo, throughHi, to.surfaceY);
 
         double cx = from.x + 0.5, cz = from.z + 0.5;
         double reach = fromStand + StepRules.JUMP_UP + EPS;
@@ -466,13 +466,17 @@ final class FollowRoute {
      * it first, and as the floor it is anywhere else (a shut hatch walked across).
      */
     record Column(List<AABB> solid, @Nullable List<AABB> hatches, @Nullable IntList hatchYs) {
-        /** The boxes for a step whose body passes through feet cells {@code lo} to head cell {@code hi}. */
-        List<AABB> boxes(int lo, int hi) {
+        /**
+         * The boxes for a step whose body passes through feet cells {@code lo} to head cell
+         * {@code hi}, over a tile in this column whose floor is at {@code floorY}: a shut hatch
+         * that is that floor stays, even level with the other tile's feet.
+         */
+        List<AABB> boxes(int lo, int hi, int floorY) {
             if (hatches == null) return solid;
             List<AABB> all = null;
             for (int i = 0; i < hatches.size(); i++) {
                 int y = hatchYs.getInt(i);
-                if (y >= lo && y <= hi) continue;
+                if (y >= lo && y <= hi && y != floorY) continue;
                 if (all == null) all = new ArrayList<>(solid);
                 all.add(hatches.get(i));
             }

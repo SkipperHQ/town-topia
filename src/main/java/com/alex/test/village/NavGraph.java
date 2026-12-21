@@ -1132,53 +1132,17 @@ public final class NavGraph {
                 // it, and only a route going down the ladder steps into the hatch's own cell.
                 if (ladderEntry != null && !Hatches.isOverLadder(level, ladderEntry.feetPos())) continue;
 
-                Integer surfY = findReachableSurfaceY(level, cur.feetY, nx, nz, levelMinY, levelMaxY);
+                Integer surfY = findReachableSurfaceY(level, cur.feetY, cur.feetY, nx, nz, levelMinY, levelMaxY);
                 if (surfY != null) {
-                    // A ladder one block above this node is not a floor. It
-                    // becomes reachable only through a real ladder entry.
-                    if (isLadder(level, nx, surfY + 1, nz)) continue;
-                    // A higher landing is usable only if the villager can rise
-                    // to that height while still in the ladder column. A roof
-                    // over the rung can block that climb even when the landing
-                    // itself has two clear blocks above it.
-                    if (cur.climb && surfY + 1 > cur.feetY
-                            && (!isPassable(level, cur.x, surfY + 1, cur.z)
-                            || !isPassable(level, cur.x, surfY + 2, cur.z))) continue;
-                    // A door or gate is walked through the way it faces, never
-                    // sideways. The two leaves of a double door are neighbouring
-                    // cells, and a route that stepped from one into the other
-                    // went in through one leaf and turned round inside the frame.
-                    if (!isAlongPortalAxis(level, cur, nx, surfY + 1, nz)) continue;
-                    // An open trapdoor's cell is passable, but not through its
-                    // plate: a row of them set up as a wall is still a wall.
-                    if (crossesTrapdoorPlate(level, cur, nx, surfY + 1, nz)) continue;
-                    double nbStand = standY(level, nx, surfY, nz);
-                    if (!hasStepHeadroom(level, cur.x, cur.surfaceY, cur.z, cur.standY,
-                            nx, surfY, nz, nbStand)) continue;
-                    long key = NavNode.key(nx, surfY + 1, nz);
-
-                    // Edges stay two-way so a region rebuild can find and cut
-                    // every link into the box it removes. A route checks the
-                    // climb direction itself (NavNode.canStepTo).
-                    if (nodes.containsKey(key)) {
-                        NavNode existing = nodes.get(key);
-                        cur.addNeighbour(existing);
-                        existing.addNeighbour(cur);
-                        continue;
+                    linkFloor(level, nodes, queue, cur, nx, nz, surfY);
+                    // A shut hatch over a staircase is a floor, and the step under it the way
+                    // down: read that step too, or the stairs (and all below) are cut off from
+                    // a map read from above with the hatch shut. (Over a ladder its rung is.)
+                    BlockPos surfPos = new BlockPos(nx, surfY, nz);
+                    if (Hatches.isHatch(level, surfPos) && !Hatches.isOverLadder(level, surfPos)) {
+                        Integer under = findReachableSurfaceY(level, surfY - 1, cur.feetY, nx, nz, levelMinY, levelMaxY);
+                        if (under != null) linkFloor(level, nodes, queue, cur, nx, nz, under);
                     }
-
-                    // But the fill only spreads the way a villager can walk:
-                    // a ledge one and a half blocks up gets a node only if it
-                    // can be reached some other way.
-                    if (!cur.climb && !cur.waterDrop
-                            && nbStand - cur.standY > MAX_STEP_UP + 1.0E-4) continue;
-
-                    NavNode nb = makeNode(level, nx, nz, surfY);
-                    nodes.put(key, nb);
-                    record(nb);
-                    cur.addNeighbour(nb);
-                    nb.addNeighbour(cur);
-                    queue.add(nb);
                     continue;
                 }
 
@@ -1188,6 +1152,56 @@ public final class NavGraph {
             }
         }
         return processed;
+    }
+
+    /** Links {@code cur} to the floor at {@code surfY} in the column beside it, or makes that floor's node. */
+    private static void linkFloor(Level level, Map<Long, NavNode> nodes, Queue<NavNode> queue,
+                                  NavNode cur, int nx, int nz, int surfY) {
+        // A ladder one block above this node is not a floor. It
+        // becomes reachable only through a real ladder entry.
+        if (isLadder(level, nx, surfY + 1, nz)) return;
+        // A higher landing is usable only if the villager can rise
+        // to that height while still in the ladder column. A roof
+        // over the rung can block that climb even when the landing
+        // itself has two clear blocks above it.
+        if (cur.climb && surfY + 1 > cur.feetY
+                && (!isPassable(level, cur.x, surfY + 1, cur.z)
+                || !isPassable(level, cur.x, surfY + 2, cur.z))) return;
+        // A door or gate is walked through the way it faces, never
+        // sideways. The two leaves of a double door are neighbouring
+        // cells, and a route that stepped from one into the other
+        // went in through one leaf and turned round inside the frame.
+        if (!isAlongPortalAxis(level, cur, nx, surfY + 1, nz)) return;
+        // An open trapdoor's cell is passable, but not through its
+        // plate: a row of them set up as a wall is still a wall.
+        if (crossesTrapdoorPlate(level, cur, nx, surfY + 1, nz)) return;
+        double nbStand = standY(level, nx, surfY, nz);
+        if (!hasStepHeadroom(level, cur.x, cur.surfaceY, cur.z, cur.standY,
+                nx, surfY, nz, nbStand)) return;
+        long key = NavNode.key(nx, surfY + 1, nz);
+
+        // Edges stay two-way so a region rebuild can find and cut
+        // every link into the box it removes. A route checks the
+        // climb direction itself (NavNode.canStepTo).
+        if (nodes.containsKey(key)) {
+            NavNode existing = nodes.get(key);
+            cur.addNeighbour(existing);
+            existing.addNeighbour(cur);
+            return;
+        }
+
+        // But the fill only spreads the way a villager can walk:
+        // a ledge one and a half blocks up gets a node only if it
+        // can be reached some other way.
+        if (!cur.climb && !cur.waterDrop
+                && nbStand - cur.standY > MAX_STEP_UP + 1.0E-4) return;
+
+        NavNode nb = makeNode(level, nx, nz, surfY);
+        nodes.put(key, nb);
+        record(nb);
+        cur.addNeighbour(nb);
+        nb.addNeighbour(cur);
+        queue.add(nb);
     }
 
     /** Rebuilds both XZ indexes and the Y bounds from the node map. */
@@ -1254,10 +1268,11 @@ public final class NavGraph {
     // Helpers
     // =========================================================================
 
-    private static Integer findReachableSurfaceY(Level level, int fromFeetY,
+    /** The highest floor in column {@code nx, nz} from {@code topY} down to two under {@code fromFeetY}. */
+    private static Integer findReachableSurfaceY(Level level, int topY, int fromFeetY,
                                                  int nx, int nz,
                                                  int minY, int maxY) {
-        for (int ny = fromFeetY; ny >= fromFeetY - 2; ny--) {
+        for (int ny = topY; ny >= fromFeetY - 2; ny--) {
             if (ny < minY || ny > maxY) continue;
             if (!isSolidSurface(level, nx, ny, nz)) continue;
             int feetY = ny + 1;

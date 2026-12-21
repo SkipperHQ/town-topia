@@ -734,12 +734,24 @@ public final class VillagerBrain {
             if (tree != null && !mgr.contains(tree.base())) {
                 onLumberjackSettingsChanged(mgr, level, npc, false, null);
                 // Cancelling hands the tree back to the known trees: outside the border it isn't one any more.
+                // Other work is picked at the next decision (not started here: a sheltering villager stays put).
                 mgr.forgetTree(tree.base());
-                tryStartWorkImmediately(mgr, level, npc);
             }
         } else if (profession() == Profession.FARMER) {
             BlockPos target = mgr.farmers().jobTarget(model.npcId);
-            if (target != null && !mgr.contains(target)) onFarmerSettingsChanged(mgr, level, npc);
+            if (target == null || mgr.contains(target)) return;
+            // As a Farmer setting change drops it, but no new job is asked for here: the fields are redrawn
+            // inside the border on the farmer's next tick, and a job asked for before that could be the same tile.
+            mgr.farmers().release(model.npcId);
+            if (current instanceof FarmerActivity) {
+                current.stop(new Activity.Context(this, model, mgr, level, npc));
+                current = null;
+                forced = null;
+                restoredActivityName = "";
+                decisionCooldown = 0;
+                model.stopMoving();
+                saveActivityHint(npc);
+            }
         }
     }
 

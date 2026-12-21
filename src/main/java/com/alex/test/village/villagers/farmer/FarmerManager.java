@@ -337,7 +337,11 @@ public final class FarmerManager {
         long mark = System.nanoTime();
         stats.expireNanos = mark - startedAt;
 
-        rebuildChunkListIfNeeded(village);
+        if (rebuildChunkListIfNeeded(village)) {
+            // A smaller border cut through a field: its sites are drawn again from the tiles still inside, so the
+            // row just outside is no longer handed out as work.
+            rebuildFarmSites(level, village, now);
+        }
         for (BlockPos changed : depthMemory.tick(level, village)) {
             discoverAt(changed);
         }
@@ -472,16 +476,17 @@ public final class FarmerManager {
                 + minX + "," + minY + "," + minZ;
     }
 
-    private void rebuildChunkListIfNeeded(VillageManager village) {
+    /** @return true when the border changed and some of what was seen is outside it now */
+    private boolean rebuildChunkListIfNeeded(VillageManager village) {
         AABB bounds = village.borderBounds();
-        if (bounds == null) return;
+        if (bounds == null) return false;
         long signature = Double.doubleToLongBits(bounds.minX);
         signature = 31L * signature + Double.doubleToLongBits(bounds.maxX);
         signature = 31L * signature + Double.doubleToLongBits(bounds.minZ);
         signature = 31L * signature + Double.doubleToLongBits(bounds.maxZ);
         signature = 31L * signature + village.getBellPos().asLong();
         signature = 31L * signature + village.getGraphChunkRadius();
-        if (signature == boundsSignature) return;
+        if (signature == boundsSignature) return false;
 
         boundsSignature = signature;
         chunkScan = null;
@@ -506,9 +511,10 @@ public final class FarmerManager {
         scanCursor = restoredScanCursor >= 0 && restoredScanCursor < scanChunks.size()
                 ? restoredScanCursor : 0;
         restoredScanCursor = -1;
-        observations.entrySet().removeIf(entry -> !inside(bounds, entry.getValue().pos()));
+        boolean cut = observations.entrySet().removeIf(entry -> !inside(bounds, entry.getValue().pos()));
         farms.entrySet().removeIf(entry -> entry.getValue().anchors.stream().noneMatch(pos -> inside(bounds, pos)));
         debug("recalculated {} farm-scan chunks", scanChunks.size());
+        return cut;
     }
 
     private void beginChunkScan(ServerLevel level, long now) {

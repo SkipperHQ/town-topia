@@ -1055,7 +1055,13 @@ public final class VillageManager {
             // Work out past a smaller border is dropped, as when its setting is switched off.
             for (VillagerModel m : new ArrayList<>(allVillagers.values())) {
                 NpcEntity npc = m.puppet();
-                if (npc != null) m.brain().dropWorkOutsideBorder(this, sl, npc);
+                if (npc != null) {
+                    m.brain().dropWorkOutsideBorder(this, sl, npc);
+                } else {
+                    // A farm job back from the save waits for its farmer's body: outside, it goes now.
+                    BlockPos target = farmerManager.jobTarget(m.npcId);
+                    if (target != null && !contains(target)) farmerManager.release(m.npcId);
+                }
             }
             // The new land stays loaded while it is learned, then goes a few chunks per tick.
             if (resizeHold != null) {

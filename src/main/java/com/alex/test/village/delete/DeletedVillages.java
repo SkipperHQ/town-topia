@@ -9,6 +9,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -37,7 +39,10 @@ public final class DeletedVillages extends SavedData {
 
     /** Village id to the folder of its backup. */
     private final Map<UUID, String> villages = new HashMap<>();
-    /** Town Hall frame id to its village: a village takes its id from that frame. */
+    /**
+     * Town Hall frame id to its village: a village takes its id from the frame it was founded in, and a frame a
+     * moved token was hung in after that is its Town Hall too. A new token in either would be the village again.
+     */
     private final Map<UUID, UUID> hallFrames = new HashMap<>();
 
     static DeletedVillages get(MinecraftServer server) {
@@ -45,9 +50,9 @@ public final class DeletedVillages extends SavedData {
                 new SavedData.Factory<>(DeletedVillages::new, DeletedVillages::load, null), DATA_NAME);
     }
 
-    void add(UUID village, String folder, @Nullable UUID hallFrame) {
+    void add(UUID village, String folder, Collection<UUID> villageHallFrames) {
         villages.put(village, folder);
-        if (hallFrame != null) hallFrames.put(hallFrame, village);
+        for (UUID frame : villageHallFrames) hallFrames.put(frame, village);
         setDirty();
     }
 
@@ -65,6 +70,9 @@ public final class DeletedVillages extends SavedData {
             if (!village.hasUUID("id")) continue;
             out.villages.put(village.getUUID("id"), village.getString("folder"));
             if (village.hasUUID("frame")) out.hallFrames.put(village.getUUID("frame"), village.getUUID("id"));
+            for (Tag frame : village.getList("frames", Tag.TAG_INT_ARRAY)) {
+                out.hallFrames.put(NbtUtils.loadUUID(frame), village.getUUID("id"));
+            }
         }
         return out;
     }
@@ -76,9 +84,11 @@ public final class DeletedVillages extends SavedData {
             CompoundTag village = new CompoundTag();
             village.putUUID("id", id);
             village.putString("folder", folder);
+            ListTag frames = new ListTag();
             hallFrames.forEach((frame, of) -> {
-                if (of.equals(id)) village.putUUID("frame", frame);
+                if (of.equals(id)) frames.add(NbtUtils.createUUID(frame));
             });
+            village.put("frames", frames);
             list.add(village);
         });
         tag.put("villages", list);
@@ -104,6 +114,9 @@ public final class DeletedVillages extends SavedData {
             frame.setItem(ItemStack.EMPTY, false);
             return;
         }
+        // Off its boat or cart first: else the vehicle keeps it and saves it again, to be cancelled on every load,
+        // and after a restore the boat's copy would come back as a second villager with the same id.
+        entity.stopRiding();
         event.setCanceled(true);
         LOGGER.info("[Village delete] Removed {} of a deleted village as it loaded at {}.",
                 entity.getName().getString(), entity.blockPosition().toShortString());

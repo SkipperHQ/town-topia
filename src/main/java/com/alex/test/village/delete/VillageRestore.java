@@ -138,7 +138,18 @@ final class VillageRestore {
     }
 
     static void tick() {
-        if (running != null && running.step()) running = null;
+        if (running == null) return;
+        VillageRestore restore = running;
+        try {
+            if (restore.step()) running = null;
+        } catch (RuntimeException e) {
+            // A damaged backup (a saved entry that doesn't read) stops the restore here instead of crashing the server.
+            running = null;
+            LOGGER.error("[Village delete] Restoring {} stopped partway.", restore.backup.getString("name"), e);
+            restore.source.sendSystemMessage(DeleteChat.text("Putting the village back stopped partway ("
+                    + e.getMessage() + "). " + restore.returned + " villagers and tokens are back; the rest are still "
+                    + "in the backup. See the server log.", ChatFormatting.RED));
+        }
     }
 
     /** True once everything is back. */

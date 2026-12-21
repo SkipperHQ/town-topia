@@ -42,9 +42,11 @@ import javax.annotation.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -328,15 +330,23 @@ public final class VillageDelete {
         Component shownName = VillageNames.get(village, VillageNames.Form.SENTENCE_START);
         List<ServerPlayer> audience = concerned(server, village, countdown);
         VillageManagerRegistry registry = VillageManagerRegistry.get(server);
+        // The frame the Town Hall token hangs in now, and the one the village was founded in (its id is that frame's
+        // id). A moved token leaves the first one on the wall: a new token in it would found this village again.
+        Set<UUID> hallFrames = new HashSet<>();
+        hallFrames.add(id);
         UUID hallFrame = registry.getTownHallFrameId(id);
+        if (hallFrame != null) hallFrames.add(hallFrame);
 
+        // Saved before looking for the village's people and frames: saving can load waiting chunks, and anyone who
+        // came in with them after the look would be missed by both the backup and the delete.
+        server.saveEverything(true, true, false);
         List<Entity> people = new ArrayList<>();
         List<ItemFrame> frames = new ArrayList<>();
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (entity instanceof NpcEntity && id.equals(DeletedVillages.villageOf(entity))) {
                     people.add(entity);
-                } else if (entity instanceof ItemFrame frame && (frame.getUUID().equals(hallFrame)
+                } else if (entity instanceof ItemFrame frame && (hallFrames.contains(frame.getUUID())
                         || id.equals(DeletedVillages.tokenVillage(frame.getItem())))) {
                     frames.add(frame);
                 }
@@ -357,7 +367,7 @@ public final class VillageDelete {
         }
 
         // First of all: anyone and anything in unloaded chunks goes when it loads.
-        DeletedVillages.get(server).add(id, folder, hallFrame);
+        DeletedVillages.get(server).add(id, folder, hallFrames);
         // A raid warning or a Bad Omen countdown may still have its bar up; nothing would take it down after this.
         village.raids().clearBar();
         registry.deleteVillage(id);
@@ -367,7 +377,7 @@ public final class VillageDelete {
         }
         for (ItemFrame frame : frames) {
             // A village takes its id from its Town Hall's frame: a new token in it would be the same village again.
-            if (frame.getUUID().equals(hallFrame)) frame.discard();
+            if (hallFrames.contains(frame.getUUID())) frame.discard();
             else frame.setItem(ItemStack.EMPTY, false);
         }
         // The village list and the deleted list go to disk now, not at the next autosave. Otherwise a crash before it,

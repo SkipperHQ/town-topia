@@ -96,10 +96,12 @@ final class VillageBackup {
         tag.putString(DIMENSION, entity.level().dimension().location().toString());
     }
 
-    /** Writes everything and reads it back. Throws, with nothing deleted yet, when any of it fails. */
+    /**
+     * Writes everything and reads it back. Throws, with nothing deleted yet, when any of it fails. The caller saves
+     * the world first, so the copied files are of this moment (unless an admin turned saving off).
+     */
     static String write(MinecraftServer server, VillageManager village, String name, String by,
                         List<Entity> people, List<ItemFrame> frames) throws IOException {
-        server.saveEverything(true, true, true);
         UUID id = village.getVillageId();
         ServerLevel level = village.getLevel();
         String folder = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date())
@@ -209,8 +211,12 @@ final class VillageBackup {
         try {
             CompoundTag tag = saved(entity);
             if (tag == null) return;
-            Files.createDirectories(dir.resolve("late"));
-            NbtIo.writeCompressed(tag, dir.resolve("late").resolve(entity.getUUID() + ".nbt"));
+            Path late = dir.resolve("late");
+            Files.createDirectories(late);
+            // Written beside it and then moved in, so a crash mid-write never leaves a half file there.
+            Path temp = late.resolve(entity.getUUID() + ".nbt.tmp");
+            NbtIo.writeCompressed(tag, temp);
+            Files.move(temp, late.resolve(entity.getUUID() + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Village delete] Could not add {} to the backup {}: {}", entity.getName().getString(), folder,
                     e.toString());
@@ -230,7 +236,16 @@ final class VillageBackup {
         try (Stream<Path> listed = Files.list(late)) {
             files = listed.toList();
         }
-        for (Path file : files) out.add(read(file));
+        for (Path file : files) {
+            if (!file.getFileName().toString().endsWith(".nbt")) continue;
+            // One unreadable file (a crash while it was written) must not keep the whole village from coming back.
+            try {
+                out.add(read(file));
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("[Village delete] Skipped {} of {}: it can't be read ({}).", file.getFileName(), folder,
+                        e.toString());
+            }
+        }
         return out;
     }
 

@@ -199,6 +199,13 @@ public final class FollowWalk extends MoveToCommand {
     private static final int DOOR_ROUTE_AHEAD = 3;
     /** ...and only with its floor this close to the body's height: this floor, not the one above or below. */
     private static final double DOOR_SAME_FLOOR = 1.5;
+    /**
+     * Hatches are opened for the route's tiles this many ahead of the body (and the one it is in):
+     * on a ladder a rung is a block, so the hatch is open before the head gets there.
+     */
+    private static final int HATCH_TILES_AHEAD = 3;
+    /** The longest a walk waits, all told, for someone to step off a hatch it needs, before its stuck rules count again. */
+    private static final int HATCH_WAIT_MOST_TICKS = 200;
 
     /** Within this of a drop's edge the body is "dropping" for the stuck catcher. */
     private static final double DROP_NEAR = 0.5;
@@ -237,7 +244,9 @@ public final class FollowWalk extends MoveToCommand {
     /** Distance from the first tile's middle to each tile's, along the tiles (for the stuck catcher). */
     private final double[] tileArc;
     private final Predicate<BlockPos> routeDoorTest = this::isRouteDoorNear;
-    private final Predicate<BlockPos> routeHatchTest = this::isRouteTileNear;
+    private final RouteDoorHandler.HatchesAhead hatchesAhead = this::collectHatchesAhead;
+    /** Ticks this walk has waited for someone to step off a hatch (see {@link #waitingForHatch}). */
+    private int hatchWaitTicks;
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 
     private int sectionIndex;
@@ -546,7 +555,7 @@ public final class FollowWalk extends MoveToCommand {
     private Status tickJoin(PathfinderMob npc, ServerLevel level) {
         WalkBody.ladderTarget(npc, null);
         if (npc.getNavigation().isInProgress()) npc.getNavigation().stop();
-        doorHandler.tick(npc, doorTiles.length > 0 ? routeDoorTest : NO_DOORS, routeHatchTest);
+        doorHandler.tick(npc, doorTiles.length > 0 ? routeDoorTest : NO_DOORS, hatchesAhead);
         if (hopCooldown > 0) hopCooldown--;
         RouteTile first = tiles.get(0);
         double x = npc.getX(), z = npc.getZ();
@@ -586,9 +595,14 @@ public final class FollowWalk extends MoveToCommand {
     }
 
     private Status tickLadder(PathfinderMob npc, ServerLevel level) {
-        // Doors opened before the ladder still shut behind; the leg opens its own.
-        doorHandler.tick(npc, NO_DOORS);
+        // Doors opened before the ladder still shut behind; the leg opens its own. Hatches are the
+        // walk's: the one at the top of the shaft opens a few rungs before the head gets there.
+        doorHandler.tick(npc, NO_DOORS, hatchesAhead);
         LadderLeg leg = ladder;
+        if (waitingForHatch()) {
+            leg.waitForHatch();
+            note = "waiting for someone to step off a hatch";
+        }
         Status status = leg.tick(npc);
         ahead = Mth.clamp(ladderFrom + leg.currentWaypointIndex(), 0, tiles.size() - 1);
         stepNow = "ladder";
@@ -624,10 +638,13 @@ public final class FollowWalk extends MoveToCommand {
     private Status tickLine(PathfinderMob npc, ServerLevel level) {
         WalkBody.ladderTarget(npc, null);
         if (npc.getNavigation().isInProgress()) npc.getNavigation().stop();
-        doorHandler.tick(npc, doorTiles.length > 0 ? routeDoorTest : NO_DOORS, routeHatchTest);
+        doorHandler.tick(npc, doorTiles.length > 0 ? routeDoorTest : NO_DOORS, hatchesAhead);
         if (hopCooldown > 0) hopCooldown--;
         boolean onGround = npc.onGround();
         boolean inWater = npc.isInWaterOrBubble();
+        // Stands where it is a few tiles short of a hatch someone stands on, rather than walking
+        // up the steps into its shut plate (and jumping at it).
+        if (onGround && !inWater && hopPushTicks == 0 && waitingForHatch()) return holdForHatch(npc);
         double x = npc.getX(), z = npc.getZ();
 
         pursuit.update(x, z);
@@ -1297,13 +1314,43 @@ public final class FollowWalk extends MoveToCommand {
         return false;
     }
 
-    /** A tile of the route near the body on the ground ahead: a hatch is opened only for one through it. */
-    private boolean isRouteTileNear(BlockPos feetCell) {
-        if (ladder != null) return false;
-        for (int k = Math.max(0, ahead - 2); k <= ahead + 3 && k < feet.size(); k++) {
-            if (kind[k] != FollowRoute.LADDER && feet.get(k).equals(feetCell)) return true;
+    /**
+     * The hatches ({@link Hatches}) in the feet or head cell of the route's tiles from the one the
+     * body is in to {@link #HATCH_TILES_AHEAD} ahead, on the ground or on a ladder: a ladder's top
+     * rung has the hatch in its head cell, the rung through it has it in its feet cell, and so do
+     * the steps under one. A hatch the route only walks over is the floor of a tile, never in it.
+     */
+    private void collectHatchesAhead(ServerLevel level, Set<BlockPos> out) {
+        int last = Math.min(feet.size() - 1, ahead + HATCH_TILES_AHEAD);
+        for (int k = Math.max(0, ahead - 1); k <= last; k++) {
+            BlockPos at = feet.get(k);
+            if (Hatches.isHatch(level, at)) out.add(at);
+            BlockPos head = at.above();
+            if (Hatches.isHatch(level, head)) out.add(head);
         }
-        return false;
+    }
+
+    /**
+     * True while the door handler left a hatch this route needs shut because someone stands on it
+     * ({@link RouteDoorHandler#waitingForHatch}), for at most {@link #HATCH_WAIT_MOST_TICKS} in
+     * all: someone who never steps off does not hold the walk forever, its stuck rules take over.
+     */
+    private boolean waitingForHatch() {
+        if (!doorHandler.waitingForHatch() || hatchWaitTicks >= HATCH_WAIT_MOST_TICKS) return false;
+        hatchWaitTicks++;
+        return true;
+    }
+
+    /** One tick standing still on the ground for a hatch to come free: no stuck counted. */
+    private Status holdForHatch(PathfinderMob npc) {
+        npc.getMoveControl().setWantedPosition(npc.getX(), npc.getY(), npc.getZ(), speed);
+        threading = false;
+        ticksSinceGain = 0;
+        blockedTicks = 0;
+        offLineTicks = 0;
+        stepNow = "wait";
+        note = "waiting for someone to step off a hatch";
+        return Status.RUNNING;
     }
 
     private Status finish(PathfinderMob npc, String why) {

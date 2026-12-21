@@ -143,9 +143,9 @@ final class LadderLeg extends MoveToCommand {
         if (!(npc.level() instanceof ServerLevel level)) return Status.RUNNING;
         if (stepUpJumpCooldown > 0) stepUpJumpCooldown--;
 
-        // Opens only doors on the stretch being walked (a trapdoor at the top of a shaft, a gate
-        // beside the foot of a ladder).
-        doorHandler.tick(npc, this::isDoorOnActiveSegment, this::isOnActiveSegment);
+        // Opens only doors on the stretch being walked (a gate beside the foot of a ladder). A hatch
+        // at the top of a shaft is the whole walk's to open (FollowWalk), a few rungs ahead.
+        doorHandler.tick(npc, this::isDoorOnActiveSegment);
 
         BlockPos target = waypoints.get(currentWp);
         if (hasArrivedAt(npc, level, target)) {
@@ -229,6 +229,15 @@ final class LadderLeg extends MoveToCommand {
             return Status.STUCK;
         }
         return Status.RUNNING;
+    }
+
+    /**
+     * Waiting under (or over) a hatch someone stands on ({@link RouteDoorHandler#waitingForHatch}):
+     * pressed against its plate, the villager is not stuck. Called each tick it waits, before
+     * {@link #tick}; the walk that owns the leg bounds how long.
+     */
+    void waitForHatch() {
+        resetStuckState();
     }
 
     private void resetStuckState() {
@@ -695,15 +704,6 @@ final class LadderLeg extends MoveToCommand {
         if (passesDoor(from, target, lowerDoorPos)) return true;
         return currentWp + 1 < waypoints.size()
                 && passesDoor(target, waypoints.get(currentWp + 1), lowerDoorPos);
-    }
-
-    /** One of the tiles of the stretch being walked: a hatch is opened only for a route through its own cell. */
-    private boolean isOnActiveSegment(BlockPos feet) {
-        List<BlockPos> waypoints = waypoints();
-        for (int i = Math.max(0, currentWp - 1); i <= currentWp + 1 && i < waypoints.size(); i++) {
-            if (waypoints.get(i).equals(feet)) return true;
-        }
-        return false;
     }
 
     /** Each step of a leg is one tile, so a door is on it when it stands in either tile's column. */

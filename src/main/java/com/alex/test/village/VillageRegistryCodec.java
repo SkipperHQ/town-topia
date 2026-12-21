@@ -522,7 +522,9 @@ final class VillageRegistryCodec {
         boolean grew = false;
         for (int i = 0; i < villages.size(); i++) {
             SavedVillage village = villages.get(i);
-            if (village.radius() != OLD_GENERATED_RADIUS) continue;
+            // An old generated village holds only its own small square. One an owner made small with /village size
+            // still holds the full one: that size was picked, and growing it here undid it at every restart.
+            if (village.radius() != OLD_GENERATED_RADIUS || village.reservedRadius() != OLD_GENERATED_RADIUS) continue;
             // Against the others as they are now, so two neighbours never both grow into each other.
             SavedVillage neighbour = null;
             for (int j = 0; j < villages.size() && neighbour == null; j++) {

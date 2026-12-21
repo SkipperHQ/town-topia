@@ -3006,7 +3006,7 @@
   "chat.dynamicvillages.size.op_only": "Only an operator can change the size of a village nobody owns.",
   "chat.dynamicvillages.size.range": "Pick a size from %1$s to %2$s chunks each way.",
   "chat.dynamicvillages.size.same": "The border is already %s chunks each way.",
-  "chat.dynamicvillages.size.buildings_outside": "That would leave buildings outside the border. The smallest it can be is %s.",
+  "chat.dynamicvillages.size.buildings_outside": "That would leave buildings or guard posts outside the border. The smallest it can be is %s.",
   "chat.dynamicvillages.size.overlap": "That border would reach into %s's land.",
   "chat.dynamicvillages.size.grown_line": "%1$s made the village bigger: %2$s chunks each way (%3$s x %3$s blocks).",
   "chat.dynamicvillages.size.shrunk_line": "%1$s made the village smaller: %2$s chunks each way (%3$s x %3$s blocks).",

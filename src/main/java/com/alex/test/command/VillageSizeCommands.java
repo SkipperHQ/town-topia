@@ -6,6 +6,7 @@ import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillageManagerRegistry;
 import com.alex.test.village.building.Building;
 import com.alex.test.village.log.VillageLog;
+import com.alex.test.village.villagers.guard.behavior.GuardPostRegistry;
 import com.alex.test.village.names.VillageNames;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -97,7 +98,8 @@ public final class VillageSizeCommands {
             int needed = chunksNeeded(village);
             if (chunks < needed) {
                 source.sendFailure(Tr.c("chat.dynamicvillages.size.buildings_outside",
-                        "That would leave buildings outside the border. The smallest it can be is %s.", needed));
+                        "That would leave buildings or guard posts outside the border. The smallest it can be is %s.",
+                        needed));
                 return 0;
             }
         }
@@ -124,7 +126,10 @@ public final class VillageSizeCommands {
         return 1;
     }
 
-    /** The smallest border, in chunks each way, that still holds every building of the village. */
+    /**
+     * The smallest border, in chunks each way, that still holds every building and guard post of the village. A
+     * village asleep or paused has no running buildings: its saved ones (frame and door) count then.
+     */
     private static int chunksNeeded(VillageManager village) {
         BlockPos center = village.getBellPos();
         int cx = center.getX() >> 4;
@@ -134,6 +139,15 @@ public final class VillageSizeCommands {
             needed = Math.max(needed, reach(building.getItemFramePos(), cx, cz));
             needed = Math.max(needed, reach(building.shellMin(), cx, cz));
             needed = Math.max(needed, reach(building.shellMax(), cx, cz));
+        }
+        for (VillageManager.SavedBuilding saved : village.getSavedBuildings()) {
+            needed = Math.max(needed, reach(saved.itemFramePos(), cx, cz));
+            needed = Math.max(needed, reach(saved.doorPos(), cx, cz));
+        }
+        if (village.getLevel() instanceof ServerLevel level) {
+            for (BlockPos post : GuardPostRegistry.get(level).validPostPositions(level, village)) {
+                needed = Math.max(needed, reach(post, cx, cz));
+            }
         }
         return needed;
     }

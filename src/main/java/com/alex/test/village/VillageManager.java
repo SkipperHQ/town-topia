@@ -212,6 +212,14 @@ public final class VillageManager {
     /** Chunks let go per tick, so they are not all saved and unloaded in one tick. */
     private static final int WAKE_HOLD_RELEASE_PER_TICK = 8;
 
+    /**
+     * The land of a border just made bigger ({@code /village size}), loading in the background. The new map is
+     * drawn once it is in; then it is let go like a woken village's ({@link #wakeHold}).
+     */
+    @Nullable private ChunkHold resizeHold;
+    /** Longest the new map waits for that land: past it, the map loads what is still missing as it is drawn. */
+    private static final long RESIZE_LOAD_MAX_TICKS = 600L;
+
     /** The knowledge scan still running in slices; see {@link #wakeUpWith}. */
     @Nullable private KnowledgeScanner.Scan pendingKnowledgeScan;
     private long pendingKnowledgeScanNanos;
@@ -496,6 +504,7 @@ public final class VillageManager {
      * Runs whether or not the village is awake.
      */
     void tickChunkRelease(ServerLevel sl, boolean asleep) {
+        tickResizeLoad(sl, asleep);
         if (wakeHold == null) return;
         // A village asleep stops its scan, so its land is let go; but one
         // built late learns its trees while still counted as asleep.
@@ -737,9 +746,11 @@ public final class VillageManager {
         pendingKnowledgeScan = null;
         if (level != null) {
             if (wakeHold != null) wakeHold.releaseAll(level);
+            if (resizeHold != null) resizeHold.releaseAll(level);
             if (deferredInit != null) deferredInit.hold.releaseAll(level);
         }
         wakeHold = null;
+        resizeHold = null;
         deferredInit = null;
         for (VillagerModel m : allVillagers.values()) m.stopMoving();
         mayorSpawnManager.teardown();
@@ -1036,6 +1047,11 @@ public final class VillageManager {
             pendingKnowledgeScan = KnowledgeScanner.start(sl, navGraph, knowledgeBase, this::isProtectedTreePosition);
             pendingKnowledgeScanNanos = 0L;
             broadcastBounds();
+            // The new land stays loaded while it is learned, then goes a few chunks per tick.
+            if (resizeHold != null) {
+                takeWakeHold(resizeHold);
+                resizeHold = null;
+            }
         }
         long restoreDoneAt = System.nanoTime();
         LOGGER.info("[VillageManager {}] NavGraph rebuilt (full) in {} ms over {} ticks: {} | after {} ms: "
@@ -1740,11 +1756,53 @@ public final class VillageManager {
         LOGGER.info("[VillageManager {}] Border resized from {} to {} chunks each way (reserved {}).",
                 shortId(), old, chunkRadius, reservedChunkRadius);
         if (navGraph == null || level == null) return; // drawn at the new size when it wakes
-        if (chunkRadius > old) ChunkPreloader.preloadClaim(level, effectiveOrigin(), chunkRadius);
         // A build already going is for the old size.
         pendingFullBuild = null;
-        fullBuildRequested = true;
         resizePending = true;
+        if (resizeHold != null) {
+            resizeHold.releaseAll(level); // an earlier resize still loading
+            resizeHold = null;
+        }
+        if (chunkRadius <= old) {
+            fullBuildRequested = true;
+            return;
+        }
+        // Bigger: its new land (and the ring the map looks into at the edge) loads in the background first.
+        // Waiting for it here froze the whole server, for many seconds when the land had never been generated.
+        int cx = effectiveOrigin().getX() >> 4;
+        int cz = effectiveOrigin().getZ() >> 4;
+        resizeHold = new ChunkHold();
+        resizeHold.hold(level, ChunkHold.square(cx - chunkRadius, cz - chunkRadius, cx + chunkRadius,
+                cz + chunkRadius, 1));
+    }
+
+    /**
+     * A border made bigger waits for its land: once it has loaded (or after {@link #RESIZE_LOAD_MAX_TICKS}), the
+     * map is drawn at the new size. A village gone to sleep meanwhile lets the land go; its map is drawn when it
+     * ticks again.
+     */
+    private void tickResizeLoad(ServerLevel sl, boolean asleep) {
+        if (resizeHold == null) return;
+        if (!resizePending) {
+            // Another full build has landed at the new size already.
+            takeWakeHold(resizeHold);
+            resizeHold = null;
+            return;
+        }
+        if (asleep) {
+            resizeHold.releaseAll(sl);
+            resizeHold = null;
+            fullBuildRequested = true;
+            return;
+        }
+        // Asked for already (or another full build is going at the new size): it lands above.
+        if (fullBuildRequested || pendingFullBuild != null) return;
+        if (!resizeHold.loaded(sl, RESIZE_LOAD_MAX_TICKS)) return;
+        fullBuildRequested = true;
+        if (resizeHold.missing(sl) > 0) {
+            LOGGER.info("[VillageManager {}] {} chunks of the bigger border still not loaded after {} ticks; the map "
+                    + "loads them as it is drawn.", shortId(), resizeHold.missing(sl), resizeHold.waited(sl));
+        }
     }
 
     /** Chunks each way no other village may come into: the border, or the reserved square when bigger. */

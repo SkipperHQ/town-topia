@@ -493,18 +493,31 @@ final class FollowRoute {
      * {@link RouteLine#FLAT} of {@code nearStand} that is no stair, door, ladder, trapdoor, water
      * or cell the walk was told to keep out of. {@code strict} (a step-by-step re-plan after a
      * stuck) answers no everywhere, so the line keeps to the route's own tiles. Answers are kept
-     * for the walk, since the box test asks about the same columns often.
+     * for the walk, since the box test asks about the same columns often. {@code roads}: the road tiles the line keeps
+     * to (Cartographer round 10), or none.
      */
-    static OpenArea area(NavGraph graph, Set<Long> excluded, boolean strict) {
+    static OpenArea area(NavGraph graph, Set<Long> excluded, boolean strict, RoadTiles roads) {
         if (strict) return (x, z, nearStand) -> false;
         Map<AreaKey, Boolean> seen = new HashMap<>();
-        return (x, z, nearStand) -> {
+        OpenArea ground = (x, z, nearStand) -> {
             AreaKey key = new AreaKey(x, z, (int) Math.round(nearStand * 16.0));
             Boolean known = seen.get(key);
             if (known != null) return known;
             boolean open = isOpen(graph, excluded, x, z, nearStand);
             seen.put(key, open);
             return open;
+        };
+        if (roads.isEmpty()) return ground;
+        return new OpenArea() {
+            @Override public boolean open(int x, int z, double nearStand) { return ground.open(x, z, nearStand); }
+            @Override public boolean hasRoads() { return true; }
+            @Override public boolean road(int x, int z, double nearStand) {
+                int hi = Mth.floor(nearStand + RouteLine.FLAT) + 1;
+                for (int feetY = Mth.floor(nearStand - RouteLine.FLAT); feetY <= hi; feetY++) {
+                    if (roads.has(x, feetY, z)) return true;
+                }
+                return false;
+            }
         };
     }
 

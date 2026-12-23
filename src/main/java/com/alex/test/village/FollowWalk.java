@@ -219,6 +219,11 @@ public final class FollowWalk extends MoveToCommand {
 
     /** Speed asked for above the shared walk speed (0.55): a hurried walk, for the counts. */
     private static final float  HURRIED_SPEED = 0.6F;
+    /** Road pace: a step up or down this near (blocks), or a door this near (tiles), is met at a normal walk. */
+    private static final double ROAD_CLEAR_AHEAD = 3.0;
+    private static final int    ROAD_DOOR_TILES = 3;
+    /** Road pace goes on this long off the road, about a block and a half. */
+    private static final int    ROAD_LINGER_TICKS = 8;
 
     private static final Predicate<BlockPos> NO_DOORS = pos -> false;
 
@@ -328,6 +333,10 @@ public final class FollowWalk extends MoveToCommand {
     private int paceTicks;
     private int ladderTicks;
 
+    /** Ticks of road pace left since the body last stood on a road, and whether it goes at that pace now. */
+    private int roadTicks;
+    private boolean roadPaced;
+
     private FollowWalk(NavGraph graph, FollowRoute.Result route, OpenArea area, float speed, boolean detailed) {
         super(route.feet());
         this.graph = graph;
@@ -422,7 +431,7 @@ public final class FollowWalk extends MoveToCommand {
         Stats stats = Stats.of(npc);
         if (route.tiles().isEmpty()) return stats.refuse("no tile list");
         long started = System.nanoTime();
-        OpenArea area = FollowRoute.area(graph, excluded, !smoothed && stuckRepaths > 0);
+        OpenArea area = FollowRoute.area(graph, excluded, !smoothed && stuckRepaths > 0, RoadPace.roadsFor(graph, npc, speed));
         FollowRoute.Result built = FollowRoute.build(level, npc, route.tiles(), true, area);
         if (built.refused() != null) {
             stats.timed(System.nanoTime() - started);
@@ -464,7 +473,7 @@ public final class FollowWalk extends MoveToCommand {
             if (node == null) return null;
             nodes.add(node);
         }
-        OpenArea area = FollowRoute.area(graph, excluded, !smoothed && stuckRepaths > 0);
+        OpenArea area = FollowRoute.area(graph, excluded, !smoothed && stuckRepaths > 0, RoadPace.roadsFor(graph, npc, speed));
         FollowRoute.Result built = FollowRoute.build(level, npc, nodes, false, area);
         if (built.refused() != null) return null;
         FollowWalk walk = new FollowWalk(graph, built, area, speed, !smoothed);
@@ -677,14 +686,34 @@ public final class FollowWalk extends MoveToCommand {
         threading = threadNarrow(level, npc);
         aimX = threading ? threadAimX : pursuit.aimX();
         aimZ = threading ? threadAimZ : pursuit.aimZ();
-        if (!hopping && nearStairs(level, npc)) WalkBody.stairAssist(npc, STAIR_ASSIST_TICKS);
+        boolean stairs = !hopping && nearStairs(level, npc);
+        if (stairs) WalkBody.stairAssist(npc, STAIR_ASSIST_TICKS);
+        roadPaced = !hopping && !threading && !stairs && onGround && !inWater && openRoadAhead(npc, level, mark, lastSection);
+        WalkBody.roadPace(npc, roadPaced);
         // Own height as the wanted height: Minecraft's move control never jumps by itself.
-        npc.getMoveControl().setWantedPosition(aimX, npc.getY(), aimZ, speed);
+        npc.getMoveControl().setWantedPosition(aimX, npc.getY(), aimZ, roadPaced ? RoadPace.ROAD_SPEED : speed);
         if (WalkFeel.ease && !hopping && !threading && lastSection) easeTowardEnd(npc);
         stepNow = stepWord(npc, mark, onGround, inWater, hopping || jumpWanted);
         timePace(npc, mark, onGround, inWater, lastSection);
 
         return checkStuck(npc, level, mark, onGround, lastSection);
+    }
+
+    /**
+     * Cartographer round 9: true while this walk goes at road pace. On a road (or just off one, so an edge walked
+     * along does not switch it on and off), with no door, jump or drop close ahead and not in the walk's last blocks.
+     */
+    private boolean openRoadAhead(PathfinderMob npc, ServerLevel level, @Nullable RouteLine.StepMark mark, boolean lastSection) {
+        if (!RoadPace.mayHurry(npc, speed)) return false;
+        if (RoadPace.onRoad(npc, level)) roadTicks = ROAD_LINGER_TICKS;
+        else if (roadTicks > 0) roadTicks--;
+        if (roadTicks == 0 || pursuit.remaining() < END_EASE_FROM) return false;
+        if (mark != null && (mark.step().kind() == StepKind.JUMP || mark.step().kind() == StepKind.DROP)
+                && mark.riserArc() - pursuit.progress() < ROAD_CLEAR_AHEAD) return false;
+        for (int k : narrow) {
+            if (k >= ahead - 1 && k <= ahead + ROAD_DOOR_TILES) return false;
+        }
+        return true;
     }
 
     /**
@@ -731,6 +760,10 @@ public final class FollowWalk extends MoveToCommand {
         if (!onGround || hopPushTicks > 0 || threading || npc.horizontalCollision) return;
         if (lastSection && pursuit.remaining() < END_EASE_FROM) return;
         if (p - paceLastRiser < PACE_AFTER_STEP) return;
+        if (roadPaced) {
+            stats.timedRoad(gain);
+            return;
+        }
         double dy = tiles.get(ahead).stand() - tiles.get(Math.max(lineFirst, ahead - 1)).stand();
         stats.timedGround(dy > RouteLine.FLAT ? 1 : dy < -RouteLine.FLAT ? -1 : 0, gain);
     }
@@ -1696,8 +1729,8 @@ public final class FollowWalk extends MoveToCommand {
          * on half-steps up and down; timed jumps and drops (ticks over the two blocks round each
          * riser); ladder rungs and ticks, floor to floor; walking climbs that fell back.
          */
-        private double flatArc, upArc, downArc;
-        private int flatTicks, upTicks, downTicks, climbs, climbTicks, drops, dropTicks;
+        private double flatArc, upArc, downArc, roadArc;
+        private int flatTicks, upTicks, downTicks, roadTicks, climbs, climbTicks, drops, dropTicks;
         int ladderRungs, ladderTicks, climbsFellBack;
 
         private Stats(String tag) {
@@ -1720,6 +1753,12 @@ public final class FollowWalk extends MoveToCommand {
                 flatArc += gain;
                 flatTicks++;
             }
+        }
+
+        /** A tick at road pace; kept out of the level ground's own number. */
+        void timedRoad(double gain) {
+            roadArc += gain;
+            roadTicks++;
         }
 
         void timedStep(StepKind kind, int ticks) {
@@ -1794,17 +1833,19 @@ public final class FollowWalk extends MoveToCommand {
          * says how walking climbs were done ({@link WalkFeel#vanillaClimb}).
          */
         private void flushPace() {
-            if (flatTicks + upTicks + downTicks + climbs + drops + ladderRungs == 0) {
+            if (flatTicks + upTicks + downTicks + roadTicks + climbs + drops + ladderRungs == 0) {
                 climbsFellBack = 0;
                 return;
             }
             double flatPace = flatArc <= 0.0 ? Double.NaN : flatArc / flatTicks;
             double flatTwo = 2.0 * PACE_WINDOW / flatPace;
-            LOGGER.info("[FollowPace] last 60 s, walking, climb {}: flat {} b/s ({} s timed), half-steps up {} b/s ({} s)"
+            LOGGER.info("[FollowPace] last 60 s, walking, climb {}: flat {} b/s ({} s timed){}, half-steps up {} b/s ({} s)"
                             + " / down {} b/s ({} s), full-block climbs {} at {} s per 2 blocks ({} s over flat,"
                             + " {} fell back), drops {} at {} s ({} s over flat), ladders {} rungs at {} s each",
                     WalkFeel.vanillaClimb ? "Minecraft" : "quick",
-                    pace(flatArc, flatTicks), secs(flatTicks), pace(upArc, upTicks), secs(upTicks),
+                    pace(flatArc, flatTicks), secs(flatTicks),
+                    roadTicks == 0 ? "" : ", on roads " + pace(roadArc, roadTicks) + " b/s (" + secs(roadTicks) + " s)",
+                    pace(upArc, upTicks), secs(upTicks),
                     pace(downArc, downTicks), secs(downTicks),
                     climbs, perStep(climbTicks, climbs), overFlat(climbTicks, climbs, flatTwo), climbsFellBack,
                     drops, perStep(dropTicks, drops), overFlat(dropTicks, drops, flatTwo),
@@ -1813,8 +1854,8 @@ public final class FollowWalk extends MoveToCommand {
         }
 
         private void clearPace() {
-            flatArc = upArc = downArc = 0.0;
-            flatTicks = upTicks = downTicks = climbs = climbTicks = drops = dropTicks = 0;
+            flatArc = upArc = downArc = roadArc = 0.0;
+            flatTicks = upTicks = downTicks = roadTicks = climbs = climbTicks = drops = dropTicks = 0;
             ladderRungs = ladderTicks = climbsFellBack = 0;
         }
 

@@ -334,9 +334,9 @@ public final class RanchRoomScreen extends AbstractContainerScreen<RanchRoomMenu
     /**
      * The fence round the pen: next to each floor or pond cell (corners too), the fence, wall or bars
      * standing there or one block up or down, else the block that closes the pen at that height (a
-     * house wall, a hill). The gate and the token's cell are left out.
+     * house wall, a hill). The gate and the token's cell are left out. The Dig Site screen uses it too.
      */
-    private static List<BlockPos> fenceCells(ClientLevel world, Set<BlockPos> pen, Set<BlockPos> gateCells,
+    static List<BlockPos> fenceCells(ClientLevel world, Set<BlockPos> pen, Set<BlockPos> gateCells,
                                              BlockPos frame) {
         Set<BlockPos> found = new LinkedHashSet<>();
         for (BlockPos cell : pen) {
@@ -370,7 +370,7 @@ public final class RanchRoomScreen extends AbstractContainerScreen<RanchRoomMenu
     }
 
     /** Floor tiles holding grass, flowers, a carpet or snow: low or soft things in the cell animals stand in. */
-    private static List<BlockPos> coverings(ClientLevel world, Set<BlockPos> floor) {
+    static List<BlockPos> coverings(ClientLevel world, Set<BlockPos> floor) {
         List<BlockPos> found = new ArrayList<>();
         for (BlockPos tile : floor) {
             BlockState state = world.getBlockState(tile);

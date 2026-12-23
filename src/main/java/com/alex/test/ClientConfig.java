@@ -50,7 +50,7 @@ public final class ClientConfig {
                     .comment(
                             "Which set of villager skins you see.",
                             "CLASSIC: \"Victorian English\" on Mayor > Settings > Theme. Farmers, guards, archers,",
-                            "lumberjacks, the Mayor and nomads in Victorian English clothes; other jobs keep their first look.",
+                            "lumberjacks, Delvers, the Mayor and nomads in Victorian English clothes; other jobs keep their first look.",
                             "LONDON: \"Victorian London\": every job in sooty, foggy London dress, with its own 3D pieces.",
                             "MODERN: bright skins in today's clothes, by @Mello, the default.",
                             "RUSTIC: warm, worn, earthy skins, by @Neth, every job but the bard with its own 3D pieces.",
@@ -76,6 +76,8 @@ public final class ClientConfig {
                             "\"rustic: guard_2 = classic\" leaves Rustic's guard 2 out (those guards look Classic while Rustic is in use).",
                             "\"classic: cook = rustic\" brings Rustic's cook into Classic.",
                             "A skin is its file name without \"dynamic_villagers_\" (guard_2, farmer_female_1, architect, nitwit).",
+                            "guard_armor and captain_armor work the same way: \"modern: guard_armor = rustic\" puts Rustic's armor on every guard.",
+                            "Without such a line armor goes with the clothes each guard wears.",
                             "A line with an unknown set or skin is skipped. A set with no picture for a skin shows its Classic look.",
                             "Only changes what you see.")
                     .defineListAllowEmpty("skinChanges", List.of(), () -> "", line -> line instanceof String);
@@ -90,8 +92,7 @@ public final class ClientConfig {
     private static final ModConfigSpec.BooleanValue SHOW_TIPS =
             BUILDER
                     .comment(
-                            "Show one tip about TownTopia in chat a few seconds after you join a world.",
-                            "Only you see it.")
+                            "Show a tip about TownTopia under the first steps in the Mayor's Book.")
                     .define("showTips", true);
 
     private static final ModConfigSpec.BooleanValue SHOW_VILLAGE_WELCOME =
@@ -338,7 +339,7 @@ public final class ClientConfig {
         VillagerTheme.refresh();
     }
 
-    /** Whether a tip is shown after joining a world; on until the config has loaded. */
+    /** Whether the Mayor's Book shows a tip under the first steps; on until the config has loaded. */
     public static boolean showTips() {
         return !SPEC.isLoaded() || SHOW_TIPS.get();
     }

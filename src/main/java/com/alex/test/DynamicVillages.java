@@ -130,6 +130,15 @@ public class DynamicVillages {
      * reach its eyes (it is drawn 1.7 times a vanilla illager); that still needs
      * only 3 blocks of headroom. Tracked for 4 chunks: its boss bar shows that far.
      */
+    /** The Night Peddler (docs/features/visitors/2026-12-19-night-peddler.plan.md). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.entity.peddler.NightPeddlerEntity>> NIGHT_PEDDLER =
+            ENTITY_TYPES.register("night_peddler",
+                    () -> EntityType.Builder.<com.alex.test.entity.peddler.NightPeddlerEntity>of(
+                                    com.alex.test.entity.peddler.NightPeddlerEntity::new, MobCategory.MISC)
+                            .sized(0.6F, 1.95F)
+                            .clientTrackingRange(8)
+                            .build("night_peddler"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.village.raid.warlord.RaidWarlord>> RAID_WARLORD =
             ENTITY_TYPES.register("raid_warlord",
                     () -> EntityType.Builder.<com.alex.test.village.raid.warlord.RaidWarlord>of(
@@ -138,12 +147,21 @@ public class DynamicVillages {
                             .clientTrackingRange(4)
                             .build("raid_warlord"));
 
+    /** The Raiding Thief (docs/features/raids/2026-12-22-raiding-thief.plan.md). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.village.raid.RaidThief>> RAIDING_THIEF =
+            ENTITY_TYPES.register("raiding_thief",
+                    () -> EntityType.Builder.<com.alex.test.village.raid.RaidThief>of(
+                                    com.alex.test.village.raid.RaidThief::new, MobCategory.MONSTER)
+                            .sized(0.6F, 1.95F)
+                            .clientTrackingRange(8)
+                            .build("raiding_thief"));
+
     /** A stand-in showing the Mini Merchant model; spawned by /villager preview minimerchant. */
     public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.entity.MiniMerchantPreview>> MINI_MERCHANT_PREVIEW =
             ENTITY_TYPES.register("mini_merchant_preview",
                     () -> EntityType.Builder.<com.alex.test.entity.MiniMerchantPreview>of(
                                     com.alex.test.entity.MiniMerchantPreview::new, MobCategory.MISC)
-                            .sized(0.6F, 2.2F)
+                            .sized(0.6F, com.alex.test.entity.merchant.MerchantKind.MINI.boxHeight())
                             .build("mini_merchant_preview"));
 
     /** The same stand-in showing the Mid Merchant model; spawned by /villager preview midmerchant. */
@@ -151,8 +169,32 @@ public class DynamicVillages {
             ENTITY_TYPES.register("mid_merchant_preview",
                     () -> EntityType.Builder.<com.alex.test.entity.MiniMerchantPreview>of(
                                     com.alex.test.entity.MiniMerchantPreview::new, MobCategory.MISC)
-                            .sized(0.6F, 1.95F)
+                            .sized(0.6F, com.alex.test.entity.merchant.MerchantKind.MID.boxHeight())
                             .build("mid_merchant_preview"));
+
+    /** The same stand-in showing the Large Merchant model; spawned by /villager preview largemerchant. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.entity.MiniMerchantPreview>> LARGE_MERCHANT_PREVIEW =
+            ENTITY_TYPES.register("large_merchant_preview",
+                    () -> EntityType.Builder.<com.alex.test.entity.MiniMerchantPreview>of(
+                                    com.alex.test.entity.MiniMerchantPreview::new, MobCategory.MISC)
+                            .sized(0.6F, com.alex.test.entity.merchant.MerchantKind.LARGE.boxHeight())
+                            .build("large_merchant_preview"));
+
+    /** A merchant's laid-out goods (his model, pieces only), at his stand while he walks free; never saved. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.entity.merchant.StallDisplayEntity>> STALL_DISPLAY =
+            ENTITY_TYPES.register("stall_display",
+                    () -> EntityType.Builder.<com.alex.test.entity.merchant.StallDisplayEntity>of(
+                                    com.alex.test.entity.merchant.StallDisplayEntity::new, MobCategory.MISC)
+                            .sized(0.5F, 0.5F).noSummon().clientTrackingRange(10)
+                            .build("stall_display"));
+
+    /** A merchant's sign beside a room stall's door; never saved. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.alex.test.entity.merchant.StallSignEntity>> STALL_SIGN =
+            ENTITY_TYPES.register("stall_sign",
+                    () -> EntityType.Builder.<com.alex.test.entity.merchant.StallSignEntity>of(
+                                    com.alex.test.entity.merchant.StallSignEntity::new, MobCategory.MISC)
+                            .sized(0.5F, 0.5F).noSummon().clientTrackingRange(10)
+                            .build("stall_sign"));
 
 
     // Menu types -----------------------------------------------------------------
@@ -170,6 +212,10 @@ public class DynamicVillages {
     public static final DeferredHolder<MenuType<?>, MenuType<MerchantMenu>> MERCHANT_MENU =
             MENU_TYPES.register("merchant_menu",
                     () -> IMenuTypeExtension.create(MerchantMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.alex.test.ui.PeddlerMenu>> PEDDLER_MENU =
+            MENU_TYPES.register("peddler_menu",
+                    () -> IMenuTypeExtension.create(com.alex.test.ui.PeddlerMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<LumberjackSettingsMenu>>
             LUMBERJACK_SETTINGS_MENU =
@@ -203,6 +249,22 @@ public class DynamicVillages {
             MENU_TYPES.register("mine_room_menu",
                     () -> IMenuTypeExtension.create(com.alex.test.ui.MineRoomMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<com.alex.test.ui.DigSiteRoomMenu>> DIG_SITE_ROOM_MENU =
+            MENU_TYPES.register("dig_site_room_menu",
+                    () -> IMenuTypeExtension.create(com.alex.test.ui.DigSiteRoomMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<com.alex.test.ui.TavernRoomMenu>> TAVERN_ROOM_MENU =
+            MENU_TYPES.register("tavern_room_menu",
+                    () -> IMenuTypeExtension.create(com.alex.test.ui.TavernRoomMenu::new));
+
+    /** Not registered, and never opened, while the Cartographer is switched off. */
+    public static final DeferredHolder<MenuType<?>, MenuType<com.alex.test.ui.VillageMapMenu>> VILLAGE_MAP_MENU =
+            com.alex.test.village.villagers.cartographer.CartographerSwitch.ON
+                    ? MENU_TYPES.register("village_map_menu",
+                            () -> IMenuTypeExtension.create(com.alex.test.ui.VillageMapMenu::new))
+                    : DeferredHolder.create(net.minecraft.core.registries.Registries.MENU,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "village_map_menu"));
+
     public static final DeferredHolder<MenuType<?>, MenuType<com.alex.test.ui.ButcheryRoomMenu>> BUTCHERY_ROOM_MENU =
             MENU_TYPES.register("butchery_room_menu",
                     () -> IMenuTypeExtension.create(com.alex.test.ui.ButcheryRoomMenu::new));
@@ -224,6 +286,7 @@ public class DynamicVillages {
         ENTITY_TYPES.register(modEventBus);
         MENU_TYPES.register(modEventBus);
         ModBlocks.register(modEventBus);
+        ModBlockEntities.register(modEventBus);
         ModItems.register(modEventBus);
         ModSounds.register(modEventBus);
         ModCreativeModeTabs.register(modEventBus);
@@ -251,6 +314,8 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.tokens.VillageItemTooltipEvents.class);
         NeoForge.EVENT_BUS.register(GuardPostEvents.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.stuckwatch.StuckWatch.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.cartography.VillageMaps.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.cartography.VillageTrips.class);
         NeoForge.EVENT_BUS.register(GuardThreatEvents.class);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
                 com.alex.test.command.StressTestCommands::keepEndlessAlive);
@@ -270,6 +335,9 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.cleric.behavior.ClericCastDemo.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.butcher.behavior.ButcherSharpenDemo.class);
         NeoForge.EVENT_BUS.register(com.alex.test.animation.FlyguysDemo.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.tradesman.behavior.TradeShow.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.brain.TalkShow.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.brain.LibraryShow.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.guard.GuardSkillEffects.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.archer.ArcherEvents.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.mage.behavior.MageSpells.class);
@@ -282,6 +350,7 @@ public class DynamicVillages {
         NeoForge.EVENT_BUS.register(com.alex.test.village.claims.HostileWatch.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.names.VillageNameSync.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.names.VillageWelcome.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.town.MayorBookMarks.class);
         NeoForge.EVENT_BUS.register(com.alex.test.command.ConsoleChatRelay.class);
         NeoForge.EVENT_BUS.register(com.alex.test.command.SpawnedVillagers.class);
         // Villages on players' map mods (Diorama, Xaero's, JourneyMap); each map mod is optional.
@@ -303,6 +372,8 @@ public class DynamicVillages {
         // Visitors camping overnight: breaking their fire upsets them.
         NeoForge.EVENT_BUS.register(com.alex.test.village.visitors.TravelerCampEvents.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.building.CauldronEvents.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.village.visitors.MerchantParcels.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.entity.peddler.NightPeddlerSpawner.class);
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.butcher.lead.LeadEvents.class);
         // A butcher's kill: the skill's share on top of the vanilla drops, marked for pickup.
         NeoForge.EVENT_BUS.register(com.alex.test.village.villagers.butcher.ButcherDrops.class);
@@ -346,6 +417,8 @@ public class DynamicVillages {
     private static void onServerStopped(ServerStoppedEvent event) {
         serverStopping = true;
         com.alex.test.village.brain.VillagerPause.clear();
+        com.alex.test.village.villagers.enchanter.behavior.EnchanterActivity.clearTestWriting();
+        com.alex.test.village.brain.LibraryActivity.forgetVisits();
         // Let go of every diary file, so the world can be deleted or moved while the game runs.
         com.alex.test.village.brain.VillagerDiary.closeAll();
     }

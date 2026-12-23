@@ -340,7 +340,8 @@ public final class BookOrders extends SavedData {
 
     private static boolean makersLoaded(VillageManager village) {
         for (VillagerModel model : village.getVillagers()) {
-            if (model.puppet() == null) return false;
+            // One out on a trip (Cartographer) carries no ordered book, and is gone for days.
+            if (model.puppet() == null && !village.isOnTrip(model.npcId)) return false;
         }
         return true;
     }

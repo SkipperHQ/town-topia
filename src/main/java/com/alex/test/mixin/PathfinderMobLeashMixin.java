@@ -1,6 +1,7 @@
 package com.alex.test.mixin;
 
 import com.alex.test.entity.NpcEntity;
+import com.alex.test.village.villagers.butcher.behavior.ButcherPreviewAnimal;
 import com.alex.test.village.villagers.butcher.lead.LedAnimals;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PathfinderMob;
@@ -28,7 +29,8 @@ public abstract class PathfinderMobLeashMixin {
         if (!(holder instanceof NpcEntity)) return;
         PathfinderMob self = (PathfinderMob) (Object) this;
         if (self.level().isClientSide) return;
-        if (!LedAnimals.isLed(self)) self.dropLeash(true, false);
+        // A preview's animal stands still on its rope: nobody leads it, and its preview takes the rope off.
+        if (!LedAnimals.isLed(self) && !self.getTags().contains(ButcherPreviewAnimal.TAG)) self.dropLeash(true, false);
         cir.setReturnValue(false);
     }
 }

@@ -297,6 +297,13 @@ public final class VillageManagerRegistry extends SavedData {
         VillageManager existing = existingVillageId != null
                 ? villages.get(existingVillageId)
                 : villages.get(binding != null ? binding.townHallId() : frameId);
+        // A Charter (realms) founds a new town and nothing else: in a frame a village has or had, a fresh
+        // token would become that village's Town Hall token, and the Charter would be spent on it.
+        boolean charter = com.alex.test.village.tokens.Charter.hasNote(frame.getItem());
+        if (charter && existing != null) {
+            return rejectTownHall(level, frame,
+                    "a Charter founds a new town: hang it in a new Town Hall, not in this village's frame");
+        }
         if (existing != null) {
             if (!dimMatch(existing, level)) {
                 return rejectTownHall(level, frame, "this Town Hall belongs to another dimension");
@@ -367,7 +374,14 @@ public final class VillageManagerRegistry extends SavedData {
         // A fresh token hung inside a village that lost its own wakes that
         // village up, rather than founding a second one on top of it.
         VillageManager awaiting = findVillageAwaitingTownHall(level, frame.blockPosition());
+        if (awaiting != null && charter) {
+            return rejectTownHall(level, frame,
+                    "a Charter founds a new town: this paused village needs a new Town Hall token from its Mayor");
+        }
         if (awaiting != null) return reviveWithFreshToken(level, awaiting, frame);
+        // Checked before a slow setup too, so a refused Charter is told at once, not after the setup.
+        String charterRefusal = charter ? charterRefusal(level, frame) : null;
+        if (charterRefusal != null) return rejectTownHall(level, frame, charterRefusal);
         if (byHand && wakeUpGraph == null && !TestKit.headless()) {
             // Founding in one go is a freeze of seconds on a slow machine, so
             // the village is set up a slice per tick and founded from there.
@@ -393,13 +407,26 @@ public final class VillageManagerRegistry extends SavedData {
                 level, scan.doorPos(), radius);
         if (overlapping != null) return rejectOverlap(level, frame, scan.doorPos(), overlapping);
 
+        // A Charter's realm is set before anything is stamped (the Town Hall token below, the frames initialize()
+        // finds, the starter chest): a realm ID never changes once a village has stock. Asked again here,
+        // since a slow setup may have taken many ticks since the first check.
+        com.alex.test.village.tokens.Charter.Note charterNote = null;
+        if (charter) {
+            String refusal = charterRefusal(level, frame);
+            if (refusal != null) return rejectTownHall(level, frame, refusal);
+            charterNote = com.alex.test.village.tokens.Charter.read(frame.getItem());
+        }
         UUID villageId = frameId;
         VillageManager mgr = new VillageManager(villageId, scan.doorPos(), level);
+        if (charterNote != null) mgr.claim().setFoundedRealm(charterNote.realmId());
         mgr.setPersistentStateDirtyCallback(this::setDirty);
         mgr.setDormancyQuery(() -> isVillageDormantOrReconciling(villageId));
         // Set ownership before initialize() discovers the Town Hall and its other markers.
         var originalToken = frame.getItem().copy();
         var boundToken = originalToken.copy();
+        // The founding token becomes this town's own Town Hall token; the original (a Charter still) goes back
+        // in the frame if founding fails below.
+        if (charterNote != null) com.alex.test.village.tokens.Charter.strip(boundToken);
         VillageTokenBinding.bind(boundToken, mgr);
         frame.setItem(boundToken);
         townHallFrameByVillage.put(villageId, frameId);
@@ -501,6 +528,14 @@ public final class VillageManagerRegistry extends SavedData {
     /** True when a village claiming {@code radius} chunks each way around {@code pos} would overlap an active one. */
     public boolean overlapsActiveVillage(ServerLevel level, BlockPos pos, int radius) {
         return findOverlappingActiveVillage(level, pos, radius) != null;
+    }
+
+    /** Whether any village, paused ones too, has land within {@code radius} chunks each way of {@code pos}. */
+    public boolean overlapsAnyVillage(ServerLevel level, BlockPos pos, int radius) {
+        for (VillageManager manager : villages.values()) {
+            if (dimMatch(manager, level) && manager.overlapsCandidateBounds(pos, radius)) return true;
+        }
+        return false;
     }
 
     /**
@@ -698,6 +733,77 @@ public final class VillageManagerRegistry extends SavedData {
     public VillageManager get(UUID villageId)      { return villages.get(villageId); }
     public Collection<VillageManager> all()        { return Collections.unmodifiableCollection(villages.values()); }
 
+    /**
+     * The village an item stamped {@code stampId} belongs to at {@code pos}, paused villages included. A stamp
+     * names a realm (realms, plan docs/features/economy/2026-12-19-linked-villages.plan.md): of the realm's
+     * towns, the one whose land holds {@code pos}. Off every realm town's land: the village with that ID, as
+     * before realms (for a realm of one, always that village), which callers then refuse as out of its land.
+     */
+    @Nullable
+    public VillageManager villageForStamp(ServerLevel level, BlockPos pos, UUID stampId) {
+        VillageManager own = villages.get(stampId);
+        if (own != null && dimMatch(own, level) && own.contains(pos)) return own;
+        for (VillageManager mgr : villages.values()) {
+            if (mgr != own && dimMatch(mgr, level) && stampId.equals(mgr.realmId()) && mgr.contains(pos)) return mgr;
+        }
+        return own;
+    }
+
+    /** Every village of this realm, paused ones included (not those waiting for their dimension to load). */
+    public List<VillageManager> realmTowns(UUID realmId) {
+        List<VillageManager> towns = new ArrayList<>();
+        for (VillageManager mgr : villages.values()) {
+            if (realmId.equals(mgr.realmId())) towns.add(mgr);
+        }
+        return towns;
+    }
+
+    /**
+     * The realm's owner: the owner every one of its towns has. Null when it has no towns, a town has no owner,
+     * or two towns name different owners (never meant to happen: owner changes move the whole realm,
+     * {@code VillageClaims}); a Charter is then refused rather than guessed at.
+     */
+    @Nullable
+    public UUID realmOwner(UUID realmId) {
+        UUID owner = null;
+        for (VillageManager town : realmTowns(realmId)) {
+            UUID townOwner = town.claim().ownerId();
+            if (townOwner == null || (owner != null && !owner.equals(townOwner))) return null;
+            owner = townOwner;
+        }
+        return owner;
+    }
+
+    /**
+     * Why the Charter in this frame may not found a town now, or null when it may: claims on, a note that reads,
+     * the realm's dimension, a realm with towns and one owner, hung by that owner (remembered by
+     * {@link com.alex.test.village.claims.TownHallHangers}; not after a restart), and room under
+     * {@code Config.maxRealmTowns}. The reasons finish "Town Hall not registered: ..." in chat.
+     */
+    @Nullable
+    private String charterRefusal(ServerLevel level, ItemFrame frame) {
+        com.alex.test.village.tokens.Charter.Note note = com.alex.test.village.tokens.Charter.read(frame.getItem());
+        if (note == null) return "this Charter cannot be read";
+        if (!claimsEnabled) return "village claims are off in this world, so a Charter founds nothing";
+        if (!note.dimension().equals(level.dimension().location().toString())) {
+            return "a Charter founds towns only in its realm's own dimension";
+        }
+        List<VillageManager> towns = realmTowns(note.realmId());
+        if (towns.isEmpty()) return "this Charter's realm has no towns any more";
+        for (VillageManager town : towns) {
+            if (!dimMatch(town, level)) return "a Charter founds towns only in its realm's own dimension";
+        }
+        UUID owner = realmOwner(note.realmId());
+        if (owner == null) return "this Charter's realm has no owner";
+        com.alex.test.village.claims.TownHallHangers.Hanger hanger =
+                townHallHangers.peek(frame.getUUID(), level.getServer().getTickCount());
+        if (hanger == null) return "right-click the Charter in its frame, so the realm knows who founds the town";
+        if (!hanger.playerId().equals(owner)) return "only the realm's owner can found a town with its Charter";
+        int most = com.alex.test.Config.maxRealmTowns();
+        if (towns.size() >= most) return "this realm already has " + towns.size() + " towns, the most allowed";
+        return null;
+    }
+
     public VillageManager findVillageAt(ServerLevel level, BlockPos pos) {
         for (VillageManager mgr : villages.values()) {
             if (!inactiveVillages.contains(mgr.getVillageId())
@@ -729,6 +835,15 @@ public final class VillageManagerRegistry extends SavedData {
 
     public boolean isVillageInactive(UUID villageId) {
         return inactiveVillages.contains(villageId);
+    }
+
+    /** The paused village (its Town Hall token is out) containing {@code pos}, which {@link #findVillageAt} skips; or null. */
+    @Nullable
+    public VillageManager findPausedVillageAt(ServerLevel level, BlockPos pos) {
+        for (VillageManager mgr : villages.values()) {
+            if (inactiveVillages.contains(mgr.getVillageId()) && dimMatch(mgr, level) && mgr.contains(pos)) return mgr;
+        }
+        return null;
     }
 
     // =========================================================================
@@ -1159,6 +1274,10 @@ public final class VillageManagerRegistry extends SavedData {
             manager = new VillageManager(
                     villageId, pendingVillage.bell(), level);
             manager.setPersistentStateDirtyCallback(this::setDirty);
+            // The claim (owner and realm) before initialize: initialize finds the village's frames and checks
+            // their stamps, and a realm town's tokens carry its realm's ID, not its own. Loaded again below,
+            // with the rest; loading twice changes nothing.
+            manager.claim().load(pendingVillage.claim());
             manager.setReservedChunkRadius(pendingVillage.reservedRadius());
             if (buildLater(pendingVillage)) {
                 // Asleep when the world was saved: its map waits until a
@@ -1196,6 +1315,8 @@ public final class VillageManagerRegistry extends SavedData {
         manager.rules().load(pendingVillage.villageRules());
         manager.claim().load(pendingVillage.claim());
         manager.mineSettings().load(pendingVillage.mineSettings());
+        manager.digSiteBook().load(pendingVillage.mineSettings().getCompound(
+                com.alex.test.village.villagers.relichunter.DigSiteBook.TAG_ROOT));
         manager.rememberBedAssignments(memberBedClaims(pendingVillage));
         manager.nomads().restore(pendingVillage.nomadSchedule(),
                 pendingVillage.legacyNomadWelcome(), pendingVillage.activeNomads());
@@ -1646,6 +1767,7 @@ public final class VillageManagerRegistry extends SavedData {
         townHallTokenGeneration.remove(villageId);
         pendingVillagerUnbinds.values().removeIf(unbind -> villageId.equals(unbind.villageId()));
         dormancy.forget(villageId);
+        com.alex.test.village.cartography.VillageTrips.forget(manager, manager.getLevel());
         manager.teardown();
         setDirty();
         com.alex.test.village.names.VillageNames.namesChanged();
@@ -2096,6 +2218,21 @@ public final class VillageManagerRegistry extends SavedData {
                 routeFrameInteract(event.getLevel(), target);
                 return true;
             }
+            if (com.alex.test.village.building.DigSiteRoomAccess.openFromFrame(player, frame)) {
+                // Like the mine: the click still has the site looked over again.
+                routeFrameInteract(event.getLevel(), target);
+                return true;
+            }
+            if (com.alex.test.village.building.TavernRoomAccess.openFromFrame(player, frame)) {
+                // Like the mine: the click still has the room looked over again.
+                routeFrameInteract(event.getLevel(), target);
+                return true;
+            }
+            if (com.alex.test.village.building.MapRoomAccess.openFromFrame(player, frame)) {
+                // Like the mine: the click still has the room looked over again.
+                routeFrameInteract(event.getLevel(), target);
+                return true;
+            }
             return false;
         }
 
@@ -2109,7 +2246,10 @@ public final class VillageManagerRegistry extends SavedData {
                     || com.alex.test.village.building.HouseRoomAccess.openFromFrame(player, frame)
                     || com.alex.test.village.building.MineRoomAccess.openFromFrame(player, frame)
                     || com.alex.test.village.building.ButcheryRoomAccess.openFromFrame(player, frame)
-                    || com.alex.test.village.building.RanchRoomAccess.openFromFrame(player, frame);
+                    || com.alex.test.village.building.RanchRoomAccess.openFromFrame(player, frame)
+                    || com.alex.test.village.building.DigSiteRoomAccess.openFromFrame(player, frame)
+                    || com.alex.test.village.building.TavernRoomAccess.openFromFrame(player, frame)
+                    || com.alex.test.village.building.MapRoomAccess.openFromFrame(player, frame);
         }
 
         private static void routeFrameInteract(

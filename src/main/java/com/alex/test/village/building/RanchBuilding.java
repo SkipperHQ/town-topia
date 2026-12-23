@@ -84,7 +84,7 @@ public final class RanchBuilding extends EnclosureBuilding {
     }
 
     /**
-     * Every living animal inside the pen. Queried from the entity index each
+     * Every living animal inside the pen, but a preview's. Queried from the entity index each
      * time — animals move constantly, so caching would only ever be wrong.
      */
     public List<Animal> animalsInside(ServerLevel level) {
@@ -93,7 +93,7 @@ public final class RanchBuilding extends EnclosureBuilding {
         AABB box = new AABB(minX, minY - 1, minZ, maxX + 1, maxY + 2, maxZ + 1);
         List<Animal> inside = new ArrayList<>();
         for (Animal animal : level.getEntitiesOfClass(Animal.class, box)) {
-            if (!animal.isAlive()) continue;
+            if (!animal.isAlive() || com.alex.test.village.villagers.rancher.RanchPreviewAnimal.isOne(animal)) continue;
             BlockPos feet = animal.blockPosition();
             // The AABB is the pen's bounding box, which can cover ground just
             // outside an L-shaped fence — verify against the actual tiles.

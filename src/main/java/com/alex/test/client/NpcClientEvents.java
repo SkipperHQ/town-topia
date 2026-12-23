@@ -7,6 +7,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.minecraft.world.level.block.Blocks;
@@ -18,12 +19,16 @@ public class NpcClientEvents {
     public static void registerRenderer(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(DynamicVillages.NPC.get(), NpcGeoRenderer::new);
         event.registerEntityRenderer(DynamicVillages.MAYOR.get(), MayorGeoRenderer::new);
-        event.registerEntityRenderer(DynamicVillages.VISITOR.get(), VisitorGeoRenderer::new);
+        event.registerEntityRenderer(DynamicVillages.VISITOR.get(), VisitorMerchantRenderer::new);
         event.registerEntityRenderer(DynamicVillages.NOMAD.get(), NomadGeoRenderer::new);
+        event.registerEntityRenderer(DynamicVillages.NIGHT_PEDDLER.get(), NightPeddlerRenderer::new);
         event.registerEntityRenderer(DynamicVillages.RAID_WARLORD.get(), RaidWarlordRenderer::new);
+        event.registerEntityRenderer(DynamicVillages.RAIDING_THIEF.get(), RaidThiefRenderer::new);
         event.registerEntityRenderer(DynamicVillages.MINI_MERCHANT_PREVIEW.get(), MiniMerchantRenderer::new);
-        event.registerEntityRenderer(DynamicVillages.MID_MERCHANT_PREVIEW.get(),
-                context -> new MiniMerchantRenderer(context, "mid_merchant"));
+        event.registerEntityRenderer(DynamicVillages.MID_MERCHANT_PREVIEW.get(), MiniMerchantRenderer::new);
+        event.registerEntityRenderer(DynamicVillages.LARGE_MERCHANT_PREVIEW.get(), MiniMerchantRenderer::new);
+        event.registerEntityRenderer(DynamicVillages.STALL_DISPLAY.get(), StallDisplayRenderer::new);
+        event.registerEntityRenderer(DynamicVillages.STALL_SIGN.get(), StallSignRenderer::new);
     }
 
     @SubscribeEvent
@@ -31,6 +36,15 @@ public class NpcClientEvents {
         event.registerReloadListener(new ThoughtIconPreloader());
         // Also makes every skin set look for its files again (VillagerTheme).
         event.registerReloadListener(new FarmerDirtTextures());
+        for (String job : CookProps.JOBS) event.registerReloadListener(new CookPropTracks(job));
+        event.registerReloadListener(new CartographerPropTracks());
+    }
+
+    /** The things villagers work with in their new clips (cook, smith, Cartographer): models of their own, never items. */
+    @SubscribeEvent
+    public static void registerPropModels(ModelEvent.RegisterAdditional event) {
+        CookProps.registerModels(event);
+        CartographerProps.registerModels(event);
     }
 
     /** The client config loaded or was edited by hand: villagers follow its skin set at once. */
@@ -49,11 +63,5 @@ public class NpcClientEvents {
     @SubscribeEvent
     public static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
         event.register(ClientMuddyCauldrons::waterColor, Blocks.WATER_CAULDRON);
-    }
-
-    /** The smith's hot bar: yellow when fresh from the fire, orange as it cools (SmithTongs sets the colour). */
-    @SubscribeEvent
-    public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register(SmithTongs::barColor, com.alex.test.ModItems.SMITH_BAR.get());
     }
 }

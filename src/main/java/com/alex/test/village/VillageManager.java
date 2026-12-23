@@ -178,6 +178,10 @@ public final class VillageManager {
             new com.alex.test.village.brain.SocialCoordinator();
 
     private NavGraph navGraph;
+    /** Off the tables R2 (12-21): the table-top tiles of {@link #navGraph}, worked out after each change. */
+    private final TableTopMarks tableTopMarks = new TableTopMarks();
+    /** Cartographer round 10: the road tiles of {@link #navGraph}. */
+    private final RoadTiles.Marks roadMarks = new RoadTiles.Marks();
     private long graphVersion = 0L;
     private NavGraph.BuildTask pendingFullBuild;
     private long pendingFullBuildWorkNanos;
@@ -334,13 +338,28 @@ public final class VillageManager {
         return mineSettings.get(mineId).resolve(minerSideBranchDistance);
     }
 
-    /** The mine settings to save: only mines that still have a saved marker. */
+    /** Each Dig Site's depth limit and finds, by token frame id; saved inside the mine settings' tag. */
+    private final com.alex.test.village.villagers.relichunter.DigSiteBook digSiteBook =
+            new com.alex.test.village.villagers.relichunter.DigSiteBook();
+
+    public com.alex.test.village.villagers.relichunter.DigSiteBook digSiteBook() { return digSiteBook; }
+
+    /**
+     * The mine settings to save: only mines that still have a saved marker. The Dig Site
+     * book rides along under its own key (old saves have none: every site on default).
+     */
     public CompoundTag saveMineSettings() {
         Set<UUID> mines = new HashSet<>();
+        Set<UUID> digSites = new HashSet<>();
         for (SavedBuilding marker : getSavedBuildings()) {
             if ("mine".equals(marker.type())) mines.add(marker.itemFrameId());
+            if (com.alex.test.village.building.DigSiteBuilding.SAVED_TYPE.equals(marker.type())) {
+                digSites.add(marker.itemFrameId());
+            }
         }
-        return mineSettings.save(mines);
+        CompoundTag tag = mineSettings.save(mines);
+        tag.put(com.alex.test.village.villagers.relichunter.DigSiteBook.TAG_ROOT, digSiteBook.save(digSites));
+        return tag;
     }
 
     /** Rules the player sets at the Mayor (Settings > Village rules); saved with the village. */
@@ -352,6 +371,16 @@ public final class VillageManager {
     private final com.alex.test.village.claims.VillageClaim claim = new com.alex.test.village.claims.VillageClaim();
 
     public com.alex.test.village.claims.VillageClaim claim() { return claim; }
+
+    /**
+     * The realm this village belongs to (plan docs/features/economy/2026-12-19-linked-villages.plan.md): the
+     * stamp on its goods, emeralds, tokens and chests ({@code VillageTokenBinding.of}). Its own ID unless a
+     * Charter founded it into another village's realm. Never changes once the village has stock.
+     */
+    public UUID realmId() {
+        UUID realm = claim.foundedRealm();
+        return realm != null ? realm : villageId;
+    }
 
     /**
      * How many chunks each way the claim locks, as {@link #lockedLandChunks} cuts it, from the sizes (the map may
@@ -380,6 +409,7 @@ public final class VillageManager {
         if (claim.lockRadius() >= 0) lock = Math.min(lock, claim.lockRadius());
         claim.setLockRadius(lock);
     }
+
     /** Persistent bed assignments: one bed per villager, one villager per bed. */
     private final VillageBeds beds = new VillageBeds(this, buildings);
 
@@ -396,7 +426,7 @@ public final class VillageManager {
     private java.util.function.BooleanSupplier dormancyQuery = () -> false;
 
     /**
-     * {@code workSpot}: a Butchery's butcher's spot the player picked (10-24), null when automatic or not a Butchery.
+     * {@code workSpot}: a Butchery's butcher's spot the player picked (10-24), or a Tavern's stage (12-21); null when automatic or neither.
      * {@code shell}: the building's box as last saved (x and z), so its village's claim can lock it before it is back
      * after a load (ClaimLock); null in older saves and for a building with no room yet.
      */
@@ -729,6 +759,7 @@ public final class VillageManager {
         long buildBegan = System.nanoTime();
         graphVersion++;
         navGraph = prebuilt != null ? prebuilt : NavGraph.build(sl, origin, chunkRadius, graphVersion);
+        rules.mapOrders().areas().setLand(landChunks());
         navDirty.clear();
         LOGGER.info("[VillageManager {}] NavGraph {} in {} ms: {} | chunks: {}",
                 shortId(), prebuilt != null ? "taken from the wake-up" : "built",
@@ -901,6 +932,7 @@ public final class VillageManager {
             }
             navGraph = NavGraph.build(sl, effectiveOrigin(), graphChunkRadius, graphVersion);
         }
+        rules.mapOrders().areas().setLand(landChunks());
         // The patch found islands too large to be right, or its fill hit the
         // limit; a full build settles it. Scheduled: the sliced one, and the
         // patched graph stays in use meanwhile.
@@ -993,6 +1025,9 @@ public final class VillageManager {
         if (navGraph != null) navGraph.tickFailedSteps(System.currentTimeMillis());
         // Bug 5 (irondoors): which iron doors redstone has shut, for the villagers' routes.
         if (navGraph != null && serverTick % 20 == 0) navGraph.refreshShutIronDoors(sl);
+        // Off the tables R2: which tiles are table tops, a slice a tick after each change of the map.
+        tableTopMarks.tick(sl, navGraph);
+        roadMarks.tick(navGraph, mapOrders().roads());
         if (pendingFullBuild != null) return; // advanced by tickNavSlices
         // A bigger border's land is still loading: any map drawn now would load it on this thread.
         if (resizeWaitingForLand) return;
@@ -1088,6 +1123,7 @@ public final class VillageManager {
         pendingFullBuildTicks++;
         if (completed == null) return;
         navGraph = completed;
+        rules.mapOrders().areas().setLand(landChunks());
         pendingFullBuild = null;
         fullBuildRequested = false;
         lastRebuildMillis = pendingFullBuildWorkNanos / 1_000_000L;
@@ -1255,6 +1291,14 @@ public final class VillageManager {
         // 6b. Stock tab orders: collected, lost and finished ones (throttled inside).
         com.alex.test.village.economy.StockReserves.get(sl.getServer()).tick(this, sl);
         com.alex.test.village.villagers.enchanter.BookOrders.get(sl.getServer()).tick(this, sl);
+        // Once a village day: the Discard bins' dawn clear-out (storage plan 12-21 round 4).
+        com.alex.test.village.building.StorageLimits.get(sl.getServer()).tick(this, sl);
+        // The village map's worn trails: where villagers walked in the last second.
+        com.alex.test.village.cartography.VillageMaps.tick(this, sl);
+        // A bigger border that was ordered: grows, or gives the money back.
+        if (sl.getGameTime() % 40 == 0) com.alex.test.village.cartography.BorderPosts.tick(this, sl);
+        // The Cartographer's trip into the world: off he goes, and home again.
+        com.alex.test.village.cartography.VillageTrips.tick(this, sl);
 
         // 7. Nav dirty debounce (break / place / growth events; see event
         //    handlers), with a ceiling so steady digging cannot starve it.
@@ -1655,6 +1699,11 @@ public final class VillageManager {
         return buildings.hasSavedTownHall(frameId);
     }
 
+    /** A saved Dig Site still coming back after a world load (see VillageBuildings). */
+    public boolean savedDigSiteLoading() {
+        return buildings.savedDigSiteLoading();
+    }
+
     // =========================================================================
     // Routing     called by VillageManagerRegistry for item-frame interactions
     // =========================================================================
@@ -1674,6 +1723,11 @@ public final class VillageManager {
     // =========================================================================
 
     /** Returns all currently registered buildings (valid or not). */
+    /** A building's name as players know it ("Kitchen", "Merchant Stall"), from its token. */
+    public static net.minecraft.network.chat.Component buildingName(Building building) {
+        return VillageBuildings.buildingName(building);
+    }
+
     public java.util.Collection<Building> getBuildings() {
         return buildings.all();
     }
@@ -1944,11 +1998,21 @@ public final class VillageManager {
         LOGGER.info("[VillageManager {}] Discovered {} NPC(s).", shortId(), npcs.size());
     }
 
-    /** True while at least one logical member's puppet is unbound (chunk not yet loaded). */
+    /** True while at least one logical member's puppet is unbound (chunk not yet loaded); one on a trip is not missing. */
     public boolean hasMissingPuppets() {
-        for (VillagerModel m : allVillagers.values())
-            if (m.puppet() == null || !m.puppet().isAlive() || m.puppet().isRemoved()) return true;
+        for (VillagerModel m : allVillagers.values()) {
+            if (m.puppet() != null && m.puppet().isAlive() && !m.puppet().isRemoved()) continue;
+            if (!isOnTrip(m.npcId)) return true;
+        }
         return false;
+    }
+
+    /**
+     * Out in the world on a trip ({@link com.alex.test.village.cartography.VillageTrips}). Such a member has no puppet:
+     * to everything in the village it is like one whose body is not loaded, and its body waits unseen below the world.
+     */
+    public boolean isOnTrip(UUID villagerId) {
+        return rules.mapOrders().trip().isAway(villagerId);
     }
 
     /**
@@ -2019,6 +2083,11 @@ public final class VillageManager {
     /** Bind a loaded NPC and refresh its persistent repair metadata. */
     public void bindVillager(NpcEntity npc) {
         if (!npc.isVillageMember() || dimension == null) return;
+        // Away on a trip: its body is only kept. One that waits though nobody sent it comes up by its own check.
+        if (isOnTrip(npc.getNpcId()) || npc.isOnTrip()) {
+            com.alex.test.village.cartography.VillageTrips.keepAway(this, getOrCreateModel(npc.getNpcId()), npc);
+            return;
+        }
         // With vanilla's NoAI on, a mob never runs its navigation or move
         // control, though a path it was given still reads as in progress. A
         // preview villager taken in before previews were kept out stood where
@@ -2219,7 +2288,7 @@ public final class VillageManager {
                         && model.noteLoadedAt(puppet.blockPosition())) dirty = true;
                 continue;
             }
-            if (model.lookingForBody()) continue;
+            if (model.lookingForBody() || isOnTrip(model.npcId)) continue;
             BlockPos spot = model.lastSeenSpot();
             ServerLevel spotLevel = spot == null ? null : model.lastSeenDimension() == null
                     ? sl : sl.getServer().getLevel(model.lastSeenDimension());
@@ -2325,6 +2394,7 @@ public final class VillageManager {
     public boolean removeVillager(UUID villagerId) {
         VillagerModel model = allVillagers.remove(villagerId);
         if (model == null) return false;
+        if (rules.mapOrders().forget(villagerId)) markPersistentDataDirty();
 
         NpcEntity npc = model.puppet();
         boolean wasCaptain = npc != null
@@ -2854,6 +2924,16 @@ public final class VillageManager {
     }
 
     /**
+     * A block a Relic Hunter brushed away or a rung it hung: the map re-reads
+     * it about a second later, as for a grown tree, instead of after ten quiet
+     * seconds that steady brushing nearby would never leave it.
+     */
+    public void markDugSoon(BlockPos pos) {
+        if (!isInGraphBounds(pos.getX(), pos.getZ())) return;
+        navDirty.markSoon(pos.getX(), pos.getY(), pos.getZ(), false);
+    }
+
+    /**
      * Whether the map round {@code pos} has changes it has not re-read yet, or
      * a full build is under way: a walk planned now could still go through a
      * block that was placed or grown there.
@@ -3041,6 +3121,24 @@ public final class VillageManager {
      */
     public boolean isVillagerBed(BlockPos bed) {
         return beds.isVillagerBed(bed);
+    }
+
+    /** The first seconds after a world load: some saved buildings have not been put back yet. */
+    public boolean isRestoringBuildings() {
+        return buildings.isRestoring();
+    }
+
+    /** Some saved building is missing only because it was not put back yet, or its land is not loaded. */
+    public boolean isAnyBuildingOutOfSight() {
+        return buildings.savedBuildingLoading(null);
+    }
+
+    /**
+     * The villager has claimed a bed, but its land is not loaded or its house was not put back yet after a world load:
+     * {@link #getAssignedBed} then says null too.
+     */
+    public boolean isBedOutOfSight(UUID villagerId) {
+        return beds.isBedOutOfSight(villagerId);
     }
 
     /** Return the assigned bed for a villager, or null if none is currently valid. */
@@ -3247,6 +3345,60 @@ public final class VillageManager {
      */
     public UnreachableWorkTiles unreachableWorkTiles() {
         return unreachableWorkTiles;
+    }
+
+    /** The foot of every tree the village knows (live: read it at once, keep nothing). */
+    public java.util.Collection<BlockPos> knownTrees() {
+        return knowledgeBase.get(Category.TREE);
+    }
+
+    /** What the players drew on this village's map. */
+    public com.alex.test.village.cartography.MapOrders mapOrders() {
+        return rules.mapOrders();
+    }
+
+    /**
+     * A quick look at a known tree foot: false when the lumber areas on the village map forbid that tree whatever its
+     * other trunks are. A yes still needs {@link #mayCutTree} once the tree itself is known.
+     */
+    public boolean mayCutTreeNear(BlockPos foot) {
+        return rules.mapOrders().areas().mayCutNear(foot.getX(), foot.getZ(),
+                com.alex.test.village.villagers.lumberjack.data.TreeJudge.MAX_HORIZONTAL_RADIUS);
+    }
+
+    /** Whether the drawn lumber areas let a lumberjack fell this tree, with every trunk that comes down with it; yes with none drawn. */
+    public boolean mayCutTree(TreeStructure tree) {
+        com.alex.test.village.cartography.MapAreas areas = rules.mapOrders().areas();
+        if (!areas.limitsCutting()) return true;
+        ServerLevel level = getLevel();
+        return level == null ? areas.mayCut(tree.base().getX(), tree.base().getZ()) : areas.mayCut(tree.feet(level));
+    }
+
+    /** Whether this ground is a road on the map or marked "Keep clear": nothing new is planted, tilled or camped on it. */
+    public boolean keepsClear(BlockPos pos) {
+        return rules.mapOrders().areas().keepsClear(pos.getX(), pos.getZ())
+                || rules.mapOrders().roads().at(pos.getX(), pos.getZ()) != null;
+    }
+
+    /**
+     * An area was drawn or rubbed out: saved, and work it forbids is dropped now. A tree half chopped is left standing
+     * whole, one already coming down is finished; a tile about to be tilled or planted is let go.
+     *
+     * @param keepClear it was a "Keep clear" area, so the farmers look at their ground again
+     */
+    public void onMapAreasChanged(boolean keepClear) {
+        rules.mapOrders().changed();
+        markPersistentDataDirty();
+        ServerLevel sl = getLevel();
+        if (sl == null) return;
+        for (VillagerModel m : new ArrayList<>(allVillagers.values())) {
+            NpcEntity npc = m.puppet();
+            TreeStructure tree = getClaimedTreeJob(m.npcId);
+            if (tree == null || mayCutTree(tree)) continue;
+            if (npc != null) m.brain().dropTreeJob(this, sl, npc);
+            else cancelLumberjackTreeJob(m.npcId);
+        }
+        if (keepClear) farmerManager.onKeepClearChanged(this);
     }
 
     /** Village-owned centralized farm authority. */

@@ -24,7 +24,9 @@
   ],
   "client": [
     "BufferSourceAccessor",
+    "CatLieAccessor",
     "EntityDangerGlowMixin",
+    "FoxSleepInvoker",
     "LevelRendererAccessor",
     "LevelRendererEntityMixin",
     "RenderTypeDrawMixin"

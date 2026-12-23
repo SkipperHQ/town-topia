@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -80,9 +81,36 @@ public final class RaidEvents {
         if (entity instanceof NpcEntity npc) {
             for (VillageManager village : registry.all()) {
                 if (village.getLevel() == level && village.raids().inProgress()) {
-                    village.raids().onVillagerDeath(npc.getNpcId());
+                    village.raids().onVillagerDeath(npc.getNpcId(), npc.blockPosition());
                 }
             }
+        }
+    }
+
+    /** A raider that could not get at a foe for a while leaves it alone and marches on ({@link RaidStandoff}). */
+    @SubscribeEvent
+    public static void onChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+        if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof net.minecraft.world.entity.Mob mob)) return;
+        LivingEntity asked = event.getNewAboutToBeSetTarget();
+        // Nobody has noticed the Raiding Thief: no golem or pet goes for it.
+        if (asked instanceof RaidThief thief && thief.isUnseen()) {
+            event.setNewAboutToBeSetTarget(null);
+            return;
+        }
+        LivingEntity taken = RaidStandoff.onTarget(mob, asked);
+        if (taken != asked) event.setNewAboutToBeSetTarget(taken);
+    }
+
+    /** ... and does not see it when it looks for somebody to fight. */
+    @SubscribeEvent
+    public static void onLookForTarget(net.neoforged.neoforge.event.entity.living.LivingEvent.LivingVisibilityEvent event) {
+        // A thief nobody has noticed is not even looked at: a golem would pick it, drop it and never see the raider behind it.
+        if (event.getEntity() instanceof RaidThief thief && thief.isUnseen()) {
+            event.modifyVisibility(0.0);
+            return;
+        }
+        if (event.getEntity() instanceof LivingEntity seen && RaidStandoff.overlooks(event.getLookingEntity(), seen)) {
+            event.modifyVisibility(0.0);
         }
     }
 
@@ -267,6 +295,7 @@ public final class RaidEvents {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         PENDING_DISCARDS.clear();
+        RaidStandoff.clearAll();
         RaidKidnap.clearCaptives();
         for (VillageManager village : VillageManagerRegistry.get(event.getServer()).all()) {
             village.raids().clearBar();

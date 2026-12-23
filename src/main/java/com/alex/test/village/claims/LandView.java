@@ -15,15 +15,19 @@ import java.util.UUID;
  * What the Mayor's Land tab shows (village claims round 3, look only): the owner, the village's square and the
  * villages around it. Sent once with the Mayor's opening data; the map's ground is read on the client.
  * Round 4 adds the people the owner listed, round 9 the village's rights grid (the Rights page, and what the
- * window greys), round 10 its land guards (the Protection page).
+ * window greys), round 10 its land guards (the Protection page). {@code mapped}: the village has a Cartographer's map.
  */
 /**
  * {@code square} is the land the claim locks; {@code border} the whole village (the same, unless an owned village's
  * border was made bigger than its lock: the ring between is worked, not locked, VillageManager.lockedLandChunks).
  */
 public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerName,
-                       Square square, Square border, BlockPos townHall, List<Neighbour> neighbours, List<Person> people,
-                       ClaimRights rights, int guardsOff) {
+                       Square square, Square border, BlockPos townHall, List<Neighbour> neighbours,
+                       List<Person> people,
+                       ClaimRights rights, int guardsOff, List<String> realmTowns, boolean mapped) {
+
+    /** At most this many other realm towns are named (Config.maxRealmTowns allows up to 16). */
+    private static final int MAX_REALM_TOWNS = 16;
 
     /** Chunks shown around the village's own square on the map. */
     public static final int VIEW_MARGIN = 3;
@@ -140,9 +144,17 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         VillageClaim claim = village.claim();
         List<Person> people = new ArrayList<>();
         claim.members().forEach((id, member) -> people.add(new Person(id, member.name(), member.rank())));
+        // The realm's other towns (realms): Hand over and Give up move every one of them (VillageClaims).
+        List<String> realmTowns = new ArrayList<>();
+        for (VillageManager town : registry.realmTowns(village.realmId())) {
+            if (town == village) continue;
+            realmTowns.add(com.alex.test.village.names.VillageNames.plain(town,
+                    com.alex.test.village.names.VillageNames.Form.TITLE));
+            if (realmTowns.size() >= MAX_REALM_TOWNS) break;
+        }
         return new LandView(registry.claimsEnabled(), claim.ownerId(), claim.ownerName(), own[0], own[1],
                 townHall.immutable(), List.copyOf(neighbours), List.copyOf(people), claim.rights(),
-                claim.guardsOff());
+                claim.guardsOff(), List.copyOf(realmTowns), com.alex.test.village.cartography.VillageMaps.find(village) != null);
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -169,6 +181,9 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         }
         rights.write(buf);
         buf.writeVarInt(guardsOff);
+        buf.writeVarInt(realmTowns.size());
+        for (String town : realmTowns) buf.writeUtf(town);
+        buf.writeBoolean(mapped);
     }
 
     public static LandView read(FriendlyByteBuf buf) {
@@ -188,8 +203,13 @@ public record LandView(boolean claimsOn, @Nullable UUID ownerId, String ownerNam
         for (int i = 0; i < peopleCount; i++) {
             people.add(new Person(buf.readUUID(), buf.readUtf(), ClaimRank.byIndex(buf.readVarInt())));
         }
-        return new LandView(claimsOn, ownerId, ownerName, square, border, townHall, List.copyOf(neighbours), List.copyOf(people),
-                ClaimRights.read(buf), buf.readVarInt());
+        ClaimRights rights = ClaimRights.read(buf);
+        int guardsOff = buf.readVarInt();
+        int townCount = buf.readVarInt();
+        List<String> realmTowns = new ArrayList<>(Math.min(townCount, MAX_REALM_TOWNS));
+        for (int i = 0; i < townCount; i++) realmTowns.add(buf.readUtf());
+        return new LandView(claimsOn, ownerId, ownerName, square, border, townHall, List.copyOf(neighbours),
+                List.copyOf(people), rights, guardsOff, List.copyOf(realmTowns), buf.readBoolean());
     }
 
     /** Whether this land guard is on (round 10). */

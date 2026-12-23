@@ -187,7 +187,7 @@ public final class VillageDelete {
                 + " with everything they carry, the Mayor and visitors"));
         DeleteChat.line(source, white(" - the claim, its land and border, officers and friends, rules and settings"));
         DeleteChat.line(source, white(" - " + DeleteChat.count(buildings(source.getServer(), village), "building")
-                + " on its list, and every token of the village hanging in a frame"));
+                + " on its list, and every token of the village hanging in a frame on its land"));
         DeleteChat.line(source, DeleteChat.text("Kept: ", ChatFormatting.GREEN)
                 .append(white("all blocks and chests, animals and golems. Nothing protects them any more.")));
         DeleteChat.line(source, white("A backup is written first (the game may freeze for a moment). /village delete "
@@ -337,18 +337,26 @@ public final class VillageDelete {
         UUID hallFrame = registry.getTownHallFrameId(id);
         if (hallFrame != null) hallFrames.add(hallFrame);
 
+        // Emeralds paid for a bigger border that never came, and the posts at the edge.
+        com.alex.test.village.cartography.BorderPosts.villageEnds(village, village.getLevel());
         // Saved before looking for the village's people and frames: saving can load waiting chunks, and anyone who
         // came in with them after the look would be missed by both the backup and the delete.
         server.saveEverything(true, true, false);
         List<Entity> people = new ArrayList<>();
         List<ItemFrame> frames = new ArrayList<>();
+        // The Night Peddler is no villager and in no backup: he only packs up with the village he came to.
+        List<Entity> peddlers = new ArrayList<>();
+        DeletedVillages.Land land = DeletedVillages.Land.of(village);
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (entity instanceof NpcEntity && id.equals(DeletedVillages.villageOf(entity))) {
                     people.add(entity);
                 } else if (entity instanceof ItemFrame frame && (hallFrames.contains(frame.getUUID())
-                        || id.equals(DeletedVillages.tokenVillage(frame.getItem())))) {
+                        || DeletedVillages.isTokenOf(frame, level, id, land))) {
                     frames.add(frame);
+                } else if (entity instanceof com.alex.test.entity.peddler.NightPeddlerEntity peddler
+                        && id.equals(peddler.villageId())) {
+                    peddlers.add(entity);
                 }
             }
         }
@@ -367,7 +375,7 @@ public final class VillageDelete {
         }
 
         // First of all: anyone and anything in unloaded chunks goes when it loads.
-        DeletedVillages.get(server).add(id, folder, hallFrames);
+        DeletedVillages.get(server).add(id, folder, hallFrames, land);
         // A raid warning or a Bad Omen countdown may still have its bar up; nothing would take it down after this.
         village.raids().clearBar();
         registry.deleteVillage(id);
@@ -375,6 +383,7 @@ public final class VillageDelete {
             if (person instanceof LivingEntity living && living.isSleeping()) living.stopSleeping(); // Frees the bed.
             person.discard();
         }
+        for (Entity peddler : peddlers) peddler.discard();
         for (ItemFrame frame : frames) {
             // A village takes its id from its Town Hall's frame: a new token in it would be the same village again.
             if (hallFrames.contains(frame.getUUID())) frame.discard();

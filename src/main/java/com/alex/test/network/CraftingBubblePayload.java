@@ -18,9 +18,12 @@ import net.minecraft.world.item.ItemStack;
  * any reason (walked off, died, unloaded, the server stopped) nothing more
  * arrives and the bubble goes by itself. {@code made} marks the finished item,
  * which stays up for {@link #LINGER_TICKS}. {@code item} is a copy for the eye
- * only, never the stack in the villager's pack.
+ * only, never the stack in the villager's pack. {@code workerTop} lifts the
+ * bubble over a worker this many blocks tall, so it does not hide them; 0 leaves
+ * it right on the station.
  */
-public record CraftingBubblePayload(BlockPos pos, ItemStack item, boolean made) implements CustomPacketPayload {
+public record CraftingBubblePayload(BlockPos pos, ItemStack item, boolean made, float workerTop)
+        implements CustomPacketPayload {
 
     /** How often the server repeats the bubble of work under way. */
     public static final int RESEND_TICKS = 10;
@@ -37,7 +40,7 @@ public record CraftingBubblePayload(BlockPos pos, ItemStack item, boolean made) 
                 @Override
                 public CraftingBubblePayload decode(RegistryFriendlyByteBuf buffer) {
                     return new CraftingBubblePayload(buffer.readBlockPos(),
-                            ItemStack.STREAM_CODEC.decode(buffer), buffer.readBoolean());
+                            ItemStack.STREAM_CODEC.decode(buffer), buffer.readBoolean(), buffer.readFloat());
                 }
 
                 @Override
@@ -45,6 +48,7 @@ public record CraftingBubblePayload(BlockPos pos, ItemStack item, boolean made) 
                     buffer.writeBlockPos(payload.pos());
                     ItemStack.STREAM_CODEC.encode(buffer, payload.item());
                     buffer.writeBoolean(payload.made());
+                    buffer.writeFloat(payload.workerTop());
                 }
             };
 

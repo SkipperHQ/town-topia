@@ -2,6 +2,162 @@
 
 Newest update first. Each section can be pasted as the CurseForge changelog for that upload.
 
+## 0.1.6
+
+### New
+
+**Delver and Dig Site (new job and building)**
+- Hang a Dig Site token beside the door or gate of a fenced, walled or roofed yard with a pit inside (at least 20
+  tiles, 3 deep), and give a villager a Delver Token. Both are in the Mayor's shop.
+- The Delver brushes away the earth layer by layer, cuts the stone below with a pickaxe and hangs its own ladder.
+  It digs up seeds, raw ore, bones, sherds, amethyst, music discs, emeralds and now and then a diamond.
+- With a crafting table, furnace and grindstone beside the pit it makes bricks, decorated pots and flower pots,
+  and grinds spare stone into gravel, sand and flint. You choose what it makes and how much it keeps.
+- Right click the token for a 3D view of the pit, how deep to dig, the latest finds and a Collection page of
+  everything the village has dug up. "Manage Dig Site" at the Mayor opens it from anywhere.
+- Blacksmiths make its brushes and pickaxes, merchants buy its finds, and Druids fill a dug-out pit back up.
+
+**Mini, Mid and Large merchants**
+- The visiting merchant is now one of three characters, from poor to rich, picked by the size of your village. Each
+  has his own clothes, walk, purse and pet: a cat, a parrot or a fox. /merchantpets off hides the pets for you.
+- He hangs up his sign, lays his goods out on rugs at the Merchant Stall and sells them for emeralds. Look at one to
+  see its price. One of them is a rare find, different each visit.
+- When he leaves he names three goods the next merchant will pay half again as much for.
+- The Large merchant offers one fair coin flip a visit. On one visit in three he auctions a legendary item, such as
+  an elytra or a trident, and mayors of other villages bid against you. If you are outbid, your emeralds come back.
+- His window is redrawn as a market stall.
+
+**Night Peddler**
+- Some nights a hooded stranger with a crow sits at the dark edge of a village of five or more. A whisper and a soft
+  chime help you find him.
+- He sells odd things, such as ominous bottles, murky potions, cursed books, skulls and echo shards, and buys monster
+  drops and raid trophies. Selling him a trophy costs the village some fame.
+- His Forged Letter can talk a merchant into better prices, or worse ones if the merchant sees through it.
+- Guards who keep spotting him drive him off. If hardly anyone buys from him, he may tip off raiders.
+- Server setting nightPeddler turns him off.
+
+**Raiding Thief**
+- Only this new raider steals now; the others just fight. He comes with Bad Omen raids and with every warband after
+  the first, sneaks to your storage, fills a bag and runs.
+- Kill him and everything goes back into the chests it came from. All thieves of a raid together take a small part
+  of your storage at most.
+
+**A livelier Tavern**
+- Guests hold tankards, sip, tell stories, toast each other, clap for the band, lean on the bar, arm wrestle and play
+  dice. Others watch and react, and some raise a tankard when you walk in.
+- More guests fit: they also stand together in groups where there is open floor.
+- Right click the Tavern token for the room in 3D, tips on what it is missing, tonight's guest list and which note
+  block is the stage. Hanging the token also lists what a tavern uses.
+- Visitors sleep in the guest beds of every working tavern, not only the first one.
+
+**Mayor's Book**
+- A free book from the Mayor's Overview for the owner, Officers and Friends. Right click it, or press I, to open the
+  Mayor's window anywhere in your village. Buying things still needs a visit to the Mayor.
+- It gets a yellow mark when something new is wrong, and "Show me" outlines the villager or building in the world.
+- Its Guide tab ticks off your first steps in the real village and shows the next ones. This replaces the tip in chat
+  when you join.
+
+**Several towns in one realm**
+- The owner can buy a Charter from the Mayor and hang it in a new Town Hall to found a second town. Towns of one realm
+  share emeralds, tokens and goods, and prices count them all.
+- Server setting maxRealmTowns (3 to start with; 1 turns Charters off).
+
+**Storage overview and Discard Bin**
+- The storage window opens on a new Overview: every item with its count, how full the rooms are, and a search box.
+- Click an item to set the most the village should keep. Extras go into a Discard Bin (barrel + lava bucket) at dawn
+  and are thrown away the next dawn, so you have a day to take them back.
+
+**Village size**
+- /village size shows your village's border, and /village size <chunks> makes it bigger or smaller. A bigger border
+  never reaches into another village, and a smaller one never leaves a building outside.
+- The land lock stays at the standard 9 chunks at most. Your buildings further out are locked too, and the Land tab
+  and map mods show both areas.
+- Server settings villageSizeMin and villageSizeMax (5 and 12 to start with).
+
+**Deleting a village (server operators)**
+- /village delete asks for a code, counts down and writes a backup first. It removes the village, its villagers and
+  tokens; blocks, chests and animals stay. /village delete restore puts it back.
+- Server setting villageDelete turns it off.
+
+**Trapdoors over ladders and stairs**
+- Villagers open a shut trapdoor on their way and shut it behind them. They wait while someone stands on it.
+  Iron trapdoors are left alone.
+
+**New looks**
+- Guards and captains wear armor that fits their theme, in every material. Choose it on the new Armor page of the
+  Mayor's Theme tab.
+- The Modern theme now has outfits for every job, most of them with two different looks.
+
+**Also new**
+- The Enchanter's book does not like to be watched. Stand close while it writes, if you dare.
+- A search box on the TownTopia creative tab, and one on the Logs tab for operators.
+- A Credits page behind the poppy button in the Mayor's window.
+
+### Changed
+
+**New animations**
+- Guards and captains fight with real sword moves: cuts, thrusts, a wide sweep, a kick, and shields that block and
+  bash. Damage and speed are the same.
+- Lumberjacks have nine different chops, and Miners one solid swing with cracks and chips on every hit.
+- Cooks, Blacksmiths, Butchers, Ranchers, Builders, Druids, Enchanters, Teachers and Tradesmen have new moves for the
+  work they are really doing, with matching sounds.
+- Tools are the size they are in a player's hand and are held like a player holds them. Ingredients and goods in
+  villagers' hands are the real items.
+- Villagers who talk act out what they are saying, and the listener reacts. Now and then they shake hands, high five
+  or hug.
+- Library visitors take a book from the shelf, react to what is in it and put it back.
+
+**Jobs**
+- Builder: reaches blocks up to 16 away, so high ceilings and towers get finished. It walks closer first and only
+  throws blocks when it has to.
+- Druid: mines and crops grow back faster, trees take longer, and nothing appears while someone is standing there.
+- Rancher: every egg comes with a feather, until 64 are in storage. Pens need at least 24 tiles; smaller ones stop
+  until you make them bigger.
+- Butcher: a kill gives more as the Butcher levels up, twice as much at level 100.
+- Miner: ore placed by a player gives nothing, so silk-touched ore can't be mined over and over. The same goes for
+  Delvers. Server setting placedOreGivesNothing turns this off.
+- Enchanter: reads at the library shelves while it waits for lapis or books.
+- Tradesman: "Food to keep per villager" can go down to 0.
+- Stock tab: order limits count per maker instead of per village, and Enchanters take 16 book orders (was 8).
+
+**Diary**
+- The Diary tab is bigger. Every adult has a lasting character, such as Foodie, Worrier, Joker or Gossip, and about
+  2,000 new wordings keep lines from coming back too soon.
+- It sums up the day's work, and sometimes adds a memory, a dream or a joke.
+
+**Everything else**
+- Villages can grow past 64 villagers. Free beds are the only limit now.
+- Pianos and piano benches are for everyone: craft them in all 11 woods or take them from the creative tab.
+- Map mods: no more pins for starving villagers, and on Xaero's the village markers show on the World Map only.
+- The Lumberjack's tree list shows a mod's proper name.
+- The Merchant Stall and Tavern tokens have clearer pictures.
+- The message about travelers entering the tavern shows on three evenings, then stops.
+
+### Fixed
+
+- A whole village could freeze for good, or the game could close with a merchant visiting, when a villager's
+  destination vanished while it was planning its route.
+- Raiders no longer get stuck outside: raids start where they can really walk in, raiders give up on targets they
+  can't reach, and one lost raider no longer holds up a Bad Omen raid.
+- Looking at a hanging wire from Create: Power Grid no longer crashes the game.
+- A starving villager hiding from a monster eats its food instead of running back and forth. A monster that has stood
+  still for 30 seconds no longer keeps everyone inside (server setting ignoreStillMonsters).
+- Two Blacksmiths no longer stand inside each other or make the same missing tool twice, and two Enchanters no longer
+  use one table. Extra workers wait their turn or do something else.
+- Butchers no longer wait in the doorway with a wide animal or put a lead on through the fence.
+- Farmers: one walled-in field no longer stops work on the others, crops are remembered after a restart, and modded
+  farmland stays as it is while you are away. Smaller lag spikes while they work.
+- Buildings with an upper floor wider than the ground floor keep that whole floor.
+- Villagers no longer stand on tables and counters, and walk around them where they can. The tavern band has a free
+  block for each bard.
+- Merchants and nomads no longer walk around in a sitting pose after a night at camp.
+- The recipe book moves village items into the crafting grid.
+- Owners can claim their own village's land on the Diorama claims map.
+- The Builder desk shows a cut-off order status in full when you hover it.
+- London and Rustic villagers really close their eyes when they blink or sleep.
+- Villagers no longer keep a white outline after being stuck.
+- Sleeve edges no longer smear across the elbow when some villagers bend their arms.
+
 ## 0.1.5
 
 ### New

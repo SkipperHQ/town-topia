@@ -208,7 +208,8 @@ public final class MapSync {
             Map.entry(Profession.RANCHER, "RanchBuilding"), Map.entry(Profession.BUTCHER, "ButcheryBuilding"),
             Map.entry(Profession.TRADESMAN, "MerchantStallBuilding"), Map.entry(Profession.ARCHER, "ArcheryRangeBuilding"),
             Map.entry(Profession.MAGE, "MageTowerBuilding"), Map.entry(Profession.CAPTAIN, "BarracksBuilding"),
-            Map.entry(Profession.CLERIC, "TownHallBuilding"));
+            Map.entry(Profession.CLERIC, "TownHallBuilding"), Map.entry(Profession.RELIC_HUNTER, "DigSiteBuilding"),
+            Map.entry(Profession.CARTOGRAPHER, "MapRoomBuilding"));
 
     /** The village's finished buildings (at their token frame) with who lives and works there, for its own people. */
     private static List<MapPayloads.Building> buildings(VillageManager village, ClaimRank rank) {

@@ -52,7 +52,7 @@ public final class VillageNamePayloads {
     private static void handleRename(Rename payload, Player sender) {
         if (!(sender instanceof ServerPlayer player)) return;
         // Always answered: the panel waits on "Asking the Mayor..." until it hears back.
-        MayorEntity mayor = RaidPayloads.mayorFor(payload.mayorId(), sender);
+        MayorEntity mayor = com.alex.test.town.MayorBook.changing(payload.mayorId(), sender);
         if (mayor == null) {
             PacketDistributor.sendToPlayer(player, new RenameReply(payload.mayorId(), false, com.alex.test.Tr.c(
                     "chat.dynamicvillages.name.too_far", "You're too far from the Mayor. Step closer and try again.")));

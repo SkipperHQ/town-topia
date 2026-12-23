@@ -8,6 +8,7 @@ import com.alex.test.village.claims.ClaimRights;
 import com.alex.test.village.claims.LandGuard;
 import com.alex.test.village.claims.LandView;
 import com.alex.test.village.claims.VillageClaims;
+import com.alex.test.village.villagers.cartographer.CartographerSwitch;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -63,7 +64,7 @@ final class LandTab extends MayorPart {
     private static final int CONTENT_Y = SECTION_Y + SUBNAV_H + 6;
     /** One chunk on the map, in GUI pixels: as big as the body's height allows, within these. */
     private static final int MAX_CELL = 8;
-    private static final int MIN_CELL = 3;
+    private static final int MIN_CELL = CartographerSwitch.ON ? 2 : 3;
     /** Space round the map and between the map and the column beside it. */
     private static final int GAP = 6;
     /** The column beside the map never gets narrower than this; the map shrinks first. */
@@ -75,6 +76,7 @@ final class LandTab extends MayorPart {
     /** The edge of a village's whole border, where it reaches past the land its claim locks. */
     private static final int WORKED_EDGE = 0xFF8A6D2C;
     private static final int OWNER_CARD_H = 36;
+    private static final int MAP_BUTTON_H = 16;
     private static final int LINE_H = 11;
     /** The People list's rows. */
     private static final int ROW_H = 20;
@@ -111,6 +113,8 @@ final class LandTab extends MayorPart {
             ClaimRank.VISITOR, ClaimRank.HOSTILE);
 
     private Section section = Section.MAP;
+    /** Where "Open the village map" was drawn last: {x, y, width, height}. */
+    private int[] mapButton = {0, 0, 0, 0};
     /** The ground per chunk of the view, row by row, {@link #groundSub} x {@link #groundSub} colours each. */
     @Nullable private int[] ground;
     private int groundSub;
@@ -491,9 +495,37 @@ final class LandTab extends MayorPart {
             ly += LINE_H;
         }
 
-        // The key under it all, when the column has room for it.
         int keyY = top() + innerBottom() - (land.hasWorkedRing() ? 5 : 4) * LINE_H + 2;
-        if (keyY >= ly + 4) drawKey(graphics, x, keyY, w, land.hasWorkedRing());
+        if (!CartographerSwitch.ON) {
+            // The key under it all, when the column has room for it.
+            if (keyY >= ly + 4) drawKey(graphics, x, keyY, w, land.hasWorkedRing());
+            return;
+        }
+        // The Cartographer's map, or how to get one.
+        // In a low window it makes itself small, so the key still fits under it.
+        boolean tight = keyY < ly + 3 + MAP_BUTTON_H + 4;
+        int buttonH = tight ? SMALL_BUTTON_H : MAP_BUTTON_H;
+        ly += tight ? 1 : 3;
+        mapButton = new int[] {x, ly, w, buttonH};
+        boolean overMap = inside(mouseX, mouseY, x, ly, w, buttonH);
+        // From afar, with the Mayor's Book, no other window opens.
+        boolean opens = land.mapped() && !menu.byBook();
+        drawSmallButton(graphics, x, ly, w, buttonH,
+                Tr.s("screen.dynamicvillages.mayor.land.open_map", "Open the village map"), GOLD, opens, overMap && opens);
+        if (overMap) {
+            screen.setDeferredTooltip(tooltipLines(linesOf(land.mapped() && menu.byBook()
+                    ? Tr.s("screen.dynamicvillages.mayor.land.map_by_book",
+                            "Visit the Mayor to open the map,\nor right-click the token at the Map Room.")
+                    : land.mapped()
+                    ? Tr.s("screen.dynamicvillages.mayor.land.open_map_tip",
+                            "The map your Cartographer draws:\nfields, trees, buildings and where everyone is.")
+                    : Tr.s("screen.dynamicvillages.mayor.land.no_map_tip",
+                            "This village has no map yet.\nA Cartographer with a Map Room draws one.\nThe Mayor sells both tokens."))));
+        }
+        ly += buttonH;
+
+        // The key under it all, when the column has room for it.
+        if (keyY >= ly + (tight ? 1 : 4)) drawKey(graphics, x, keyY, w, land.hasWorkedRing());
     }
 
     private String whereYouAre(LandView land, @Nullable LocalPlayer player) {
@@ -929,9 +961,14 @@ final class LandTab extends MayorPart {
         drawSmallButton(graphics, x, by, sectionButtonW(), CONTROL_H, handLabel,
                 handOverUntil != 0 ? GOLD : TEXT, canHandOver, onHand);
         if (onHand) {
+            // A realm moves as one (VillageClaims.handOver): name every town that goes with this one.
             screen.setDeferredTooltip(tooltipLines(linesOf(canHandOver
+                    ? land.realmTowns().isEmpty()
                     ? Tr.s("screen.dynamicvillages.mayor.land.hand_over_tip", "%s becomes the owner.\nYou stay on as an Officer.",
                     pickedName)
+                    : Tr.s("screen.dynamicvillages.mayor.land.hand_over_realm_tip",
+                    "%s becomes the owner of every town\nin this realm, this one and: %s.\nYou stay on as an Officer in each.",
+                    pickedName, String.join(", ", land.realmTowns()))
                     : Tr.s("screen.dynamicvillages.mayor.land.hand_over_off_tip",
                     "Click a person in the list first.\nThey must be an Officer or Friend."))));
         }
@@ -942,8 +979,12 @@ final class LandTab extends MayorPart {
                         : Tr.s("screen.dynamicvillages.mayor.land.give_up", "Give up the village"),
                 giveUpUntil != 0 ? DENIED : TEXT, !waiting, onGive);
         if (onGive) {
-            screen.setDeferredTooltip(tooltipLines(linesOf(Tr.s("screen.dynamicvillages.mayor.land.give_up_tip",
-                    "Nobody will own this village\nand the list is emptied."))));
+            screen.setDeferredTooltip(tooltipLines(linesOf(land.realmTowns().isEmpty()
+                    ? Tr.s("screen.dynamicvillages.mayor.land.give_up_tip",
+                    "Nobody will own this village\nand the list is emptied.")
+                    : Tr.s("screen.dynamicvillages.mayor.land.give_up_realm_tip",
+                    "Nobody will own any town of this realm:\nthis one and %s.\nEvery town's list is emptied.",
+                    String.join(", ", land.realmTowns())))));
         }
     }
 
@@ -1166,6 +1207,12 @@ final class LandTab extends MayorPart {
         }
         if (section == Section.RIGHTS) return clickRights(land, x, mouseX, mouseY);
         if (section == Section.PROTECT) return clickGuards(land, x, mouseX, mouseY);
+        if (section == Section.MAP && land.mapped() && !menu.byBook()
+                && inside(mouseX, mouseY, mapButton[0], mapButton[1], mapButton[2], mapButton[3])) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                    new com.alex.test.network.MayorBuildingPayloads.OpenMap(menu.mayorId(), java.util.Optional.empty()));
+            return true;
+        }
         if (section != Section.PEOPLE) return false;
         boolean manages = manages(land);
         int listY = top() + CONTENT_Y;

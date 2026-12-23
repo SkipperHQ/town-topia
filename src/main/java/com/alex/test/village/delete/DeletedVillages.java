@@ -3,9 +3,12 @@ package com.alex.test.village.delete;
 import com.alex.test.entity.NpcEntity;
 import com.alex.test.entity.mayor.MayorEntity;
 import com.alex.test.entity.visitor.AbstractTravelerEntity;
+import com.alex.test.village.VillageManager;
+import com.alex.test.village.VillageManagerRegistry;
 import com.alex.test.village.tokens.ItemFrameTokenRegistry;
 import com.alex.test.village.tokens.VillageTokenBinding;
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -37,8 +41,34 @@ public final class DeletedVillages extends SavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DATA_NAME = "dynamicvillages_deleted";
 
+    /**
+     * The ground a village had, to tell its building tokens from those of the other towns of its realm: all of a
+     * realm's towns stamp them with the same id, the first town's (realms, 12-19).
+     *
+     * @param realm  the id on its building tokens ({@code VillageManager.realmId})
+     * @param chunks its land then, {minX, minZ, maxX, maxZ} in chunks
+     */
+    record Land(UUID realm, String dimension, int[] chunks) {
+        boolean holds(Level level, BlockPos at) {
+            int x = at.getX() >> 4;
+            int z = at.getZ() >> 4;
+            return dimension.equals(level.dimension().location().toString())
+                    && x >= chunks[0] && z >= chunks[1] && x <= chunks[2] && z <= chunks[3];
+        }
+
+        /** The land {@code village} has now; null with no Town Hall to measure from. */
+        @Nullable
+        static Land of(VillageManager village) {
+            int[] chunks = village.landChunks();
+            return chunks == null || village.getLevel() == null ? null
+                    : new Land(village.realmId(), village.getLevel().dimension().location().toString(), chunks);
+        }
+    }
+
     /** Village id to the folder of its backup. */
     private final Map<UUID, String> villages = new HashMap<>();
+    /** Village id to the land it had; none for a village deleted before realms (12-21). */
+    private final Map<UUID, Land> lands = new HashMap<>();
     /**
      * Town Hall frame id to its village: a village takes its id from the frame it was founded in, and a frame a
      * moved token was hung in after that is its Town Hall too. A new token in either would be the village again.
@@ -50,8 +80,9 @@ public final class DeletedVillages extends SavedData {
                 new SavedData.Factory<>(DeletedVillages::new, DeletedVillages::load, null), DATA_NAME);
     }
 
-    void add(UUID village, String folder, Collection<UUID> villageHallFrames) {
+    void add(UUID village, String folder, Collection<UUID> villageHallFrames, @Nullable Land land) {
         villages.put(village, folder);
+        if (land != null) lands.put(village, land);
         for (UUID frame : villageHallFrames) hallFrames.put(frame, village);
         setDirty();
     }
@@ -59,6 +90,7 @@ public final class DeletedVillages extends SavedData {
     /** The village is coming back. */
     void remove(UUID village) {
         villages.remove(village);
+        lands.remove(village);
         hallFrames.values().removeIf(village::equals);
         setDirty();
     }
@@ -69,6 +101,11 @@ public final class DeletedVillages extends SavedData {
             CompoundTag village = (CompoundTag) entry;
             if (!village.hasUUID("id")) continue;
             out.villages.put(village.getUUID("id"), village.getString("folder"));
+            int[] chunks = village.getIntArray("land");
+            if (chunks.length == 4 && village.hasUUID("realm")) {
+                out.lands.put(village.getUUID("id"),
+                        new Land(village.getUUID("realm"), village.getString("dimension"), chunks));
+            }
             if (village.hasUUID("frame")) out.hallFrames.put(village.getUUID("frame"), village.getUUID("id"));
             for (Tag frame : village.getList("frames", Tag.TAG_INT_ARRAY)) {
                 out.hallFrames.put(NbtUtils.loadUUID(frame), village.getUUID("id"));
@@ -84,6 +121,12 @@ public final class DeletedVillages extends SavedData {
             CompoundTag village = new CompoundTag();
             village.putUUID("id", id);
             village.putString("folder", folder);
+            Land land = lands.get(id);
+            if (land != null) {
+                village.putUUID("realm", land.realm());
+                village.putString("dimension", land.dimension());
+                village.putIntArray("land", land.chunks());
+            }
             ListTag frames = new ListTag();
             hallFrames.forEach((frame, of) -> {
                 if (of.equals(id)) frames.add(NbtUtils.createUUID(frame));
@@ -106,7 +149,7 @@ public final class DeletedVillages extends SavedData {
 
         UUID hallOf = entity instanceof ItemFrame ? deleted.hallFrames.get(entity.getUUID()) : null;
         UUID of = hallOf != null ? hallOf
-                : entity instanceof ItemFrame frame ? tokenVillage(frame.getItem()) : villageOf(entity);
+                : entity instanceof ItemFrame frame ? deleted.ownerOf(frame, level) : villageOf(entity);
         String folder = of == null ? null : deleted.villages.get(of);
         if (folder == null) return;
         VillageBackup.addLate(level.getServer(), folder, entity);
@@ -135,9 +178,33 @@ public final class DeletedVillages extends SavedData {
         return null;
     }
 
-    /** The village a token is bound to; null for anything else, so other village items on display stay. */
+    /** The deleted village whose token hangs in this frame; null for none. */
     @Nullable
-    static UUID tokenVillage(ItemStack stack) {
+    private UUID ownerOf(ItemFrame frame, ServerLevel level) {
+        if (tokenStamp(frame.getItem()) == null) return null;
+        for (UUID village : villages.keySet()) {
+            if (isTokenOf(frame, level, village, lands.get(village))) return village;
+        }
+        return null;
+    }
+
+    /**
+     * Whether the token in this frame is {@code village}'s. A Town Hall token names its own village. Any other
+     * names the realm, so it must hang on the village's own land too: else deleting a realm's first town emptied
+     * the frames of every other town (12-21). With no land known, only when no town of that realm is left.
+     */
+    static boolean isTokenOf(ItemFrame frame, ServerLevel level, UUID village, @Nullable Land land) {
+        UUID stamp = tokenStamp(frame.getItem());
+        if (stamp == null) return false;
+        if (VillageTokenBinding.isTownHallToken(frame.getItem())) return stamp.equals(village);
+        if (land != null) return stamp.equals(land.realm()) && land.holds(level, frame.blockPosition());
+        return stamp.equals(village)
+                && VillageManagerRegistry.get(level.getServer()).realmTowns(village).isEmpty();
+    }
+
+    /** The id a token is bound to; null for anything else, so other village items on display stay. */
+    @Nullable
+    private static UUID tokenStamp(ItemStack stack) {
         if (stack.isEmpty() || !ItemFrameTokenRegistry.isToken(stack) || !VillageTokenBinding.isBound(stack)) return null;
         VillageTokenBinding binding = VillageTokenBinding.read(stack);
         return binding == null ? null : binding.townHallId();

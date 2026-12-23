@@ -3,6 +3,12 @@ package com.alex.test.village.villagers.farmer;
 /** Cheap job ordering applied only when a farmer asks the manager for work. */
 final class FarmerWorkPolicy {
     private static final double PREFERRED_FIELD_BONUS = 16.0;
+    /**
+     * What a farmer's own field on the village map is worth: more than any job elsewhere and than a helper already
+     * standing in it, so it is worked first. Only an order among jobs there are: with nothing to do in it, the farmer
+     * goes to the next field as before.
+     */
+    static final double MAIN_FIELD_BONUS = 4000.0;
     // A free field with any viable job wins over a second worker on another
     // field within ordinary village walking distance. More workers can still
     // share a field when the other fields have no work for them.

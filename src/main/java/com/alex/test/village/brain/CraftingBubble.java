@@ -39,10 +39,15 @@ public final class CraftingBubble {
      * {@link CraftingBubblePayload#RESEND_TICKS} only look up a number.
      */
     public static void working(ServerLevel level, @Nullable BlockPos station, @Nullable Item item) {
+        working(level, station, item, 0f);
+    }
+
+    /** The same, the bubble lifted over the head of a worker {@code workerTop} blocks tall (0: not lifted). */
+    public static void working(ServerLevel level, @Nullable BlockPos station, @Nullable Item item, float workerTop) {
         if (item == null || item == Items.AIR || !due(level, station)) return;
         if (LAST_SENT.size() >= MAX_TRACKED) LAST_SENT.clear();
         LAST_SENT.put(station.asLong(), level.getGameTime());
-        send(level, station, new ItemStack(item), false);
+        send(level, station, new ItemStack(item), false, workerTop);
     }
 
     /**
@@ -61,12 +66,17 @@ public final class CraftingBubble {
 
     /** {@code made} was just finished at {@code station}: shown for a few seconds. The stack itself is not touched. */
     public static void made(ServerLevel level, @Nullable BlockPos station, ItemStack made) {
-        if (station == null || made.isEmpty()) return;
-        send(level, station, made.copyWithCount(1), true);
+        made(level, station, made, 0f);
     }
 
-    private static void send(ServerLevel level, BlockPos station, ItemStack shown, boolean made) {
+    /** The same, lifted over a worker as in {@link #working(ServerLevel, BlockPos, Item, float)}. */
+    public static void made(ServerLevel level, @Nullable BlockPos station, ItemStack made, float workerTop) {
+        if (station == null || made.isEmpty()) return;
+        send(level, station, made.copyWithCount(1), true, workerTop);
+    }
+
+    private static void send(ServerLevel level, BlockPos station, ItemStack shown, boolean made, float workerTop) {
         PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(station),
-                new CraftingBubblePayload(station.immutable(), shown, made));
+                new CraftingBubblePayload(station.immutable(), shown, made, workerTop));
     }
 }

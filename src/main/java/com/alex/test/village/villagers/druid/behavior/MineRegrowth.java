@@ -201,7 +201,10 @@ public final class MineRegrowth {
     /**
      * Where the druid stands to regrow {@code mine}: just outside the mouth,
      * one tile to the side of the approach, so the doorway itself stays free
-     * for the miner and the player. The approach tile is the fallback.
+     * for the miner and the player. A step back from the rock when there is
+     * room: right against it, the wall beside the way in is so close that every
+     * push of its moves went into the stone. Only when neither side has that room
+     * does it stand right beside the way in, and else on the approach tile.
      */
     @Nullable
     static BlockPos standSpot(Activity.Context ctx, MineBuilding mine) {
@@ -210,10 +213,15 @@ public final class MineRegrowth {
         Direction direction = mine.shaftDirection();
         BlockPos approach = MineBuilding.approachTiles(graph, mine.mouth(), direction)
                 .iterator().next();
+        BlockPos close = null;
         for (Direction side : new Direction[] {direction.getClockWise(), direction.getCounterClockWise()}) {
             NavNode beside = graph.nearestRoutable(approach.relative(side), 0, 1);
-            if (beside != null) return beside.feetPos();
+            if (beside == null) continue;
+            NavNode back = graph.nearestRoutable(beside.feetPos().relative(direction.getOpposite()), 0, 0);
+            if (back != null) return back.feetPos();
+            if (close == null) close = beside.feetPos();
         }
+        if (close != null) return close;
         NavNode front = graph.nearestRoutable(approach, 1, 1);
         return front == null ? null : front.feetPos();
     }

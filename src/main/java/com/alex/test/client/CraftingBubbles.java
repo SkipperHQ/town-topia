@@ -11,10 +11,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -62,6 +64,13 @@ public final class CraftingBubbles {
     private static final float STATION_CLEARANCE = 0.12f;
     /** Solid blocks above the station the bubble climbs over (stacked furnaces, a shelf) before it gives up. */
     private static final int MAX_CLIMB = 2;
+    /**
+     * A bubble lifted over its worker ({@link CraftingBubblePayload#workerTop}) that would reach into the ceiling
+     * shrinks to this share of its size at most, then comes down: in a room three high it covers the hat, not the face.
+     */
+    private static final float LOW_ROOM_SIZE = 0.62f;
+    /** Room above the station's foot, in blocks, that is always enough: a lifted bubble ends below it. */
+    private static final int ENOUGH_ROOM = 4;
 
     /** Ticks the bubble takes to pop in or fade out. */
     private static final float FADE_TICKS = 5f;
@@ -90,15 +99,21 @@ public final class CraftingBubbles {
         long shownAt;
         /** {@link #clock} when it starts to fade. */
         long until;
-        /** Whole blocks it sits above the station's own top. */
-        final int climb;
+        /** How high it sits above the station's foot: on the station's own top, on what is stacked there, or over its worker. */
+        final float foot;
+        /** Its size, 1 but in a low room. */
+        final float size;
+        /** The worker it was lifted over ({@link CraftingBubblePayload#workerTop}); 0 for none. */
+        final float workerTop;
 
-        Bubble(ItemStack item, boolean made, long shownAt, long until, int climb) {
+        Bubble(ItemStack item, boolean made, long shownAt, long until, float foot, float size, float workerTop) {
             this.item = item;
             this.made = made;
             this.shownAt = shownAt;
             this.until = until;
-            this.climb = climb;
+            this.foot = foot;
+            this.size = size;
+            this.workerTop = workerTop;
         }
     }
 
@@ -106,6 +121,8 @@ public final class CraftingBubbles {
     public static void receive(CraftingBubblePayload payload) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || payload.item().isEmpty() || !ClientConfig.showCraftingBubbles()) return;
+        // An enchanter in its trance: no item floating over the table. The finished book still shows.
+        if (!payload.made() && EnchanterTranceClient.hidesBubbleAt(payload.pos())) return;
         if (level != shownIn) {
             BUBBLES.clear();
             shownIn = level;
@@ -115,7 +132,7 @@ public final class CraftingBubbles {
         // One bubble per station: a new message changes the one that is up, it never adds a second.
         if (current != null && current.until > clock) {
             boolean freshlyMade = current.made && clock - current.shownAt < MADE_MIN_TICKS;
-            if (ItemStack.isSameItem(current.item, payload.item())) {
+            if (ItemStack.isSameItem(current.item, payload.item()) && current.workerTop == payload.workerTop()) {
                 current.until = Math.max(current.until, clock + life);
                 if (payload.made()) {
                     // Finished: the real item (it may be enchanted), and a new pop.
@@ -132,8 +149,33 @@ public final class CraftingBubbles {
         } else if (current == null && BUBBLES.size() >= MAX_BUBBLES) {
             return;
         }
+        float foot = 1f + climb(level, payload.pos()), size = 1f;
+        if (payload.workerTop() > foot) {
+            // Over the worker's head; under a low ceiling smaller, then only as high as it goes.
+            float ceiling = ceiling(level, payload.pos()) - BOB_AMPLITUDE - STATION_CLEARANCE;
+            float height = BUBBLE_WIDTH * BUBBLE_ASPECT;
+            size = Mth.clamp((ceiling - payload.workerTop()) / height, LOW_ROOM_SIZE, 1f);
+            foot = Math.max(foot, Math.min(payload.workerTop(), ceiling - size * height));
+        }
         BUBBLES.put(payload.pos(), new Bubble(payload.item(), payload.made(), clock, clock + life,
-                climb(level, payload.pos())));
+                foot, size, payload.workerTop()));
+    }
+
+    /**
+     * How far above the station's foot the room ends: the underside of the first block over open space that
+     * covers the whole tile (a slab too, not a hanging lantern). What is stacked on the station is no ceiling.
+     */
+    private static float ceiling(ClientLevel level, BlockPos station) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        boolean open = false;
+        for (int up = 1; up < ENOUGH_ROOM; up++) {
+            at.setWithOffset(station, 0, up, 0);
+            BlockState state = level.getBlockState(at);
+            boolean covers = state.isFaceSturdy(level, at, Direction.UP) || state.isFaceSturdy(level, at, Direction.DOWN);
+            if (covers && open) return up + (float) state.getShape(level, at).min(Direction.Axis.Y);
+            if (!covers) open = true;
+        }
+        return ENOUGH_ROOM;
     }
 
     /** How many solid blocks sit on the station: the bubble goes above them, or stays put under a thick ceiling. */
@@ -158,6 +200,13 @@ public final class CraftingBubbles {
         }
         if (minecraft.isPaused()) return;
         clock++;
+        // A trance starts: fade the bubble already up. The next message after the trance brings it back.
+        for (Map.Entry<BlockPos, Bubble> entry : BUBBLES.entrySet()) {
+            Bubble bubble = entry.getValue();
+            if (!bubble.made && bubble.until > clock && EnchanterTranceClient.hidesBubbleAt(entry.getKey())) {
+                bubble.until = clock;
+            }
+        }
         // Run out, or the station is gone (broken, or its chunk unloaded: both read as air here).
         BUBBLES.entrySet().removeIf(entry -> clock >= entry.getValue().until + (long) FADE_TICKS
                 || level.getBlockState(entry.getKey()).isAir());
@@ -188,7 +237,7 @@ public final class CraftingBubbles {
             BlockPos station = entry.getKey();
             Bubble bubble = entry.getValue();
             double x = station.getX() + 0.5;
-            double y = station.getY() + 1.0 + bubble.climb + STATION_CLEARANCE;
+            double y = station.getY() + (double) bubble.foot + STATION_CLEARANCE;
             double z = station.getZ() + 0.5;
             if (camera.distanceToSqr(x, y, z) > MAX_RENDER_DIST_SQ) continue;
             float height = BUBBLE_WIDTH * BUBBLE_ASPECT;
@@ -216,6 +265,7 @@ public final class CraftingBubbles {
             pose.pushPose();
             pose.translate(x - camera.x, y - camera.y + bob, z - camera.z);
             pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+            scale *= bubble.size;
             pose.scale(scale, scale, scale);
             draw(minecraft, level, pose, buffers, bubble, height, (int) (alpha * 255f), station);
             pose.popPose();

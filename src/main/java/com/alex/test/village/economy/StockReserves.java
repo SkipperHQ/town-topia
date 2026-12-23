@@ -562,7 +562,7 @@ public final class StockReserves extends SavedData {
 
     private static boolean makersLoaded(VillageManager village) {
         for (VillagerModel model : village.getVillagers()) {
-            if (model.puppet() == null) return false;
+            if (model.puppet() == null && !village.isOnTrip(model.npcId)) return false;
         }
         return true;
     }

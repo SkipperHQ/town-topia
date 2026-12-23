@@ -767,6 +767,7 @@ public final class NavGraph {
         }
 
         version++;
+        tilesVersion++;   // off the tables R2: the tiles themselves changed
         cells.markChanged(touched, version);
         // Where the door hunt and the building re-check should look: the
         // cells this patch regrouped, and the cells of pieces whose Town Hall
@@ -2164,6 +2165,34 @@ public final class NavGraph {
      * ({@link #refreshShutIronDoors}). Replaced whole, so a route search on a worker thread may read it.
      */
     private volatile it.unimi.dsi.fastutil.longs.LongSet shutIronDoors = it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET;
+    /**
+     * Off the tables R2 (12-21, {@link WalkFeel#tables}): feet-cell keys ({@link NavNode#key}) of the tiles on a table top,
+     * a counter or a bench ({@link TableTops}). Worked out on the server thread by {@code TableTopMarks} after each change
+     * of the map and replaced whole, so a route search on a worker thread may read it.
+     */
+    private volatile it.unimi.dsi.fastutil.longs.LongSet tableTops = it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET;
+
+    /**
+     * Moves only when a patch changed the map's tiles ({@link #version} also moves for a failed or lapsed jump, which can
+     * be every few seconds in a busy village). A new map object starts again from its own count. Off the tables R2.
+     */
+    private volatile long tilesVersion;
+
+    public long tilesVersion() { return tilesVersion; }
+
+    /** The table-top tiles as last worked out (empty before the first time). */
+    public it.unimi.dsi.fastutil.longs.LongSet tableTops() { return tableTops; }
+
+    /** Server thread: hands the map its table-top tiles, worked out whole. */
+    void setTableTops(it.unimi.dsi.fastutil.longs.LongSet tops) { tableTops = tops; }
+
+    /** Cartographer round 10: the tiles that are road, replaced whole by {@link RoadTiles.Marks} on the server thread. */
+    private volatile RoadTiles roadTiles = RoadTiles.NONE;
+
+    public RoadTiles roadTiles() { return roadTiles; }
+
+    void setRoadTiles(RoadTiles roads) { roadTiles = roads; }
+
     /** The map's iron door tiles, found again whenever {@link #version} moved. Server thread only. */
     private long[] ironDoorKeys = new long[0];
     private long ironDoorsVersion = -1L;

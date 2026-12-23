@@ -565,8 +565,10 @@ public final class GuardPostRegistry extends SavedData {
     private VillageManager ownerVillage(ServerLevel level, ItemFrame frame) {
         VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());
         VillageTokenBinding binding = VillageTokenBinding.read(frame.getItem());
+        // A stamp names a realm: the realm town whose land holds the post (paused too, as by ID before realms).
         VillageManager owner = binding != null
-                ? registry.get(binding.townHallId()) : registry.findVillageAt(level, frame.blockPosition());
+                ? registry.villageForStamp(level, frame.blockPosition(), binding.townHallId())
+                : registry.findVillageAt(level, frame.blockPosition());
         if (owner == null && VillageManager.INSTANCE.getLevel() == level
                 && VillageManager.INSTANCE.contains(frame.blockPosition())) return VillageManager.INSTANCE;
         return owner;
@@ -576,7 +578,8 @@ public final class GuardPostRegistry extends SavedData {
         VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());
         VillageTokenBinding binding = VillageTokenBinding.read(frame.getItem());
         VillageManager village = binding != null
-                ? registry.get(binding.townHallId()) : registry.findVillageAt(level, frame.blockPosition());
+                ? registry.villageForStamp(level, frame.blockPosition(), binding.townHallId())
+                : registry.findVillageAt(level, frame.blockPosition());
         if (village == null && VillageManager.INSTANCE.getLevel() == level
                 && VillageManager.INSTANCE.contains(frame.blockPosition())) {
             village = VillageManager.INSTANCE;

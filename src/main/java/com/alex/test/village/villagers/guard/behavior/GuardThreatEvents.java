@@ -57,6 +57,8 @@ public final class GuardThreatEvents {
         if (!(event.getEntity() instanceof Monster monster)) return;
         // The Warlord picks its own targets (defenders first); these would sit on top of them.
         if (monster instanceof com.alex.test.village.raid.warlord.RaidWarlord) return;
+        // Nor does the Raiding Thief go looking for villagers: it fights who finds it out.
+        if (monster instanceof com.alex.test.village.raid.RaidThief) return;
         // Checked on the goal list itself, not by UUID: a monster reloaded from
         // its chunk is a fresh object with the same UUID and none of our goals.
         for (WrappedGoal goal : monster.targetSelector.getAvailableGoals()) {

@@ -133,6 +133,8 @@ final class VillageRegistryCodec {
             com.alex.test.village.building.ArcheryRangeBuilding.SAVED_TYPE,
             com.alex.test.village.building.WatchtowerBuilding.SAVED_TYPE,
             com.alex.test.village.building.MageTowerBuilding.SAVED_TYPE,
+            com.alex.test.village.building.DigSiteBuilding.SAVED_TYPE,
+            com.alex.test.village.building.MapRoomBuilding.SAVED_TYPE,
             com.alex.test.village.building.ArcheryRangeBuilding.ROOM_SAVED_TYPE);
 
     private VillageRegistryCodec() {}
@@ -346,6 +348,7 @@ final class VillageRegistryCodec {
         entry.putInt(TAG_MERCHANT_FOUNDING_LEFT, merchantState.foundingVisitsLeft());
         entry.putLong(TAG_MERCHANT_PENDING_AT, merchantState.pendingArrivalAt());
         entry.putLong(TAG_MERCHANT_PENDING_CANCEL, merchantState.pendingCancelAt());
+        if (!merchantState.wishes().isEmpty()) entry.putString("merchantWishes", String.join(",", merchantState.wishes()));
         CompoundTag farmState = village.farmState();
         if (farmState != null && !farmState.isEmpty()) entry.put(TAG_FARMS, farmState.copy());
         return entry;
@@ -474,7 +477,9 @@ final class VillageRegistryCodec {
                     entry.contains(TAG_MERCHANT_PENDING_AT)
                             ? entry.getLong(TAG_MERCHANT_PENDING_AT) : -1L,
                     entry.contains(TAG_MERCHANT_PENDING_CANCEL)
-                            ? entry.getLong(TAG_MERCHANT_PENDING_CANCEL) : -1L);
+                            ? entry.getLong(TAG_MERCHANT_PENDING_CANCEL) : -1L,
+                    entry.getString("merchantWishes").isEmpty() ? List.of()
+                            : List.of(entry.getString("merchantWishes").split(",")));
             ResourceLocation dimensionId = entry.contains(TAG_DIMENSION)
                     ? ResourceLocation.tryParse(entry.getString(TAG_DIMENSION))
                     : Level.OVERWORLD.location();

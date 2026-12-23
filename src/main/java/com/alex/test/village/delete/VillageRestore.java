@@ -1,5 +1,6 @@
 package com.alex.test.village.delete;
 
+import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillageManagerRegistry;
 import com.mojang.logging.LogUtils;
 import net.minecraft.ChatFormatting;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -164,6 +166,7 @@ final class VillageRestore {
             ticks = 0; // The people get their own wait.
             VillageManagerRegistry registry = VillageManagerRegistry.get(level.getServer());
             registry.restoreVillage(level, backup.getCompound("registry"));
+            joinRealmOwner(registry, registry.get(backup.getUUID("village")));
             for (FrameBack frame : framesBack) registry.onFrameTokenLeaving(frame.level(), frame.at()); // Every token is looked at again.
             return false;
         }
@@ -198,6 +201,24 @@ final class VillageRestore {
                 + ".", ChatFormatting.GREEN);
         source.sendSystemMessage(done);
         return true;
+    }
+
+    /**
+     * A realm has one owner. If the other towns of this one's realm were handed on or given up while it was gone,
+     * it follows them; with its old owner back in its claim the realm would have two, and then none counts.
+     */
+    private static void joinRealmOwner(VillageManagerRegistry registry, @Nullable VillageManager village) {
+        if (village == null) return;
+        VillageManager other = null;
+        for (VillageManager town : registry.realmTowns(village.realmId())) {
+            if (town != village) other = town;
+        }
+        if (other == null || Objects.equals(other.claim().ownerId(), village.claim().ownerId())) return;
+        if (other.claim().hasOwner()) village.setClaimOwner(other.claim().ownerId(), other.claim().ownerName());
+        else village.claim().clearOwner();
+        registry.setDirty();
+        LOGGER.info("[Village delete] The village put back now has its realm's owner: {}.",
+                village.claim().hasOwner() ? village.claim().ownerName() : "nobody");
     }
 
     private boolean put(Entry entry) {

@@ -50,13 +50,17 @@ public class DynamicVillagesClient {
         NeoForge.EVENT_BUS.register(BuildingLocateHighlight.class);
         NeoForge.EVENT_BUS.register(StorageChestButton.class);
         NeoForge.EVENT_BUS.register(StorageTokenHint.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.client.MerchantRugPrices.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.client.MerchantAuctionBoard.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.SellBoxNote.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.PlayerGoodsTooltip.class);
         NeoForge.EVENT_BUS.register(com.alex.test.ui.screen.BuilderPlanClient.class);
         NeoForge.EVENT_BUS.register(com.alex.test.ui.screen.BuildOrderClient.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.ConstructionSiteOutline.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.ClaimLandClient.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.client.KeptAnimals.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.JoinTips.class);
+        NeoForge.EVENT_BUS.register(com.alex.test.client.MayorBookClient.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.ClientVillageNames.class);
         NeoForge.EVENT_BUS.register(com.alex.test.client.CraftingBubbles.class);
         // Hands the villages the server sent on to whichever map mods are installed.
@@ -85,6 +89,14 @@ public class DynamicVillagesClient {
         com.alex.test.ui.screen.BuilderPlanClient.registerKeys(event);
         // Stuck catcher ghost: step back, step forward, hide the panel.
         com.alex.test.client.StuckGhostView.registerKeys(event);
+        // Open the Mayor's Book from anywhere in the inventory.
+        com.alex.test.client.MayorBookClient.registerKeys(event);
+    }
+
+    @SubscribeEvent
+    static void onRegisterItemDecorations(net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent event) {
+        // The small mark on the Mayor's Book when the village has a problem not seen yet.
+        com.alex.test.client.MayorBookClient.registerMark(event);
     }
 
     @SubscribeEvent
@@ -92,6 +104,7 @@ public class DynamicVillagesClient {
         event.register(DynamicVillages.VILLAGER_MENU.get(), VillagerScreen::new);
         event.register(DynamicVillages.MAYOR_STATS_MENU.get(), MayorStatsScreen::new);
         event.register(DynamicVillages.MERCHANT_MENU.get(), MerchantScreen::new);
+        event.register(DynamicVillages.PEDDLER_MENU.get(), com.alex.test.ui.screen.PeddlerScreen::new);
         event.register(
                 DynamicVillages.LUMBERJACK_SETTINGS_MENU.get(),
                 LumberjackSettingsScreen::new);
@@ -107,6 +120,11 @@ public class DynamicVillagesClient {
         event.register(DynamicVillages.STORAGE_ROOM_MENU.get(), StorageRoomScreen::new);
         event.register(DynamicVillages.HOUSE_ROOM_MENU.get(), com.alex.test.ui.screen.HouseRoomScreen::new);
         event.register(DynamicVillages.MINE_ROOM_MENU.get(), com.alex.test.ui.screen.MineRoomScreen::new);
+        event.register(DynamicVillages.DIG_SITE_ROOM_MENU.get(), com.alex.test.ui.screen.DigSiteRoomScreen::new);
+        event.register(DynamicVillages.TAVERN_ROOM_MENU.get(), com.alex.test.ui.screen.TavernRoomScreen::new);
+        if (com.alex.test.village.villagers.cartographer.CartographerSwitch.ON) {
+            event.register(DynamicVillages.VILLAGE_MAP_MENU.get(), com.alex.test.ui.screen.VillageMapScreen::new);
+        }
         event.register(DynamicVillages.BUTCHERY_ROOM_MENU.get(), com.alex.test.ui.screen.ButcheryRoomScreen::new);
         event.register(DynamicVillages.RANCH_ROOM_MENU.get(), com.alex.test.ui.screen.RanchRoomScreen::new);
         event.register(DynamicVillages.BUILDER_DESK_MENU.get(), com.alex.test.ui.screen.BuilderDeskScreen::new);

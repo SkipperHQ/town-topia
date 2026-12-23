@@ -84,6 +84,14 @@ public final class Config {
                             "first saw it. The village also needs six grown villagers.")
                     .defineInRange("firstRaidDays", 8, 0, 100);
 
+    private static final ModConfigSpec.IntValue MAX_REALM_TOWNS =
+            BUILDER
+                    .comment(
+                            "Most towns one realm may have, the first town included. A village's owner buys a Charter",
+                            "at its Mayor and founds a new town with it; the towns of a realm share emeralds, tokens",
+                            "and goods. 1 turns Charters off.")
+                    .defineInRange("maxRealmTowns", 3, 1, 16);
+
     private static final ModConfigSpec.IntValue VILLAGE_SIZE_MIN =
             BUILDER
                     .comment(
@@ -132,6 +140,13 @@ public final class Config {
             BUILDER
                     .comment("Show \"Leaving Oakvale\" above the hotbar when a player walks out of a village.")
                     .define("villageLeaving", true);
+
+    private static final ModConfigSpec.BooleanValue NIGHT_PEDDLER =
+            BUILDER
+                    .comment(
+                            "Some nights a hooded Night Peddler sits at the edge of a village selling odd goods.",
+                            "Dealing with him can bring the next raid sooner.")
+                    .define("nightPeddler", true);
 
     private static final ModConfigSpec.IntValue VILLAGE_WELCOME_REPEAT_SECONDS =
             BUILDER
@@ -246,6 +261,11 @@ public final class Config {
         return !SPEC.isLoaded() || PLACED_ORE_GIVES_NOTHING.getAsBoolean();
     }
 
+    /** The Night Peddler visits villages some nights (docs/features/visitors/2026-12-19-night-peddler.plan.md). */
+    public static boolean nightPeddler() {
+        return !SPEC.isLoaded() || NIGHT_PEDDLER.getAsBoolean();
+    }
+
     /** Whether players see a village's name when they walk in. */
     public static boolean villageWelcome() {
         return !SPEC.isLoaded() || VILLAGE_WELCOME.getAsBoolean();
@@ -284,6 +304,11 @@ public final class Config {
     /** Most raiders of one raid alive at once. */
     public static int maxRaidersAlive() {
         return SPEC.isLoaded() ? Math.clamp(MAX_RAIDERS_ALIVE.getAsInt(), 4, 60) : 20;
+    }
+
+    /** Most towns in one realm (realms, docs/features/economy/2026-12-19-linked-villages.plan.md); 1 = no Charters. */
+    public static int maxRealmTowns() {
+        return SPEC.isLoaded() ? Math.clamp(MAX_REALM_TOWNS.getAsInt(), 1, 16) : 3;
     }
 
     /** Village days before a village's first raid. */

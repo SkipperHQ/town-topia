@@ -958,6 +958,7 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
                     canBlendOut(), () -> baseClip(state));
         }).setAnimationSpeedHandler(npc -> {
             if (npc.workBlend.blendingOut() || npc.guardClips.shieldUp()) return 1.0;
+            if (npc.registeredAnimation() != null) return (double) npc.entityData.get(WORK_ANIMATION_SPEED);
             if (npc.workAnimation(npc.getAnimation()) != null) {
                 return npc.workClipSpeed();
             }
@@ -1667,6 +1668,11 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
     /** chop_controller's clip: the work clip for the state, or the guard's stance standing still. */
     @Nullable
     private RawAnimation workClip(software.bernie.geckolib.animation.AnimationState<NpcEntity> state) {
+        com.alex.test.api.VillagerAnimations.State added = registeredAnimation();
+        if (added != null) {
+            guardClips.shieldDown();
+            return added.animation();
+        }
         VillagerAnimationState trance = tranceState();
         if (trance != null) return ANIM_ENCHANTER.get(trance);
         RawAnimation clip = swingsSword()
@@ -4330,6 +4336,24 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
 
     public VillagerAnimationState getAnimation() {
         return VillagerAnimationState.byId(this.entityData.get(ANIM_STATE));
+    }
+
+    /**
+     * Server-side: an add-on's move ({@link com.alex.test.api.VillagerAnimations}) on the work track, a bout of its own
+     * like {@link #startWorkAnimation}. {@link #getAnimation} reads IDLE meanwhile; whatever is set next replaces it.
+     */
+    public void playRegisteredAnimation(com.alex.test.api.VillagerAnimations.State state, float speed) {
+        if (level().isClientSide || previewAnimation != null || isProfessionAnimationPreview()) return;
+        this.entityData.set(WORK_ANIMATION_SPEED, Math.clamp(speed, 0.25f, 3f));
+        this.entityData.set(WORK_ANIMATION_SEQUENCE, this.entityData.get(WORK_ANIMATION_SEQUENCE) + 1);
+        animationTimer = state.ticks();
+        this.entityData.set(ANIM_STATE, state.id());
+    }
+
+    /** The add-on move playing now, or null for any of TownTopia's own states. */
+    @Nullable
+    public com.alex.test.api.VillagerAnimations.State registeredAnimation() {
+        return com.alex.test.api.VillagerAnimations.byId(this.entityData.get(ANIM_STATE));
     }
 
     /**

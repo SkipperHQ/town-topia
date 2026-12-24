@@ -1854,7 +1854,7 @@
   "chat.dynamicvillages.raid.spoils": "The spoils of the Bad Omen raid are in the village storage: %s",
   "chat.dynamicvillages.raid.feast_tonight": "Tonight the tavern feasts on the spoils: cake for everyone!",
   "chat.dynamicvillages.raid.feast_tomorrow": "Tomorrow evening the tavern feasts on the spoils: cake for everyone!",
-  "chat.dynamicvillages.raid.war_chest_spoils": "The raiders left their war chest at the camp. Take the spoils!",
+  "chat.dynamicvillages.raid.war_chest_spoils": "The raiders left their war chest at the camp. Take the spoils before sunrise!",
   "chat.dynamicvillages.raid.war_chest_stolen": "The stolen goods are in the war chest at their camp.",
   "chat.dynamicvillages.raid.war_chest_left": "The raiders left their war chest behind, with stolen goods still in it",
   "chat.dynamicvillages.raid.loot_left_chest": "The stolen goods were left behind in a chest",

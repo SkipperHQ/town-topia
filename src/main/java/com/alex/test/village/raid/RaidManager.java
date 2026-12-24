@@ -188,6 +188,12 @@ public final class RaidManager {
     private final List<Record> record = new ArrayList<>();
     private final List<RaidCamp.Placed> campBlocks = new ArrayList<>();
     private long packUpDay = Long.MIN_VALUE;
+    /**
+     * The emeralds a win put in the war chest as spoils, and how many emeralds it held right after: the spoils go with
+     * the camp at sunrise, stolen goods stay ({@link #takeSpoils}). The items themselves are never marked.
+     */
+    private int warChestSpoils;
+    private int warChestEmeralds;
     /** The last factions to raid, most recent first. */
     private final List<RaidFaction> recentFactions = new ArrayList<>();
 
@@ -2475,13 +2481,17 @@ public final class RaidManager {
             if (inventory != null) {
                 for (ItemStack emeralds : RaidEmeralds.make(village, RaidMath.warChestEmeralds(budget, result))) {
                     ItemStack over = inventory.insert(emeralds, false);
+                    warChestSpoils += emeralds.getCount() - over.getCount();
                     // Full of stolen goods: on the ground beside it.
                     if (!over.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, chest.above(), over);
+                }
+                if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) {
+                    warChestEmeralds = container.countItem(Items.EMERALD);
                 }
             }
             RaidMessages.important(village, level, RaidMessages.MARK_WIN, ChatFormatting.GREEN,
                     Tr.c("chat.dynamicvillages.raid.war_chest_spoils",
-                            "The raiders left their war chest at the camp. Take the spoils!"), chest);
+                            "The raiders left their war chest at the camp. Take the spoils before sunrise!"), chest);
         } else if (stacksLost > 0) {
             RaidMessages.important(village, level, RaidMessages.MARK_WARNING, ChatFormatting.YELLOW,
                     Tr.c("chat.dynamicvillages.raid.war_chest_stolen",
@@ -2736,9 +2746,37 @@ public final class RaidManager {
      * village to empty: the village is told where.
      */
     private void takeDownCamp(ServerLevel level) {
+        takeSpoils(level);
         RaidCamp.takeDown(level, campBlocks, chest -> RaidMessages.important(village, level, RaidMessages.MARK_WARNING,
                 ChatFormatting.YELLOW, Tr.c("chat.dynamicvillages.raid.war_chest_left",
                         "The raiders left their war chest behind, with stolen goods still in it"), chest));
+    }
+
+    /**
+     * The spoils nobody took leave with the camp: up to that many emeralds come out of the war chest, the raid's own
+     * first. Emeralds players took from it count as spoils taken, so stolen emeralds are never removed. Kept for later
+     * while the chest's chunk is not loaded.
+     */
+    private void takeSpoils(ServerLevel level) {
+        if (warChestSpoils <= 0) return;
+        BlockPos chest = RaidCamp.warChest(campBlocks);
+        if (chest != null && !level.hasChunk(chest.getX() >> 4, chest.getZ() >> 4)) return;
+        if (chest != null && level.getBlockState(chest).is(net.minecraft.world.level.block.Blocks.CHEST)
+                && level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) {
+            int now = container.countItem(Items.EMERALD);
+            int left = Math.min(now, warChestSpoils - Math.max(0, warChestEmeralds - now));
+            ItemStack own = RaidEmeralds.make(village, 1).get(0);
+            for (int pass = 0; pass < 2 && left > 0; pass++) {
+                for (int slot = 0; slot < container.getContainerSize() && left > 0; slot++) {
+                    ItemStack stack = container.getItem(slot);
+                    if (!stack.is(Items.EMERALD) || pass == 0 && !ItemStack.isSameItemSameComponents(stack, own)) continue;
+                    left -= container.removeItem(slot, Math.min(left, stack.getCount())).getCount();
+                }
+            }
+            container.setChanged();
+        }
+        warChestSpoils = 0;
+        warChestEmeralds = 0;
     }
 
     /**
@@ -3921,6 +3959,10 @@ public final class RaidManager {
         CompoundTag marks = trace.save();
         if (!marks.isEmpty()) tag.put("trace", marks);
         tag.putLong("packUpDay", packUpDay);
+        if (warChestSpoils > 0) {
+            tag.putInt("warChestSpoils", warChestSpoils);
+            tag.putInt("warChestEmeralds", warChestEmeralds);
+        }
         if (camp != null) tag.putLong("camp", camp.asLong());
         ListTag records = new ListTag();
         for (Record past : record) {
@@ -4051,6 +4093,9 @@ public final class RaidManager {
         campBlocks.addAll(RaidCamp.load(tag, "campBlocks"));
         trace.load(tag.getCompound("trace"));
         packUpDay = tag.contains("packUpDay") ? tag.getLong("packUpDay") : Long.MIN_VALUE;
+        // Saved before the spoils were counted: 0, everything in the war chest stays.
+        warChestSpoils = tag.getInt("warChestSpoils");
+        warChestEmeralds = tag.getInt("warChestEmeralds");
         camp = tag.contains("camp") ? BlockPos.of(tag.getLong("camp")) : null;
         record.clear();
         ListTag records = tag.getList("record", Tag.TAG_COMPOUND);

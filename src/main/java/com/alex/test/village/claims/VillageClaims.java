@@ -12,8 +12,10 @@ import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Server-side questions and actions about village claims (plan docs/plans/2026-10-24-village-claims.md). */
@@ -140,7 +142,13 @@ public final class VillageClaims {
         /** Rights page (round 9): a switch saved; a switch of Owner or Hostile, which are fixed. */
         RIGHT_SET, RIGHT_FIXED,
         /** Protection page (round 10): a land guard switched. */
-        GUARD_SET;
+        GUARD_SET,
+        /** Realms: a first press of Hand over or Give up that moves other towns too; it names them and waits for a second. */
+        REALM_HAND_OVER_CONFIRM, REALM_GIVE_UP_CONFIRM;
+
+        public boolean realmConfirm() {
+            return this == REALM_HAND_OVER_CONFIRM || this == REALM_GIVE_UP_CONFIRM;
+        }
 
         public boolean success() {
             return ordinal() <= GAVE_UP.ordinal() || this == RIGHT_SET || this == GUARD_SET;
@@ -206,6 +214,54 @@ public final class VillageClaims {
             changed(owner, town, "handed the village to " + member.name() + " with its realm");
         }
         return PeopleReply.HANDED_OVER;
+    }
+
+    /** Realms: how long a Hand over or Give up waits for its second press (15 s). */
+    public static final int REALM_CONFIRM_TICKS = 300;
+
+    /** A realm's Hand over or Give up pressed once: where, which, to whom, the towns it would move, and until when. */
+    private record RealmConfirm(UUID village, PeopleAction action, @Nullable UUID heir, List<UUID> towns, int until) {}
+
+    /** By owner; in memory only, so a restart asks again. */
+    private static final Map<UUID, RealmConfirm> REALM_CONFIRMS = new HashMap<>();
+
+    /**
+     * Realms: whether this Hand over or Give up goes ahead now. With other towns of the realm going with it, the first
+     * press only names them and waits: the same press again (same town, same heir, the same towns) within
+     * {@link #REALM_CONFIRM_TICKS} goes ahead. Null to go ahead (always for a realm of one); else the names of the other
+     * towns that would go with it, and the press is remembered.
+     */
+    @Nullable
+    public static List<String> realmConfirm(ServerPlayer owner, VillageManager village, PeopleAction action,
+                                            @Nullable UUID heir) {
+        UUID oldOwner = village.claim().ownerId();
+        List<VillageManager> moving = new ArrayList<>();
+        // The towns handOver and giveUp move: this one, and every other of the realm this owner holds.
+        for (VillageManager town : realmTowns(owner.getServer(), village)) {
+            if (town == village || oldOwner != null && town.claim().isOwner(oldOwner)) moving.add(town);
+        }
+        UUID who = owner.getUUID();
+        if (moving.size() <= 1) {
+            REALM_CONFIRMS.remove(who);
+            return null;
+        }
+        int now = owner.getServer() == null ? 0 : owner.getServer().getTickCount();
+        REALM_CONFIRMS.values().removeIf(waiting -> now > waiting.until());
+        List<UUID> ids = new ArrayList<>();
+        for (VillageManager town : moving) ids.add(town.getVillageId());
+        RealmConfirm armed = REALM_CONFIRMS.remove(who);
+        if (armed != null && armed.village().equals(village.getVillageId()) && armed.action() == action
+                && Objects.equals(armed.heir(), heir) && armed.towns().equals(ids)) {
+            return null;
+        }
+        REALM_CONFIRMS.put(who, new RealmConfirm(village.getVillageId(), action, heir, List.copyOf(ids),
+                now + REALM_CONFIRM_TICKS));
+        List<String> names = new ArrayList<>();
+        for (VillageManager town : moving) {
+            if (town != village) names.add(com.alex.test.village.names.VillageNames.plain(town,
+                    com.alex.test.village.names.VillageNames.Form.TITLE));
+        }
+        return names;
     }
 
     /**

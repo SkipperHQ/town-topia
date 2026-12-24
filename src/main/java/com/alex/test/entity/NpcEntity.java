@@ -3077,6 +3077,7 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
         if (previewTree != null && reason.shouldDestroy()) previewTree.clear(level());
         // Killed, not unloaded: the block a preview put in front of him goes with him.
         if (previewStationPos != null && reason.shouldDestroy() && !level().isClientSide) removePreviewStation();
+        if (!level().isClientSide) com.alex.test.village.villagers.builder.behavior.BuilderActivity.forget(getUUID());
         super.remove(reason);
     }
 

@@ -1314,6 +1314,8 @@ public final class VillageManagerRegistry extends SavedData {
         manager.setMinerSideBranchDistance(pendingVillage.minerSideBranchDistance());
         manager.rules().load(pendingVillage.villageRules());
         manager.claim().load(pendingVillage.claim());
+        // A lock an older version left smaller than the border (made smaller, then bigger again) is healed here.
+        manager.lockFollowsBorder();
         manager.mineSettings().load(pendingVillage.mineSettings());
         manager.digSiteBook().load(pendingVillage.mineSettings().getCompound(
                 com.alex.test.village.villagers.relichunter.DigSiteBook.TAG_ROOT));

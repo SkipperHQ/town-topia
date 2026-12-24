@@ -66,11 +66,10 @@ public final class VillageClaim {
     }
 
     /**
-     * How many chunks each way round the Town Hall the lock reaches, fixed when the village first got an owner and
-     * only ever lowered after (a smaller border, a later owner); -1 = not fixed yet (older saves, a village never
-     * owned): the border, at most the standard size. Growing the border never widens the lock, so a neighbour's house
-     * in the new ring stays theirs. Kept when the owner gives the village up: else giving up and claiming again
-     * would widen it.
+     * How many chunks each way round the Town Hall the lock reaches: the border, at most the standard size. Set when
+     * the village gets an owner, on every resize (bigger or smaller) and at load (VillageManager.lockFollowsBorder);
+     * -1 = not set yet (a village never owned), which reads the same. Past the standard size a bigger border is
+     * worked, not locked.
      */
     private int lockRadius = -1;
 

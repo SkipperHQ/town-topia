@@ -857,7 +857,7 @@ public final class VisitorEntity extends AbstractTravelerEntity implements Merch
             if (k.name().equals(tag.getString(TAG_MERCHANT_KIND))) setMerchantKind(k);
         if (tag.contains(TAG_WARES, Tag.TAG_LIST)) {
             wares = new java.util.ArrayList<>(com.alex.test.village.visitors.MerchantShop.load(
-                    tag.getList(TAG_WARES, Tag.TAG_COMPOUND), registryAccess()));
+                    tag.getList(TAG_WARES, Tag.TAG_COMPOUND), registryAccess(), merchantKind()));
             waresChanged();
         }
         // Legacy ordinal 0 was NOMAD and 1 was MERCHANT. New visitors are always merchants.

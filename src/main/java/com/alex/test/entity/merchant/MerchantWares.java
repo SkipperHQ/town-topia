@@ -72,6 +72,15 @@ public final class MerchantWares {
     public record Deal(int lot, int price) {}
 
     /**
+     * A saved ware's lot and price, or {@code reprice} when the save has none ({@code saved} false: older saves) or
+     * values no ware can have.
+     */
+    public static Deal savedDeal(boolean saved, int lot, int price, java.util.function.Supplier<Deal> reprice) {
+        if (saved && lot >= 1 && lot <= 99 && price >= 1) return new Deal(lot, price);
+        return reprice.get();
+    }
+
+    /**
      * The fair price list (user 12-19, docs/features/visitors/2026-12-19-merchant-rug-prices.plan.md part A), set by hand
      * against vanilla villager trades (a farmer's 6 bread for 1, a librarian's lantern 1 and clock 5). Replaces the
      * market-table formula ({@link #price}), which sold nearly everything for 1 emerald. Enchanted books: {@link #bookPrice}.

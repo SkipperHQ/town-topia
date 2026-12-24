@@ -53,21 +53,34 @@ public final class MerchantShop {
         CompoundTag save(HolderLookup.Provider registries) {
             CompoundTag t = new CompoundTag();
             t.put("Item", lot.save(registries));
+            t.putInt(TAG_LOT, lot.getCount());
             t.putInt("Price", price);
             t.putInt("Left", left);
             if (rare) t.putBoolean("Rare", true);
             return t;
         }
 
-        static Ware load(CompoundTag t, HolderLookup.Provider registries) {
+        /**
+         * The lot and price he came with. A save from before they were kept ({@link #TAG_LOT} missing) is priced
+         * again by {@code kind}'s rule, the merchant's own: a Mini's lot of 8 stays 8 and a Large keeps his price.
+         */
+        static Ware load(CompoundTag t, HolderLookup.Provider registries, MerchantKind kind) {
             ItemStack lot = ItemStack.parseOptional(registries, t.getCompound("Item"));
             if (lot.isEmpty()) return null;
-            // lot and price from today's list, not the save: a merchant saved before the fair list (12-19) gets it too
-            MerchantWares.Deal deal = dealFor(null, lot);
+            MerchantWares.Deal deal = savedDeal(t, () -> dealFor(kind, lot));
             Ware w = new Ware(lot.copyWithCount(deal.lot()), deal.price(), Math.max(0, t.getInt("Left")));
             w.rare = t.getBoolean("Rare");
             return w;
         }
+    }
+
+    /** A ware's saved lot size; its price is "Price". Saves before it priced every ware again on load. */
+    static final String TAG_LOT = "Lot";
+
+    /** The saved lot and price, or {@code reprice} for a save without them (or with values no ware can have). */
+    static MerchantWares.Deal savedDeal(CompoundTag t, java.util.function.Supplier<MerchantWares.Deal> reprice) {
+        boolean saved = t.contains(TAG_LOT, Tag.TAG_INT) && t.contains("Price", Tag.TAG_INT);
+        return MerchantWares.savedDeal(saved, t.getInt(TAG_LOT), t.getInt("Price"), reprice);
     }
 
     /** His wares for the visit. */
@@ -261,10 +274,11 @@ public final class MerchantShop {
         return list;
     }
 
-    public static List<Ware> load(ListTag list, HolderLookup.Provider registries) {
+    /** His saved wares; {@code kind} is his, for a save from before each ware kept its lot and price. */
+    public static List<Ware> load(ListTag list, HolderLookup.Provider registries, MerchantKind kind) {
         List<Ware> out = new ArrayList<>();
         for (Tag t : list) {
-            Ware w = t instanceof CompoundTag c ? Ware.load(c, registries) : null;
+            Ware w = t instanceof CompoundTag c ? Ware.load(c, registries, kind) : null;
             if (w != null) out.add(w);
         }
         return out;

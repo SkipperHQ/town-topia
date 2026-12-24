@@ -269,18 +269,43 @@ public final class RaidLoot {
     /**
      * A looter got home: its stacks go into the war chest at {@code chest}
      * (or onto the ground there when the chest is gone or full). Returns the
-     * stacks carried off.
+     * stacks carried off. What lands on the ground never despawns: stolen
+     * goods stay in the world until somebody fetches them.
      */
-    public static int stash(ServerLevel level, Mob looter, BlockPos chest) {
+    public static int stash(ServerLevel level, Mob looter, @javax.annotation.Nullable BlockPos chest) {
         List<ItemStack> stacks = carried(looter, level);
         if (stacks.isEmpty()) return 0;
         StorageInventory inventory = chest != null ? StorageContainers.inventory(level, chest) : null;
         for (ItemStack stack : stacks) {
             ItemStack left = inventory != null ? inventory.insert(stack, false) : stack;
-            if (!left.isEmpty()) looter.spawnAtLocation(left, 0.5F);
+            if (left.isEmpty()) continue;
+            net.minecraft.world.entity.item.ItemEntity dropped = looter.spawnAtLocation(left, 0.5F);
+            if (dropped != null) dropped.setUnlimitedLifetime();
         }
         clear(looter);
         return stacks.size();
+    }
+
+    /**
+     * A plain chest for a looter's goods where it got away, when its raid has no war chest (a Bad Omen raid): at its
+     * feet or next to them, on a free spot with ground under it that {@code allowed} lets it use. Null when there is
+     * none: the goods then go on the ground ({@link #stash}).
+     */
+    @javax.annotation.Nullable
+    public static BlockPos leaveChest(ServerLevel level, Mob looter, java.util.function.Predicate<BlockPos> allowed) {
+        BlockPos feet = looter.blockPosition();
+        for (int dy = 0; dy <= 1; dy++) {
+            for (int i = 0; i < 9; i++) {
+                // Its own spot first (cell 4 of the 3 by 3), then the eight around it.
+                int cell = (i + 4) % 9;
+                BlockPos spot = feet.offset(cell / 3 - 1, dy, cell % 3 - 1);
+                if (!level.isLoaded(spot) || !level.getBlockState(spot).canBeReplaced()
+                        || !level.getFluidState(spot).isEmpty()
+                        || level.getBlockState(spot.below()).canBeReplaced() || !allowed.test(spot)) continue;
+                if (level.setBlock(spot, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3)) return spot;
+            }
+        }
+        return null;
     }
 
     /** Gold sparkles over a looter's head, so players can tell who to chase. */

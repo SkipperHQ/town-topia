@@ -623,7 +623,7 @@ public final class RaidManager {
             dirty();
         }
         if (stage == Stage.IDLE && !campBlocks.isEmpty() && day >= packUpDay) {
-            RaidCamp.takeDown(level, campBlocks);
+            takeDownCamp(level);
             if (campBlocks.isEmpty()) camp = null;
             dirty();
         }
@@ -928,7 +928,7 @@ public final class RaidManager {
     }
 
     private void beginWarning(ServerLevel level, long day, int forcedBudget, @Nullable RaidFaction forcedFaction) {
-        if (!campBlocks.isEmpty()) RaidCamp.takeDown(level, campBlocks);
+        if (!campBlocks.isEmpty()) takeDownCamp(level);
         RandomGenerator rng = ThreadLocalRandom.current();
         faction = forcedFaction != null ? forcedFaction : RaidFaction.pick(recentFactions, rng, this::factionAllowed);
         resetRaidState(level);
@@ -1817,7 +1817,7 @@ public final class RaidManager {
         long day = currentDay(level);
         long now = level.getGameTime();
         RandomGenerator rng = ThreadLocalRandom.current();
-        if (!campBlocks.isEmpty()) RaidCamp.takeDown(level, campBlocks);
+        if (!campBlocks.isEmpty()) takeDownCamp(level);
         faction = RaidFaction.CHALLENGE;
         resetRaidState(level);
         omenLevel = omen;
@@ -2463,6 +2463,7 @@ public final class RaidManager {
      * The camp stands until sunrise with its war chest: after a win it holds
      * the rest of the spoils (and anything looters carried home); after a
      * defeat, the stolen goods are still there for whoever goes to get them.
+     * A war chest with anything left in it stays when the camp packs up.
      */
     private void leaveWarChest(ServerLevel level, RaidResult result) {
         BlockPos chest = RaidCamp.warChest(campBlocks);
@@ -2480,11 +2481,11 @@ public final class RaidManager {
             }
             RaidMessages.important(village, level, RaidMessages.MARK_WIN, ChatFormatting.GREEN,
                     Tr.c("chat.dynamicvillages.raid.war_chest_spoils",
-                            "The raiders left their war chest at the camp. Take the spoils before sunrise!"), chest);
+                            "The raiders left their war chest at the camp. Take the spoils!"), chest);
         } else if (stacksLost > 0) {
             RaidMessages.important(village, level, RaidMessages.MARK_WARNING, ChatFormatting.YELLOW,
                     Tr.c("chat.dynamicvillages.raid.war_chest_stolen",
-                            "The stolen goods are in the war chest at their camp until sunrise."), chest);
+                            "The stolen goods are in the war chest at their camp."), chest);
         }
     }
 
@@ -2534,7 +2535,7 @@ public final class RaidManager {
             schedule.scheduleAfter(day, frequency(), tier, false, ThreadLocalRandom.current());
         }
         endRaid(day);
-        RaidCamp.takeDown(level, campBlocks);
+        takeDownCamp(level);
         if (campBlocks.isEmpty()) camp = null;
     }
 
@@ -2570,7 +2571,7 @@ public final class RaidManager {
             Entity entity = level.getEntity(id);
             if (entity == null || !entity.isAlive()) continue;
             if (entity instanceof PathfinderMob raider && RaidLoot.isCarrying(raider)) {
-                if (keepLoot) stacksLost += RaidLoot.stash(level, raider, warChest());
+                if (keepLoot) stacksLost += stash(level, raider);
                 else RaidLoot.giveBack(level, raider);
             }
             RaidSpawner.discardWithMount(entity);
@@ -2709,6 +2710,38 @@ public final class RaidManager {
     }
 
     /**
+     * A looter got away with its goods: into the war chest. With none (a Bad Omen raid) they go into a chest left where
+     * it got away, never in another village's protected land, or on the ground there; the village is told where, so
+     * they can be fetched. Returns the stacks carried off.
+     */
+    int stash(ServerLevel level, net.minecraft.world.entity.Mob looter) {
+        BlockPos chest = warChest();
+        if (chest != null || !RaidLoot.isCarrying(looter)) return RaidLoot.stash(level, looter, chest);
+        com.alex.test.village.VillageManagerRegistry registry = com.alex.test.village.VillageManagerRegistry.get(level.getServer());
+        BlockPos left = RaidLoot.leaveChest(level, looter, spot -> {
+            if (!registry.claimsEnabled()) return true;
+            VillageManager owner = com.alex.test.village.claims.ClaimLock.ownedLandAt(registry, level, spot);
+            return owner == null || owner == village;
+        });
+        BlockPos at = left != null ? left : looter.blockPosition();
+        int stacks = RaidLoot.stash(level, looter, left);
+        RaidMessages.important(village, level, RaidMessages.MARK_WARNING, ChatFormatting.YELLOW, left != null
+                ? Tr.c("chat.dynamicvillages.raid.loot_left_chest", "The stolen goods were left behind in a chest")
+                : Tr.c("chat.dynamicvillages.raid.loot_left_ground", "The stolen goods were left behind on the ground"), at);
+        return stacks;
+    }
+
+    /**
+     * Takes the camp down ({@link RaidCamp#takeDown}). A war chest with stolen goods still in it stays standing, for the
+     * village to empty: the village is told where.
+     */
+    private void takeDownCamp(ServerLevel level) {
+        RaidCamp.takeDown(level, campBlocks, chest -> RaidMessages.important(village, level, RaidMessages.MARK_WARNING,
+                ChatFormatting.YELLOW, Tr.c("chat.dynamicvillages.raid.war_chest_left",
+                        "The raiders left their war chest behind, with stolen goods still in it"), chest));
+    }
+
+    /**
      * A raider made it back to the camp (in the retreat, or a looter with its
      * arms full): it is gone, and what it carried is in the war chest.
      */
@@ -2718,7 +2751,7 @@ public final class RaidManager {
         if (!warlordDown) escaped++;
         if (RaidLoot.isCarrying(raider) && raider.level() instanceof ServerLevel level) {
             Component what = RaidLoot.describeText(RaidLoot.carried(raider, level));
-            stacksLost += RaidLoot.stash(level, raider, warChest());
+            stacksLost += stash(level, raider);
             RaidMessages.important(village, level, RaidMessages.MARK_WARNING, ChatFormatting.YELLOW,
                     omenRaid() ? Tr.c("chat.dynamicvillages.raid.looter_escaped_omen", "A looter got away with %s", what)
                             : Tr.c("chat.dynamicvillages.raid.looter_escaped", "A looter got away to the camp with %s", what), camp);

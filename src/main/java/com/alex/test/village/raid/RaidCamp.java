@@ -312,17 +312,21 @@ public final class RaidCamp {
      * Takes down every placed block that is still what the camp put there,
      * last first. Blocks in chunks that are not loaded stay in the list for
      * later; the rest are dropped from it. True when nothing is left.
+     *
+     * <p>A war chest that still holds something stays where it is: stolen goods are never lost with the camp. It is
+     * dropped from the list (no longer the camp's) and handed to {@code leftBehind}.
      */
-    public static boolean takeDown(ServerLevel level, List<Placed> placed) {
+    public static boolean takeDown(ServerLevel level, List<Placed> placed, java.util.function.Consumer<BlockPos> leftBehind) {
         for (int i = placed.size() - 1; i >= 0; i--) {
             Placed block = placed.get(i);
             if (!level.hasChunk(block.pos().getX() >> 4, block.pos().getZ() >> 4)) continue;
             if (level.getBlockState(block.pos()).is(block.block())) {
-                // What is left in the war chest leaves with the camp, rather than spilling on the ground.
-                if (level.getBlockEntity(block.pos()) instanceof net.minecraft.world.Container container) {
-                    container.clearContent();
+                if (level.getBlockEntity(block.pos()) instanceof net.minecraft.world.Container container
+                        && !container.isEmpty()) {
+                    leftBehind.accept(block.pos());
+                } else {
+                    level.setBlock(block.pos(), Blocks.AIR.defaultBlockState(), 3);
                 }
-                level.setBlock(block.pos(), Blocks.AIR.defaultBlockState(), 3);
             }
             placed.remove(i);
         }

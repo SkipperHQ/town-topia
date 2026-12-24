@@ -256,7 +256,7 @@ final class RaidThieves {
             // One still at a chest never got out of the storage room with it.
             if (keepLoot && thief.mood() != ThiefMood.STUFFING) {
                 double worth = RaidLoot.carriedValue(thief, level);
-                raid.noteStolen(RaidLoot.stash(level, thief, raid.warChest()), worth);
+                raid.noteStolen(raid.stash(level, thief), worth);
             } else RaidLoot.giveBack(level, thief);
             thief.discard();
         }
@@ -335,7 +335,7 @@ final class RaidThieves {
         if (!RaidLoot.isCarrying(thief)) return;
         Component what = RaidLoot.describeText(RaidLoot.carried(thief, level));
         double worth = RaidLoot.carriedValue(thief, level);
-        int stacks = RaidLoot.stash(level, thief, raid.warChest());
+        int stacks = raid.stash(level, thief);
         thief.setFullBag(false);
         raid.noteStolen(stacks, worth);
         RaidMessages.important(raid.village(), level, RaidMessages.MARK_WARNING, ChatFormatting.YELLOW,

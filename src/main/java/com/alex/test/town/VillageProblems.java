@@ -1,8 +1,17 @@
 package com.alex.test.town;
 
+import com.alex.test.entity.NpcEntity;
 import com.alex.test.village.VillageManager;
 import com.alex.test.village.VillagerModel;
 import com.alex.test.village.building.Building;
+import com.alex.test.village.building.StorageBuilding;
+import com.alex.test.village.tokens.VillageItemOwnership;
+import com.alex.test.village.villagers.core.Profession;
+import com.alex.test.village.villagers.settings.ProfessionSettings;
+import com.alex.test.village.villagers.tradesman.settings.TradesmanSettingsSchema;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,11 +23,12 @@ import java.util.UUID;
 
 /**
  * What is wrong in a village that its people can put right: villagers with no bed and none to take, buildings that
- * stopped counting. The Overview's "Needs attention" and the mark on the Mayor's Book both ask here, so they never
- * disagree. Nothing about hunger is in it (left out on purpose, 12-21).
+ * stopped counting, a Tradesman free to sell the food the village needs, storage with less than a meal for each
+ * villager. The Overview's "Needs attention" and the mark on the Mayor's Book both ask here, so they never disagree.
+ * Hungry villagers are not in it (left out on purpose, 12-21): the Overview lists them, the mark does not.
  *
- * <p>Each problem has a key ("bed:" + villager, "stop:" + building), which is how a player's book remembers the ones
- * already seen ({@link MayorBookData}).
+ * <p>Each problem has a key ("bed:" + villager, "stop:" + building, {@link #FOOD_KEEP}, {@link #FOOD_SHORT}), which is
+ * how a player's book remembers the ones already seen ({@link MayorBookData}).
  */
 public final class VillageProblems {
 
@@ -57,11 +67,62 @@ public final class VillageProblems {
         return out;
     }
 
+    /** Key: a Tradesman may sell food down to under 16 per villager. */
+    public static final String FOOD_KEEP = "food:keep";
+    /** Key: less than one meal (one food) per villager in storage. */
+    public static final String FOOD_SHORT = "food:short";
+
+    /**
+     * The lowest "Food to keep per villager" of the village's Tradesmen that work and sell spare food, when it is under
+     * {@link TradesmanSettingsSchema#SAFE_FOOD_PER_VILLAGER} (each villager carries up to 16); -1 when none is. Only
+     * Tradesmen in loaded land are asked: an away one's settings are not at hand.
+     */
+    public static int lowFoodKeep(VillageManager village) {
+        int lowest = -1;
+        for (VillagerModel model : village.getVillagers()) {
+            NpcEntity npc = model.puppet();
+            if (npc == null || !npc.isAlive() || npc.isRemoved() || npc.getProfession() != Profession.TRADESMAN) continue;
+            ProfessionSettings settings = ProfessionSettings.of(npc, TradesmanSettingsSchema.SCHEMA);
+            if (!settings.getBool(TradesmanSettingsSchema.WORK_ENABLED)
+                    || !settings.getBool(TradesmanSettingsSchema.SELL_FOOD_SURPLUS)) continue;
+            int keep = settings.getInt(TradesmanSettingsSchema.FOOD_KEEP_PER_VILLAGER);
+            if (keep < TradesmanSettingsSchema.SAFE_FOOD_PER_VILLAGER && (lowest < 0 || keep < lowest)) lowest = keep;
+        }
+        return lowest;
+    }
+
+    /**
+     * The food in the village's storage rooms when it is less than one meal (one food) for each villager; -1 when there
+     * is enough, or nobody can tell (no villagers, buildings still being put back, a storage chest in land that is not
+     * loaded now).
+     */
+    public static int foodShort(VillageManager village) {
+        int villagers = village.getVillagers().size();
+        ServerLevel level = village.getLevel();
+        if (villagers == 0 || level == null || village.isRestoringBuildings()) return -1;
+        int food = 0;
+        for (Building building : village.getBuildings()) {
+            if (!(building instanceof StorageBuilding storage) || !storage.isValid()) continue;
+            for (BlockPos pos : storage.getFunctionalBlocks()) if (!level.isLoaded(pos)) return -1;
+            for (var chest : StorageBuilding.inventories(level,
+                    storage.findChestsWithResource(level, StorageBuilding.ResourceType.FOOD))) {
+                for (int slot = 0; slot < chest.size(); slot++) {
+                    ItemStack stack = chest.peek(slot);
+                    if (VillageItemOwnership.isVillagerFood(stack) && storage.mayUse(level, stack)) food += stack.getCount();
+                }
+                if (food >= villagers) return -1;
+            }
+        }
+        return food >= villagers ? -1 : food;
+    }
+
     /** The keys of everything wrong right now. */
     public static Set<String> now(VillageManager village) {
         Set<String> out = new HashSet<>();
         for (VillagerModel model : homeless(village)) out.add("bed:" + model.npcId);
         for (Building building : stopped(village)) out.add("stop:" + building.getItemFrameId());
+        if (lowFoodKeep(village) >= 0) out.add(FOOD_KEEP);
+        if (foodShort(village) >= 0) out.add(FOOD_SHORT);
         return out;
     }
 

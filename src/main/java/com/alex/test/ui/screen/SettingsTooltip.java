@@ -28,13 +28,28 @@ public final class SettingsTooltip {
     public static void render(GuiGraphics graphics, Font font, String text, int mouseX, int mouseY) {
         if (text == null || text.isEmpty()) return;
         List<Component> lines = new java.util.ArrayList<>();
+        addLines(font, lines, text, 0);
+        render(graphics, font, lines, mouseX, mouseY);
+    }
+
+    /** {@code text}, then {@code warning} under it in {@code warningColour} (ARGB); either may be empty. */
+    public static void render(GuiGraphics graphics, Font font, String text, String warning, int warningColour,
+                              int mouseX, int mouseY) {
+        List<Component> lines = new java.util.ArrayList<>();
+        if (text != null && !text.isEmpty()) addLines(font, lines, text, 0);
+        if (warning != null && !warning.isEmpty()) addLines(font, lines, warning, warningColour & 0xFFFFFF);
+        render(graphics, font, lines, mouseX, mouseY);
+    }
+
+    /** {@code text} split at "\n" and wrapped; {@code rgb} 0 keeps the default white. */
+    private static void addLines(Font font, List<Component> lines, String text, int rgb) {
         for (String paragraph : text.split("\n")) {
             for (net.minecraft.network.chat.FormattedText part : font.getSplitter()
                     .splitLines(paragraph, MAX_WIDTH, net.minecraft.network.chat.Style.EMPTY)) {
-                lines.add(Component.literal(part.getString()));
+                var line = Component.literal(part.getString());
+                lines.add(rgb == 0 ? line : line.withColor(rgb));
             }
         }
-        render(graphics, font, lines, mouseX, mouseY);
     }
 
     @SuppressWarnings("deprecation")

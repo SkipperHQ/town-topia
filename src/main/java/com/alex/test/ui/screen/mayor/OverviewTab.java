@@ -380,6 +380,11 @@ final class OverviewTab extends MayorPart {
         String villagersLink = Tr.s("screen.dynamicvillages.mayor.overview.link.villagers", "Villagers");
         String buildingsLink = Tr.s("screen.dynamicvillages.mayor.overview.link.buildings", "Buildings");
         List<Problem> out = new ArrayList<>();
+        // The most urgent first: a bad day for the farms and the village goes hungry.
+        if (facts.foodStored() >= 0) {
+            out.add(new Problem(Tr.s("screen.dynamicvillages.mayor.overview.food_short",
+                    "Food is running out: %s in storage, under a meal each", facts.foodStored()), null, null, null));
+        }
         if (facts.homeless() > 0) {
             out.add(new Problem(facts.homeless() == 1
                     ? Tr.s("screen.dynamicvillages.mayor.overview.homeless_one", "1 villager has no bed")
@@ -392,6 +397,10 @@ final class OverviewTab extends MayorPart {
                     ? Tr.s("screen.dynamicvillages.mayor.overview.hungry_one", "1 villager is hungry")
                     : Tr.s("screen.dynamicvillages.mayor.overview.hungry", "%s villagers are hungry", facts.hungry()),
                     villagersLink, () -> screen.showInfo(InfoTab.Section.VILLAGERS), null));
+        }
+        if (facts.foodKeep() >= 0) {
+            out.add(new Problem(Tr.s("screen.dynamicvillages.mayor.overview.food_keep",
+                    "Tradesman keeps only %s food per villager (16 is safe)", facts.foodKeep()), null, null, null));
         }
         List<BuildingInstanceEntry> stopped = new ArrayList<>();
         for (BuildingInstanceEntry building : snapshot.buildingInstances()) {

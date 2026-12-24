@@ -1,0 +1,42 @@
+package com.alex.test.village.villagers.settings;
+
+import com.alex.test.village.villagers.tradesman.settings.TradesmanSettingsSchema;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RowWarningTest {
+
+    @Test
+    void warnsOnlyUnderItsLine() {
+        var row = SettingsSchema.Row.numericStepper("food", "Food", 16, 0, 64, 4).warnsBelow(16, "Careful");
+        assertTrue(row.warns(0));
+        assertTrue(row.warns(12));
+        assertFalse(row.warns(16));
+        assertFalse(row.warns(64));
+        assertEquals("Careful", row.warning());
+    }
+
+    @Test
+    void aRowWithNoLineNeverWarns() {
+        var row = SettingsSchema.Row.numericStepper("keep", "Keep", 32, 0, 128, 8);
+        assertFalse(row.warns(0));
+        assertEquals("", row.warning());
+    }
+
+    @Test
+    void copiesKeepTheWarning() {
+        var row = SettingsSchema.Row.numericStepper("food", "Food", 16, 0, 64, 4)
+                .warnsBelow(16, "Careful").describedAs("Text").shownInSeconds();
+        assertEquals(16, row.warnBelow());
+        assertEquals("Careful", row.warning());
+        assertEquals("Text", row.description());
+    }
+
+    @Test
+    void foodToKeepStillGoesToZeroAndStartsAtTheSafe16() {
+        assertEquals(0, TradesmanSettingsSchema.MIN_FOOD_PER_VILLAGER);
+        assertEquals(16, TradesmanSettingsSchema.DEFAULT_FOOD_PER_VILLAGER);
+        assertEquals(16, TradesmanSettingsSchema.SAFE_FOOD_PER_VILLAGER);
+    }
+}

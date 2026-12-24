@@ -31,20 +31,30 @@ public record MayorStatsSnapshot(
 ) {
     /**
      * The Overview tab's numbers: villagers with no bed, villagers hungry enough to lose wellbeing
-     * ({@code HungerSystem.LOW_HUNGER_WELLBEING_THRESHOLD}), and raids won and lost over the village's life.
+     * ({@code HungerSystem.LOW_HUNGER_WELLBEING_THRESHOLD}), and raids won and lost over the village's life. Food:
+     * the lowest "Food to keep per villager" of its selling Tradesmen when under 16 ({@link VillageProblems#lowFoodKeep},
+     * -1 when not), and the food in storage when it is under one meal per villager ({@link VillageProblems#foodShort},
+     * -1 when not).
      */
-    public record OverviewFacts(int homeless, int hungry, int raidsWon, int raidsLost) {
-        public static final OverviewFacts NONE = new OverviewFacts(0, 0, 0, 0);
+    public record OverviewFacts(int homeless, int hungry, int raidsWon, int raidsLost, int foodKeep, int foodStored) {
+        public static final OverviewFacts NONE = new OverviewFacts(0, 0, 0, 0, -1, -1);
+
+        public OverviewFacts(int homeless, int hungry, int raidsWon, int raidsLost) {
+            this(homeless, hungry, raidsWon, raidsLost, -1, -1);
+        }
 
         void write(RegistryFriendlyByteBuf buffer) {
             buffer.writeVarInt(homeless);
             buffer.writeVarInt(hungry);
             buffer.writeVarInt(raidsWon);
             buffer.writeVarInt(raidsLost);
+            buffer.writeInt(foodKeep);
+            buffer.writeInt(foodStored);
         }
 
         static OverviewFacts read(RegistryFriendlyByteBuf buffer) {
-            return new OverviewFacts(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt());
+            return new OverviewFacts(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+                    buffer.readInt(), buffer.readInt());
         }
     }
 

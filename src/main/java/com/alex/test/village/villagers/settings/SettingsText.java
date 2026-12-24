@@ -77,6 +77,12 @@ public final class SettingsText {
         return Tr.sOr(rowKey(schema, row) + ".desc", row.description());
     }
 
+    /** The warning a stepper shows while its value is under its line ({@link SettingsSchema.Row#warnsBelow}). */
+    public static String warning(SettingsSchema schema, SettingsSchema.Row row) {
+        if (row.warning().isEmpty()) return "";
+        return Tr.sOr(rowKey(schema, row) + ".warning", row.warning());
+    }
+
     /** A tier or choice name. {@code option} is also its stored id, so only the shown text changes. */
     public static String option(SettingsSchema schema, SettingsSchema.Row row, String option) {
         return Tr.sOr(optionKey(schema, row, option), option);

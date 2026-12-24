@@ -290,9 +290,15 @@ public final class RaidManager {
     @Nullable private BlockPos challengeCamp;
     /** Its raiders this session (not saved: they join again when their chunks load). */
     private final Set<UUID> challengeRaiders = new HashSet<>();
-    /** Wins against each kind of raid (a trophy for the first and every fifth), and trophies seen hung. */
+    /** Wins against each kind of raid (a trophy for the first and every fifth). */
     private final Map<RaidFaction, Integer> factionWins = new java.util.EnumMap<>(RaidFaction.class);
-    private final Set<RaidFaction> trophiesHung = java.util.EnumSet.noneOf(RaidFaction.class);
+    /**
+     * The kinds of trophy hanging in the Town Hall, with the fame each one added when it was hung (up to 2, less at
+     * the fame cap): taken back again when the last trophy of that kind leaves the Town Hall.
+     */
+    private final Map<RaidFaction, Integer> trophiesHung = new java.util.EnumMap<>(RaidFaction.class);
+    /** Fame one kind of trophy hanging in the Town Hall adds. */
+    static final int TROPHY_FAME = 2;
     /** Checks between looks at the Town Hall's walls for trophies (once a minute). */
     private static final int TROPHY_CHECK_EVERY = 60;
     /** A challenge raid's march order sits above vanilla's own walk through the village. */
@@ -3273,15 +3279,33 @@ public final class RaidManager {
         dirty();
     }
 
-    /** Each different trophy hung in the Town Hall adds fame, once. */
+    /**
+     * Each kind of trophy hanging in the Town Hall adds {@link #TROPHY_FAME} fame while it hangs, once a kind however
+     * many hang. When the last one of a kind is taken down (or the Town Hall is gone) the fame it added is taken back.
+     * Nothing changes while the Town Hall cannot be looked at (its land not loaded): an unloaded wall never takes fame.
+     */
     private void checkTrophyWall(ServerLevel level) {
-        for (RaidFaction kind : RaidTrophies.hungInTownHall(village, level)) {
-            if (!trophiesHung.add(kind)) continue;
-            fame = Math.min(RaidMath.MAX_FAME, fame + 2);
+        Set<RaidFaction> hung = RaidTrophies.hungInTownHall(village, level);
+        if (hung == null) return;
+        for (RaidFaction kind : hung) {
+            if (trophiesHung.containsKey(kind)) continue;
+            int before = fame;
+            fame = Math.min(RaidMath.MAX_FAME, fame + TROPHY_FAME);
+            trophiesHung.put(kind, fame - before);
             RaidMessages.important(village, level, RaidMessages.MARK_WIN, ChatFormatting.GOLD,
                     Tr.c("chat.dynamicvillages.raid.trophy_hung", "The %s hangs in the Town Hall. The village is prouder: +2 fame.",
                             RaidTrophies.itemFor(kind).getDescription()), null);
             dirty();
+        }
+        for (RaidFaction kind : List.copyOf(trophiesHung.keySet())) {
+            if (hung.contains(kind)) continue;
+            int taken = Math.min(trophiesHung.remove(kind), fame);
+            fame -= taken;
+            dirty();
+            if (taken <= 0) continue;
+            RaidMessages.important(village, level, RaidMessages.MARK_WARNING, ChatFormatting.GRAY,
+                    Tr.c("chat.dynamicvillages.raid.trophy_gone", "The %1$s no longer hangs in the Town Hall: -%2$s fame.",
+                            RaidTrophies.itemFor(kind).getDescription(), taken), null);
         }
     }
 
@@ -3856,8 +3880,13 @@ public final class RaidManager {
         for (Map.Entry<RaidFaction, Integer> entry : factionWins.entrySet()) wins.putInt(entry.getKey().name(), entry.getValue());
         tag.put("factionWins", wins);
         ListTag hung = new ListTag();
-        for (RaidFaction kind : trophiesHung) hung.add(StringTag.valueOf(kind.name()));
+        CompoundTag hungFame = new CompoundTag();
+        for (Map.Entry<RaidFaction, Integer> entry : trophiesHung.entrySet()) {
+            hung.add(StringTag.valueOf(entry.getKey().name()));
+            hungFame.putInt(entry.getKey().name(), entry.getValue());
+        }
         tag.put("trophiesHung", hung);
+        tag.put("trophyFame", hungFame);
         tag.putBoolean("challengeActive", challengeActive);
         tag.putInt("challengeVanillaId", challengeVanillaId);
         if (challengeTag != null) tag.putUUID("challengeTag", challengeTag);
@@ -3995,7 +4024,13 @@ public final class RaidManager {
         for (String key : wins.getAllKeys()) factionWins.put(RaidFaction.byName(key), wins.getInt(key));
         trophiesHung.clear();
         ListTag hung = tag.getList("trophiesHung", Tag.TAG_STRING);
-        for (int i = 0; i < hung.size(); i++) trophiesHung.add(RaidFaction.byName(hung.getString(i)));
+        CompoundTag hungFame = tag.getCompound("trophyFame");
+        // An older save has the kinds only: each counts as the full 2, checked against the wall at the next look.
+        for (int i = 0; i < hung.size(); i++) {
+            String name = hung.getString(i);
+            trophiesHung.put(RaidFaction.byName(name),
+                    hungFame.contains(name, Tag.TAG_INT) ? Math.max(0, hungFame.getInt(name)) : TROPHY_FAME);
+        }
         challengeActive = tag.getBoolean("challengeActive");
         challengeVanillaId = tag.contains("challengeVanillaId") ? tag.getInt("challengeVanillaId") : -1;
         challengeTag = tag.hasUUID("challengeTag") ? tag.getUUID("challengeTag") : null;

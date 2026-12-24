@@ -29,6 +29,7 @@ import com.alex.test.village.villagers.relichunter.DigSites;
 import com.alex.test.village.villagers.relichunter.DigWorld;
 import com.alex.test.village.villagers.relichunter.FindTable;
 import com.alex.test.village.villagers.relichunter.PickaxeSupply;
+import com.alex.test.village.villagers.relichunter.PlacedSoil;
 import com.alex.test.village.villagers.relichunter.PotSale;
 import com.alex.test.village.villagers.relichunter.RelicFinds;
 import com.alex.test.village.villagers.relichunter.RelicHunterBalance;
@@ -638,7 +639,8 @@ public final class RelicHunterActivity extends WorkActivity {
         int skill = level(ctx);
         int depth = RelicHunterBalance.depth(block.getY(), site.rimY());
         List<ItemStack> kept = cutting ? cutItems(ctx, state, settings) : List.of(DigWorld.blockItem(state, settings));
-        int rolls = DigWorld.isSuspicious(state) ? 2 : 1;
+        // Earth a player put into the pit is brushed away for nothing (PlacedSoil).
+        int rolls = PlacedSoil.givesNoFinds(ctx.level(), block) ? 0 : DigWorld.isSuspicious(state) ? 2 : 1;
         int finds = 0;
         DigWorld.removeBrushed(ctx.level(), ctx.mgr(), block);
         if (cutting) {

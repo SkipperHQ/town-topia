@@ -310,7 +310,8 @@ public final class RelicHunterAway implements AwayJob {
             for (ItemStack item : kept) {
                 if (!item.isEmpty()) stacks.add(VillageItemOwnership.produce(item, ctx.mgr));
             }
-            int rolls = DigWorld.isSuspicious(state) ? 2 : 1;
+            // Earth a player put into the pit gives no find (PlacedSoil), as live.
+            int rolls = grid.placedByPlayer(at) ? 0 : DigWorld.isSuspicious(state) ? 2 : 1;
             int found = 0;
             List<ItemStack> foundStacks = new ArrayList<>();
             List<Boolean> foundRare = new ArrayList<>();

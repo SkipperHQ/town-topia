@@ -8,6 +8,7 @@ import com.alex.test.village.building.DigSiteBuilding;
 import com.alex.test.village.villagers.relichunter.Columns;
 import com.alex.test.village.villagers.relichunter.DigSites;
 import com.alex.test.village.villagers.relichunter.DigWorld;
+import com.alex.test.village.villagers.relichunter.PlacedSoil;
 import com.alex.test.village.villagers.relichunter.RefillOrder;
 import com.alex.test.village.villagers.relichunter.SoilMix;
 import com.alex.test.village.villagers.relichunter.behavior.RelicHunterActivity;
@@ -86,6 +87,8 @@ final class DigSiteRefill {
                 new DigWorld(level).open(pos.getX(), pos.getY() - 1, pos.getZ()));
         int rung = level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.LadderBlock ? 1 : 0;
         level.setBlock(pos, grown, 3);
+        // The village's own earth: a stale mark of a player's block here is forgotten, so it gives finds.
+        PlacedSoil.noteRemoved(level, pos);
         ctx.mgr().noteBlockChanged(pos);
         DruidEffects.mineBlockGrown(level, pos, grown);
         return rung;

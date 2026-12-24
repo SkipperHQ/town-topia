@@ -2960,6 +2960,8 @@
   "screen.dynamicvillages.mayor.name.cancel": "Cancel",
   "screen.dynamicvillages.mayor.name.op_only": "Only an operator can rename\na village nobody owns.",
   "screen.dynamicvillages.mayor.name.owner_only": "Only %s, the owner,\nor an operator can rename the village.",
+  "towntopia.configuration.placedSoilGivesNoFinds": "Placed earth gives no finds",
+  "towntopia.configuration.placedSoilGivesNoFinds.tooltip": "On: earth or stone a player put into a Dig Site's pit is still brushed away,\nbut the Delver rolls no finds for it. The Druid's refill always gives finds.",
   "towntopia.configuration.villageWelcome": "Village welcome",
   "towntopia.configuration.villageWelcome.tooltip": "Shows players the village's name when they walk into a village (\"Welcome to Oakvale\").\nEach player can also turn it off for themselves.",
   "towntopia.configuration.villageLeaving": "Leaving line",

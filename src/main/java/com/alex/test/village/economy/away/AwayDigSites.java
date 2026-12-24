@@ -7,6 +7,7 @@ import com.alex.test.village.villagers.relichunter.DigGrid;
 import com.alex.test.village.villagers.relichunter.DigOrder;
 import com.alex.test.village.villagers.relichunter.DigSites;
 import com.alex.test.village.villagers.relichunter.DigWorld;
+import com.alex.test.village.villagers.relichunter.PlacedSoil;
 import com.alex.test.village.villagers.relichunter.RefillOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -109,6 +110,14 @@ public final class AwayDigSites implements DigGrid {
         BlockState changed = now.get(pos.asLong());
         if (changed != null) return changed;
         return level.isLoaded(pos) ? level.getBlockState(pos) : null;
+    }
+
+    /**
+     * Whether the block at {@code pos} is earth a player put into the pit ({@link PlacedSoil}): no find
+     * is rolled for it. A cell already dug or refilled in this catch-up is the village's own.
+     */
+    public boolean placedByPlayer(BlockPos pos) {
+        return !now.containsKey(pos.asLong()) && PlacedSoil.givesNoFinds(level, pos);
     }
 
     @Nullable
@@ -352,6 +361,8 @@ public final class AwayDigSites implements DigGrid {
                 }
                 com.alex.test.village.villagers.miner.PlacedOre.noteRemoved(level, pos);
             }
+            // Brushed away or grown back by a druid: no player's earth here any more, as live.
+            PlacedSoil.noteRemoved(level, pos);
             level.setBlock(pos, wanted, Block.UPDATE_ALL);
             mgr.noteBlockChanged(pos);
             written++;

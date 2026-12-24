@@ -224,6 +224,7 @@ public final class DigWorld implements DigGrid {
         }
         level.setBlock(block, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         com.alex.test.village.villagers.miner.PlacedOre.noteRemoved(level, block);
+        PlacedSoil.noteRemoved(level, block);
         village.markDugSoon(block);
         village.markDugSoon(above);
     }

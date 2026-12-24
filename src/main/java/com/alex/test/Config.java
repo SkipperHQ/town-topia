@@ -129,6 +129,16 @@ public final class Config {
                             "placed ore gives its usual yield again.")
                     .define("placedOreGivesNothing", true);
 
+    private static final ModConfigSpec.BooleanValue PLACED_SOIL_GIVES_NO_FINDS =
+            BUILDER
+                    .comment(
+                            "Earth or stone a player put into a Dig Site's pit gives a Delver no finds:",
+                            "it is still brushed or cut away (and gives its block as usual), but no emeralds,",
+                            "diamonds or discs are rolled for it. Without this, a pit filled with cheap dirt",
+                            "or sand was a find farm. The Druid's refill is the village's own and always",
+                            "gives finds. Turned off, placed earth rolls finds again.")
+                    .define("placedSoilGivesNoFinds", true);
+
     private static final ModConfigSpec.BooleanValue VILLAGE_WELCOME =
             BUILDER
                     .comment(
@@ -259,6 +269,11 @@ public final class Config {
     /** Whether ore a player placed gives a Miner nothing (PlacedOre). */
     public static boolean placedOreGivesNothing() {
         return !SPEC.isLoaded() || PLACED_ORE_GIVES_NOTHING.getAsBoolean();
+    }
+
+    /** Whether earth or stone a player put into a Dig Site gives a Relic Hunter no finds (PlacedSoil). */
+    public static boolean placedSoilGivesNoFinds() {
+        return !SPEC.isLoaded() || PLACED_SOIL_GIVES_NO_FINDS.getAsBoolean();
     }
 
     /** The Night Peddler visits villages some nights (docs/features/visitors/2026-12-19-night-peddler.plan.md). */

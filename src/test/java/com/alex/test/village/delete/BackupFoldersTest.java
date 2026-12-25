@@ -127,6 +127,18 @@ class BackupFoldersTest {
     }
 
     @Test
+    void aLeftoverFromAnEarlierPruneDoesNotBlockTheNext() throws IOException {
+        backup("2026-01-01_10-00-00_A_00000001");
+        backup("2026-01-02_10-00-00_B_00000002");
+        // A fresh leftover of the same name, not yet stale.
+        Path leftover = Files.createDirectories(root.resolve("2026-01-01_10-00-00_A_00000001" + BackupFolders.REMOVING));
+        Files.writeString(leftover.resolve("r.0.0.mca"), "region");
+        assertEquals(1, BackupFolders.prune(root, 1, "2026-01-02_10-00-00_B_00000002", System.currentTimeMillis())
+                .removed().size());
+        assertEquals(List.of("2026-01-02_10-00-00_B_00000002"), left());
+    }
+
+    @Test
     void aBackupNotFinishedTakesNoLateVillager() throws IOException {
         Path partial = Files.createDirectories(root.resolve("2026-01-01_10-00-00_A_00000001" + BackupFolders.PARTIAL));
         assertFalse(BackupFolders.addTo(partial, dir -> Files.createDirectories(dir.resolve("late"))));

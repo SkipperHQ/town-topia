@@ -106,6 +106,8 @@ final class BackupFolders {
                     continue;
                 }
                 Path aside = folder.resolveSibling(name + REMOVING);
+                // Left by an earlier prune that could not delete it all: cleared first, or the rename fails.
+                if (Files.exists(aside) && !deleteTree(aside, problems)) continue;
                 try {
                     synchronized (FOLDERS) {
                         Files.move(folder, aside);

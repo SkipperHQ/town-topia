@@ -6,6 +6,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -53,6 +55,15 @@ final class DiaryCleanup {
         if (name.endsWith(".tmp")) return true;
         if (name.endsWith(".book") && (livingBooks == null || livingBooks.contains(name))) return false;
         return Files.getLastModifiedTime(path).compareTo(cutoff) < 0;
+    }
+
+    /** The book names of everyone on these member lists. */
+    static Set<String> livingBooks(Collection<? extends Collection<UUID>> rosters) {
+        Set<String> books = new HashSet<>();
+        for (Collection<UUID> roster : rosters) {
+            for (UUID id : roster) books.add(bookName(id));
+        }
+        return books;
     }
 
     /** The book file name of a villager id, as {@link DiaryBook#fileOf} names it. */

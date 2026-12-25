@@ -391,16 +391,14 @@ public final class VillagerDiary {
         });
     }
 
-    /** The book names of every villager on a village's roster (paused villages too); null when they can't be read. */
+    /**
+     * The book names of every villager on a village's saved roster: running, paused and not yet loaded villages
+     * (at world start most are still waiting for their dimension). Null when they can't be read.
+     */
     @Nullable
     private static Set<String> livingBooks(MinecraftServer server) {
         try {
-            Set<String> out = new java.util.HashSet<>();
-            for (com.alex.test.village.VillageManager village
-                    : com.alex.test.village.VillageManagerRegistry.get(server).all()) {
-                for (UUID id : village.getVillagerIds()) out.add(DiaryCleanup.bookName(id));
-            }
-            return out;
+            return DiaryCleanup.livingBooks(com.alex.test.village.VillageManagerRegistry.get(server).rosters());
         } catch (RuntimeException e) {
             LOGGER.warn("[VillagerDiary] Could not read the villages, so no diary book is cleaned up this time: {}",
                     e.toString());

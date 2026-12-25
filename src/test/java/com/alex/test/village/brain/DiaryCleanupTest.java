@@ -58,6 +58,21 @@ class DiaryCleanupTest {
     }
 
     @Test
+    void villagersOfPausedAndNotYetLoadedVillagesKeepTheirBooks() throws IOException {
+        // At world start the running villages list is still empty: the saved lists must count.
+        UUID inPending = UUID.fromString("11111111-1111-2222-3333-444444444444");
+        UUID inPaused = UUID.fromString("22222222-1111-2222-3333-444444444444");
+        Path pendingBook = file(DiaryCleanup.bookName(inPending), 400);
+        Path pausedBook = file(DiaryCleanup.bookName(inPaused), 400);
+        Path goneBook = file("33333333.book", 400);
+        Set<String> living = DiaryCleanup.livingBooks(List.of(Set.of(), Set.of(inPaused), Set.of(inPending)));
+        assertEquals(1, clean(living));
+        assertTrue(Files.exists(pendingBook));
+        assertTrue(Files.exists(pausedBook));
+        assertFalse(Files.exists(goneBook));
+    }
+
+    @Test
     void withoutTheRostersNoBookGoes() throws IOException {
         Path book = file("dddddddd.book", 400);
         Path log = file("dddddddd.log", 400);

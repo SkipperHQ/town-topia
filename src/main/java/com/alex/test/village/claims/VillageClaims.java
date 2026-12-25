@@ -88,6 +88,23 @@ public final class VillageClaims {
     }
 
     /**
+     * Realms: the towns a Hand over or Give up of this village moves: this one first, then every other town of its
+     * realm held by the same owner. The Land tab lists the same towns (LandView), so the screen and the server agree on
+     * when the realm confirm is needed.
+     */
+    public static List<VillageManager> movingTowns(@Nullable MinecraftServer server, VillageManager village) {
+        UUID owner = village.claim().ownerId();
+        List<VillageManager> moving = new ArrayList<>();
+        for (VillageManager town : realmTowns(server, village)) {
+            if (town == village || owner != null && town.claim().isOwner(owner)) moving.add(town);
+        }
+        return moving;
+    }
+
+    /** The {@code name} of a Hand over or Give up packet when the screen's own "Sure? Click again" was clicked. */
+    public static final String SCREEN_CONFIRMED = "confirmed";
+
+    /**
      * Owner offline (plan docs/plans/2026-10-25-owner-offline-no-production.md): whether this owned village has its
      * owner or one of its Officers on the server, in any dimension (spectators too). While none is, it rests.
      */
@@ -205,11 +222,11 @@ public final class VillageClaims {
         VillageClaim.Member member = village.claim().members().get(id);
         if (member == null) return PeopleReply.NOT_LISTED;
         if (member.rank() == ClaimRank.HOSTILE) return PeopleReply.HOSTILE_HEIR;
-        UUID oldOwner = village.claim().ownerId();
+        List<VillageManager> moving = movingTowns(owner.getServer(), village);
         if (!village.claim().handOver(id)) return PeopleReply.NOT_LISTED;
         changed(owner, village, "handed the village to " + member.name());
-        for (VillageManager town : realmTowns(owner.getServer(), village)) {
-            if (town == village || oldOwner == null || !town.claim().isOwner(oldOwner)) continue;
+        for (VillageManager town : moving) {
+            if (town == village) continue;
             town.claim().handOverWithRealm(id, member.name());
             changed(owner, town, "handed the village to " + member.name() + " with its realm");
         }
@@ -226,34 +243,25 @@ public final class VillageClaims {
     private static final Map<UUID, RealmConfirm> REALM_CONFIRMS = new HashMap<>();
 
     /**
-     * Realms: whether this Hand over or Give up goes ahead now. With other towns of the realm going with it, the first
-     * press only names them and waits: the same press again (same town, same heir, the same towns) within
-     * {@link #REALM_CONFIRM_TICKS} goes ahead. Null to go ahead (always for a realm of one); else the names of the other
-     * towns that would go with it, and the press is remembered.
+     * Realms: whether this Hand over or Give up goes ahead now. Exactly one confirm comes first: the screen's own
+     * "Sure? Click again" when only this town moves ({@code screenConfirmed}), else this one. With other towns going
+     * with it, or a press the screen sent unconfirmed, the first press only names them and waits: the same press again
+     * (same town, same heir, the same towns) within {@link #REALM_CONFIRM_TICKS} goes ahead. Null to go ahead; else
+     * the names of the other towns that would go with it (none if only this one), and the press is remembered.
      */
     @Nullable
     public static List<String> realmConfirm(ServerPlayer owner, VillageManager village, PeopleAction action,
-                                            @Nullable UUID heir) {
-        UUID oldOwner = village.claim().ownerId();
-        List<VillageManager> moving = new ArrayList<>();
-        // The towns handOver and giveUp move: this one, and every other of the realm this owner holds.
-        for (VillageManager town : realmTowns(owner.getServer(), village)) {
-            if (town == village || oldOwner != null && town.claim().isOwner(oldOwner)) moving.add(town);
-        }
+                                            @Nullable UUID heir, boolean screenConfirmed) {
+        List<VillageManager> moving = movingTowns(owner.getServer(), village);
         UUID who = owner.getUUID();
-        if (moving.size() <= 1) {
-            REALM_CONFIRMS.remove(who);
-            return null;
-        }
         int now = owner.getServer() == null ? 0 : owner.getServer().getTickCount();
         REALM_CONFIRMS.values().removeIf(waiting -> now > waiting.until());
         List<UUID> ids = new ArrayList<>();
         for (VillageManager town : moving) ids.add(town.getVillageId());
         RealmConfirm armed = REALM_CONFIRMS.remove(who);
-        if (armed != null && armed.village().equals(village.getVillageId()) && armed.action() == action
-                && Objects.equals(armed.heir(), heir) && armed.towns().equals(ids)) {
-            return null;
-        }
+        boolean secondPress = armed != null && armed.village().equals(village.getVillageId()) && armed.action() == action
+                && Objects.equals(armed.heir(), heir) && armed.towns().equals(ids);
+        if (RealmConfirmRule.goesAhead(moving.size(), screenConfirmed, secondPress)) return null;
         REALM_CONFIRMS.put(who, new RealmConfirm(village.getVillageId(), action, heir, List.copyOf(ids),
                 now + REALM_CONFIRM_TICKS));
         List<String> names = new ArrayList<>();
@@ -269,9 +277,7 @@ public final class VillageClaims {
      * every other town this owner holds in the realm is given up with it.
      */
     public static PeopleReply giveUp(ServerPlayer owner, VillageManager village) {
-        UUID oldOwner = village.claim().ownerId();
-        for (VillageManager town : realmTowns(owner.getServer(), village)) {
-            if (town != village && (oldOwner == null || !town.claim().isOwner(oldOwner))) continue;
+        for (VillageManager town : movingTowns(owner.getServer(), village)) {
             town.claim().clearOwner();
             changed(owner, town, town == village ? "gave the village up" : "gave the village up with its realm");
         }

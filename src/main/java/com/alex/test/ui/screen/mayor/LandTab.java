@@ -706,7 +706,8 @@ final class LandTab extends MayorPart {
         } else if (replyPage == section && menu.peopleReply() >= 0) {
             VillageClaims.PeopleReply reply = VillageClaims.PeopleReply.byIndex(menu.peopleReply());
             LandView land = menu.land();
-            if (reply.realmConfirm() && (handOverUntil != 0 || giveUpUntil != 0) && land != null) {
+            if (reply.realmConfirm() && (handOverUntil != 0 || giveUpUntil != 0) && land != null
+                    && !land.realmTowns().isEmpty()) {
                 // Every town that goes with this one, before the second click (the chat line names them all too).
                 String towns = String.join(", ", land.realmTowns());
                 line = reply == VillageClaims.PeopleReply.REALM_HAND_OVER_CONFIRM
@@ -1281,7 +1282,7 @@ final class LandTab extends MayorPart {
             if (waiting || pickedName(land) == null || land.rankOf(picked) == ClaimRank.HOSTILE) return true;
             if (handOverUntil != 0) {
                 handOverUntil = 0;
-                send(VillageClaims.PeopleAction.HAND_OVER, picked, "", ClaimRank.VISITOR);
+                send(VillageClaims.PeopleAction.HAND_OVER, picked, VillageClaims.SCREEN_CONFIRMED, ClaimRank.VISITOR);
                 picked = null;
             } else if (!land.realmTowns().isEmpty()) {
                 // Realms: the server answers the first click with every town that goes too, then waits for the second.
@@ -1295,7 +1296,7 @@ final class LandTab extends MayorPart {
             if (waiting) return true;
             if (giveUpUntil != 0) {
                 giveUpUntil = 0;
-                send(VillageClaims.PeopleAction.GIVE_UP, null, "", ClaimRank.VISITOR);
+                send(VillageClaims.PeopleAction.GIVE_UP, null, VillageClaims.SCREEN_CONFIRMED, ClaimRank.VISITOR);
             } else if (!land.realmTowns().isEmpty()) {
                 send(VillageClaims.PeopleAction.GIVE_UP, null, "", ClaimRank.VISITOR);
             } else {

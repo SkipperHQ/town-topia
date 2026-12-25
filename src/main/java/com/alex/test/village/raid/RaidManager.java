@@ -190,10 +190,12 @@ public final class RaidManager {
     private long packUpDay = Long.MIN_VALUE;
     /**
      * The emeralds a win put in the war chest as spoils, and how many emeralds it held right after: the spoils go with
-     * the camp at sunrise, stolen goods stay ({@link #takeSpoils}). The items themselves are never marked.
+     * the camp at sunrise, stolen goods stay ({@link #takeSpoils}). The items themselves are never marked. Both count
+     * for the chest at {@link #spoilsChest} only, never for a later camp's.
      */
     private int warChestSpoils;
     private int warChestEmeralds;
+    @Nullable private BlockPos spoilsChest;
     /** The last factions to raid, most recent first. */
     private final List<RaidFaction> recentFactions = new ArrayList<>();
 
@@ -2479,6 +2481,11 @@ public final class RaidManager {
             com.alex.test.village.building.StorageInventory inventory =
                     com.alex.test.village.building.StorageContainers.inventory(level, chest);
             if (inventory != null) {
+                // A count still waiting for an older camp's chest is dropped: its emeralds just stay there.
+                if (!chest.equals(spoilsChest)) {
+                    warChestSpoils = 0;
+                    spoilsChest = chest;
+                }
                 for (ItemStack emeralds : RaidEmeralds.make(village, RaidMath.warChestEmeralds(budget, result))) {
                     ItemStack over = inventory.insert(emeralds, false);
                     warChestSpoils += emeralds.getCount() - over.getCount();
@@ -2754,14 +2761,17 @@ public final class RaidManager {
 
     /**
      * The spoils nobody took leave with the camp: up to that many emeralds come out of the war chest, the raid's own
-     * first. Emeralds players took from it count as spoils taken, so stolen emeralds are never removed. Kept for later
-     * while the chest's chunk is not loaded.
+     * first. Emeralds players took from it count as spoils taken, so stolen emeralds are never removed. Only the chest
+     * the spoils went into counts: kept for later while it is still the camp's and its chunk is not loaded, and
+     * forgotten once it is no longer the camp's.
      */
     private void takeSpoils(ServerLevel level) {
-        if (warChestSpoils <= 0) return;
-        BlockPos chest = RaidCamp.warChest(campBlocks);
-        if (chest != null && !level.hasChunk(chest.getX() >> 4, chest.getZ() >> 4)) return;
-        if (chest != null && level.getBlockState(chest).is(net.minecraft.world.level.block.Blocks.CHEST)
+        BlockPos chest = spoilsChest;
+        if (chest == null) return;
+        boolean counted = warChestSpoils > 0
+                && campBlocks.contains(new RaidCamp.Placed(chest, net.minecraft.world.level.block.Blocks.CHEST));
+        if (counted && !level.hasChunk(chest.getX() >> 4, chest.getZ() >> 4)) return;
+        if (counted && level.getBlockState(chest).is(net.minecraft.world.level.block.Blocks.CHEST)
                 && level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) {
             int now = container.countItem(Items.EMERALD);
             int left = Math.min(now, warChestSpoils - Math.max(0, warChestEmeralds - now));
@@ -2777,6 +2787,7 @@ public final class RaidManager {
         }
         warChestSpoils = 0;
         warChestEmeralds = 0;
+        spoilsChest = null;
     }
 
     /**
@@ -3959,9 +3970,10 @@ public final class RaidManager {
         CompoundTag marks = trace.save();
         if (!marks.isEmpty()) tag.put("trace", marks);
         tag.putLong("packUpDay", packUpDay);
-        if (warChestSpoils > 0) {
+        if (warChestSpoils > 0 && spoilsChest != null) {
             tag.putInt("warChestSpoils", warChestSpoils);
             tag.putInt("warChestEmeralds", warChestEmeralds);
+            tag.putLong("spoilsChest", spoilsChest.asLong());
         }
         if (camp != null) tag.putLong("camp", camp.asLong());
         ListTag records = new ListTag();
@@ -4093,9 +4105,10 @@ public final class RaidManager {
         campBlocks.addAll(RaidCamp.load(tag, "campBlocks"));
         trace.load(tag.getCompound("trace"));
         packUpDay = tag.contains("packUpDay") ? tag.getLong("packUpDay") : Long.MIN_VALUE;
-        // Saved before the spoils were counted: 0, everything in the war chest stays.
-        warChestSpoils = tag.getInt("warChestSpoils");
-        warChestEmeralds = tag.getInt("warChestEmeralds");
+        // Saved with no chest for the count (or before spoils were counted): nothing is taken, the war chest keeps it all.
+        spoilsChest = tag.contains("spoilsChest", Tag.TAG_LONG) ? BlockPos.of(tag.getLong("spoilsChest")) : null;
+        warChestSpoils = spoilsChest != null ? tag.getInt("warChestSpoils") : 0;
+        warChestEmeralds = spoilsChest != null ? tag.getInt("warChestEmeralds") : 0;
         camp = tag.contains("camp") ? BlockPos.of(tag.getLong("camp")) : null;
         record.clear();
         ListTag records = tag.getList("record", Tag.TAG_COMPOUND);

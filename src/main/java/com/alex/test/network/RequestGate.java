@@ -22,9 +22,12 @@ public final class RequestGate<K, R> {
     /** A request whose answer never came back is let go after this many ticks, so an asker is never stuck. */
     private final int giveUpAfter;
     private final Map<K, State<R>> askers = new HashMap<>();
+    /** Numbers every started request, so a late answer can't end a newer one's turn. */
+    private long turns;
 
     private static final class State<R> {
         boolean busy;
+        long turn;
         long started = Long.MIN_VALUE / 2;
         @Nullable R waiting;
     }
@@ -43,10 +46,16 @@ public final class RequestGate<K, R> {
         return null;
     }
 
-    /** The asker's answer is out. */
-    public void done(K asker) {
+    /** The number of the asker's latest started request (0 for none), to hand back to {@link #done}. */
+    public long turn(K asker) {
         State<R> state = askers.get(asker);
-        if (state == null) return;
+        return state == null ? 0 : state.turn;
+    }
+
+    /** The answer to request {@code turn} is out. One for an older request (given up on) changes nothing. */
+    public void done(K asker, long turn) {
+        State<R> state = askers.get(asker);
+        if (state == null || state.turn != turn) return;
         state.busy = false;
     }
 
@@ -86,6 +95,7 @@ public final class RequestGate<K, R> {
 
     private R start(State<R> state, R request, long now) {
         state.busy = true;
+        state.turn = ++turns;
         state.started = now;
         state.waiting = null;
         return request;

@@ -91,9 +91,10 @@ public final class VillagerDiaryPayloads {
 
     /** Starts the read; the player's turn ends when the answer is out, or at once when there is nothing to read. */
     private static void answer(Request request, ServerPlayer player) {
+        long turn = ASKS.turn(player.getUUID());
         Entity entity = asking(request, player) ? player.level().getEntity(request.villagerId()) : null;
         if (!(entity instanceof NpcEntity npc) || npc.getNpcId() == null || !(player.level() instanceof ServerLevel level)) {
-            ASKS.done(player.getUUID());
+            ASKS.done(player.getUUID(), turn);
             return;
         }
         DiaryBook.settle(npc);
@@ -102,7 +103,7 @@ public final class VillagerDiaryPayloads {
         long day = request.day() < 0 || request.day() > today ? -1 : request.day();
         MinecraftServer server = level.getServer();
         DiaryBook.readDay(npc.getNpcId(), day, today, page -> server.execute(() -> {
-            ASKS.done(player.getUUID());
+            ASKS.done(player.getUUID(), turn);
             if (player.hasDisconnected() || !(player.containerMenu instanceof VillagerMenu open)
                     || open.getVillagerId() != request.villagerId()) return;
             PacketDistributor.sendToPlayer(player, new Page(request.villagerId(), page.day(), page.today(),

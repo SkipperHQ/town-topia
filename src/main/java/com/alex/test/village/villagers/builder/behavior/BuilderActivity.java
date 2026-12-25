@@ -55,7 +55,7 @@ public final class BuilderActivity extends WorkActivity {
     private int inspectTimer;
     private final BuildSiteWork building = new BuildSiteWork();
 
-    /** A villager taken out of the world (killed, discarded or unloaded): the build work forgets it. */
+    /** A villager killed or discarded (not unloaded): the build work forgets it. */
     public static void forget(UUID villager) {
         BuildSiteWork.forget(villager);
     }

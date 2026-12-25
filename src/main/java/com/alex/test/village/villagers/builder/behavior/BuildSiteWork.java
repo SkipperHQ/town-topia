@@ -1159,9 +1159,9 @@ final class BuildSiteWork {
 
     /**
      * A spot in hand reach for a cell nothing in throwing range sees: one that sees it when there is one (round the far
-     * side of a wall, inside a room with a way in), else any in reach. That last is the last resort, so a build always
-     * finishes: a cell no spot sees at all (a block walled in on every side, a room with no way in) still goes in, from
-     * hand reach as it always did, never thrown through a wall from across the site.
+     * side of a wall, inside a room with a way in), else any in reach. That last is the last resort: a cell no spot sees at all (a
+     * block walled in on every side, a room with no way in) is done from hand reach as it was without long reach, if he
+     * gets there, never thrown through a wall from across the site.
      */
     @Nullable
     private static BlockPos handSpot(Activity.Context ctx, BuildProjects.Project project, Blueprint blueprint,

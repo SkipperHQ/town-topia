@@ -26,10 +26,38 @@ final class BackupFolders {
     /** A chunk too big for its region file (over 1 MB) is kept beside it in one of these. */
     private static final Pattern EXTERNAL_CHUNK = Pattern.compile("c\\.(-?\\d{1,8})\\.(-?\\d{1,8})\\.mcc");
 
+    /** The end a backup's folder gets while {@link #prune} removes it, so nothing is added to it meanwhile. */
+    static final String REMOVING = ".removing" + PARTIAL;
+
+    /**
+     * Held while a file is added to a backup ({@link #addTo}) and while {@link #prune} moves a backup aside: a file
+     * goes into a backup that stays, or isn't written at all.
+     */
+    private static final Object FOLDERS = new Object();
+    /** One prune at a time. */
+    private static final Object PRUNING = new Object();
+
     /** What {@link #prune} removed, and what it could not. */
     record Pruned(List<String> removed, List<String> problems) {}
 
+    /** Writes one file into a backup. */
+    interface Write {
+        void to(Path backup) throws IOException;
+    }
+
     private BackupFolders() {}
+
+    /**
+     * Runs {@code write} on the backup folder {@code backup} unless that backup is gone (removed by {@link #prune}, or
+     * never finished). False when it is gone: nothing is written then, and no folder is made.
+     */
+    static boolean addTo(Path backup, Write write) throws IOException {
+        synchronized (FOLDERS) {
+            if (!Files.isRegularFile(backup.resolve("village.nbt"))) return false;
+            write.to(backup);
+            return true;
+        }
+    }
 
     /** Every finished backup folder straight inside {@code root}, newest first (the name starts with the date). */
     static List<Path> backups(Path root) throws IOException {
@@ -46,9 +74,17 @@ final class BackupFolders {
      * Keeps the newest {@code keep} backup folders in {@code root}, in the order the list shows them (by name, which
      * starts with the date), and removes the others. {@code justWritten} always stays and counts as one of them. 0
      * keeps them all. Partial folders an hour old (a delete that never finished) go too, but are not counted.
-     * Folders that hold no backup are never touched.
+     * Folders that hold no backup are never touched. Each backup is first renamed to end in {@link #REMOVING}, then
+     * removed: a villager added late ({@link #addTo}) goes in before the rename or not at all, never into a folder
+     * half removed. A rename that fails leaves the backup as it is.
      */
     static Pruned prune(Path root, int keep, String justWritten, long now) {
+        synchronized (PRUNING) {
+            return pruneNow(root, keep, justWritten, now);
+        }
+    }
+
+    private static Pruned pruneNow(Path root, int keep, String justWritten, long now) {
         List<String> removed = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         if (!Files.isDirectory(root)) return new Pruned(removed, problems);
@@ -69,7 +105,18 @@ final class BackupFolders {
                     kept++;
                     continue;
                 }
-                if (deleteTree(folder, problems)) removed.add(name);
+                Path aside = folder.resolveSibling(name + REMOVING);
+                try {
+                    synchronized (FOLDERS) {
+                        Files.move(folder, aside);
+                    }
+                } catch (IOException e) {
+                    problems.add("could not remove " + name + ": " + e);
+                    continue;
+                }
+                // Left over if this fails: a stale partial folder, removed by a later prune.
+                deleteTree(aside, problems);
+                removed.add(name);
             }
         } catch (IOException e) {
             problems.add("could not list " + root.getFileName() + ": " + e);

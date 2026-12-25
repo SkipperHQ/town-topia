@@ -101,6 +101,39 @@ class BackupFoldersTest {
     }
 
     @Test
+    void aLateVillagerGoesIntoAKeptBackup() throws IOException {
+        Path kept = backup("2026-01-02_10-00-00_B_00000002");
+        assertTrue(BackupFolders.addTo(kept, dir -> {
+            Files.createDirectories(dir.resolve("late"));
+            Files.writeString(dir.resolve("late").resolve("a.nbt"), "villager");
+        }));
+        assertTrue(Files.isRegularFile(kept.resolve("late").resolve("a.nbt")));
+    }
+
+    @Test
+    void aLateVillagerIsNotWrittenIntoAPrunedBackup() throws IOException {
+        Path old = backup("2026-01-01_10-00-00_A_00000001");
+        backup("2026-01-02_10-00-00_B_00000002");
+        assertEquals(1, BackupFolders.prune(root, 1, "2026-01-02_10-00-00_B_00000002", System.currentTimeMillis())
+                .removed().size());
+        boolean[] ran = {false};
+        assertFalse(BackupFolders.addTo(old, dir -> {
+            ran[0] = true;
+            Files.createDirectories(dir.resolve("late"));
+        }));
+        assertFalse(ran[0]);
+        // No folder made for it, and nothing left of the removed one.
+        assertEquals(List.of("2026-01-02_10-00-00_B_00000002"), left());
+    }
+
+    @Test
+    void aBackupNotFinishedTakesNoLateVillager() throws IOException {
+        Path partial = Files.createDirectories(root.resolve("2026-01-01_10-00-00_A_00000001" + BackupFolders.PARTIAL));
+        assertFalse(BackupFolders.addTo(partial, dir -> Files.createDirectories(dir.resolve("late"))));
+        assertFalse(Files.exists(partial.resolve("late")));
+    }
+
+    @Test
     void bigChunksOfTheLandsRegionsAreFound() {
         int[] regions = {-1, 0, 0, 1}; // Region x -1..0, z 0..1.
         assertTrue(BackupFolders.isExternalChunkIn("c.-1.5.mcc", regions));

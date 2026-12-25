@@ -390,12 +390,15 @@ final class VillageBackup {
         try {
             CompoundTag tag = saved(entity);
             if (tag == null) return;
-            Path late = dir.resolve("late");
-            Files.createDirectories(late);
-            // Written beside it and then moved in, so a crash mid-write never leaves a half file there.
-            Path temp = late.resolve(entity.getUUID() + ".nbt.tmp");
-            NbtIo.writeCompressed(tag, temp);
-            Files.move(temp, late.resolve(entity.getUUID() + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
+            // Not while an old backup is being pruned (BackupFolders.prune): into a backup that stays, or not at all.
+            BackupFolders.addTo(dir, backup -> {
+                Path late = backup.resolve("late");
+                Files.createDirectories(late);
+                // Written beside it and then moved in, so a crash mid-write never leaves a half file there.
+                Path temp = late.resolve(entity.getUUID() + ".nbt.tmp");
+                NbtIo.writeCompressed(tag, temp);
+                Files.move(temp, late.resolve(entity.getUUID() + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
+            });
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Village delete] Could not add {} to the backup {}: {}", entity.getName().getString(), folder,
                     e.toString());

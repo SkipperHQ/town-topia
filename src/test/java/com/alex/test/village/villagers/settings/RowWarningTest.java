@@ -34,6 +34,16 @@ class RowWarningTest {
     }
 
     @Test
+    void theOldFullConstructorStillWorksWithNoWarning() {
+        var row = new SettingsSchema.Row(SettingsSchema.RowKind.NUMERIC_STEPPER, "keep", "Keep", false, 32, 0, 128, 8,
+                java.util.List.of(), java.util.List.of(), "Text", true, true);
+        assertTrue(row.ticksAsSeconds());
+        assertTrue(row.keepsOne());
+        assertFalse(row.warns(0));
+        assertEquals("", row.warning());
+    }
+
+    @Test
     void foodToKeepStillGoesToZeroAndStartsAtTheSafe16() {
         assertEquals(0, TradesmanSettingsSchema.MIN_FOOD_PER_VILLAGER);
         assertEquals(16, TradesmanSettingsSchema.DEFAULT_FOOD_PER_VILLAGER);

@@ -3038,6 +3038,7 @@
   "screen.dynamicvillages.mayor.overview.hungry": "%s villagers are hungry",
   "screen.dynamicvillages.mayor.overview.food_short": "Food is running out: %s in storage, under a meal each",
   "screen.dynamicvillages.mayor.overview.food_keep": "Tradesman keeps only %s food per villager (16 is safe)",
+  "screen.dynamicvillages.mayor.overview.no_storage": "No storage room yet: villagers can't keep food or goods",
   "screen.dynamicvillages.mayor.overview.no_room": "no room found",
   "screen.dynamicvillages.mayor.overview.unreachable": "villagers can't reach it",
   "screen.dynamicvillages.mayor.overview.stopped_one": "%1$s stopped counting: %2$s",

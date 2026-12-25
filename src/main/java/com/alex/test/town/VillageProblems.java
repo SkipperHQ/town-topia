@@ -24,11 +24,12 @@ import java.util.UUID;
 /**
  * What is wrong in a village that its people can put right: villagers with no bed and none to take, buildings that
  * stopped counting, a Tradesman free to sell the food the village needs, storage with less than a meal for each
- * villager. The Overview's "Needs attention" and the mark on the Mayor's Book both ask here, so they never disagree.
- * Hungry villagers are not in it (left out on purpose, 12-21): the Overview lists them, the mark does not.
+ * villager, no storage room yet. The Overview's "Needs attention" and the mark on the Mayor's Book both ask here, so
+ * they never disagree. Hungry villagers are not in it (left out on purpose, 12-21): the Overview lists them, the mark
+ * does not.
  *
- * <p>Each problem has a key ("bed:" + villager, "stop:" + building, {@link #FOOD_KEEP}, {@link #FOOD_SHORT}), which is
- * how a player's book remembers the ones already seen ({@link MayorBookData}).
+ * <p>Each problem has a key ("bed:" + villager, "stop:" + building, {@link #FOOD_KEEP}, {@link #FOOD_SHORT},
+ * {@link #NO_STORAGE}), which is how a player's book remembers the ones already seen ({@link MayorBookData}).
  */
 public final class VillageProblems {
 
@@ -71,6 +72,8 @@ public final class VillageProblems {
     public static final String FOOD_KEEP = "food:keep";
     /** Key: less than one meal (one food) per villager in storage. */
     public static final String FOOD_SHORT = "food:short";
+    /** Key: no storage room at all yet. */
+    public static final String NO_STORAGE = "storage:none";
 
     /**
      * The lowest "Food to keep per villager" of the village's Tradesmen that work and sell spare food, when it is under
@@ -94,15 +97,17 @@ public final class VillageProblems {
     /**
      * The food in the village's storage rooms when it is less than one meal (one food) for each villager; -1 when there
      * is enough, or nobody can tell (no villagers, buildings still being put back, a storage chest in land that is not
-     * loaded now).
+     * loaded now, no working storage room: {@link #noStorage} or a stopped one says that instead).
      */
     public static int foodShort(VillageManager village) {
         int villagers = village.getVillagers().size();
         ServerLevel level = village.getLevel();
         if (villagers == 0 || level == null || village.isRestoringBuildings()) return -1;
         int food = 0;
+        boolean anyRoom = false;
         for (Building building : village.getBuildings()) {
             if (!(building instanceof StorageBuilding storage) || !storage.isValid()) continue;
+            anyRoom = true;
             for (BlockPos pos : storage.getFunctionalBlocks()) if (!level.isLoaded(pos)) return -1;
             for (var chest : StorageBuilding.inventories(level,
                     storage.findChestsWithResource(level, StorageBuilding.ResourceType.FOOD))) {
@@ -113,7 +118,17 @@ public final class VillageProblems {
                 if (food >= villagers) return -1;
             }
         }
-        return food >= villagers ? -1 : food;
+        return !anyRoom || food >= villagers ? -1 : food;
+    }
+
+    /**
+     * No storage room at all yet (a new village): villagers have nowhere to keep food or goods. Not while buildings are
+     * still being put back after a world load. A storage room that stopped counting is a {@link #stopped} one instead.
+     */
+    public static boolean noStorage(VillageManager village) {
+        if (village.getVillagers().isEmpty() || village.getLevel() == null || village.isRestoringBuildings()) return false;
+        for (Building building : village.getBuildings()) if (building instanceof StorageBuilding) return false;
+        return true;
     }
 
     /** The keys of everything wrong right now. */
@@ -123,6 +138,7 @@ public final class VillageProblems {
         for (Building building : stopped(village)) out.add("stop:" + building.getItemFrameId());
         if (lowFoodKeep(village) >= 0) out.add(FOOD_KEEP);
         if (foodShort(village) >= 0) out.add(FOOD_SHORT);
+        if (noStorage(village)) out.add(NO_STORAGE);
         return out;
     }
 

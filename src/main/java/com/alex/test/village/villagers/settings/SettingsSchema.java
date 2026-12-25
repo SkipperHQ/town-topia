@@ -100,6 +100,15 @@ public record SettingsSchema(Profession profession, String tagName, List<Section
                     tierNames, allowListEntries, description, false, false, 0, "");
         }
 
+        /** The 0.1.6 full constructor, kept for add-ons: no warning line. */
+        public Row(RowKind kind, String settingId, String label, boolean defaultBool,
+                   int defaultInt, int minInt, int maxInt, int stepInt, List<String> tierNames,
+                   List<AllowListEntry> allowListEntries, String description, boolean ticksAsSeconds,
+                   boolean keepsOne) {
+            this(kind, settingId, label, defaultBool, defaultInt, minInt, maxInt, stepInt,
+                    tierNames, allowListEntries, description, ticksAsSeconds, keepsOne, 0, "");
+        }
+
         /**
          * A copy of this row with a hover description for the settings screen.
          * Use "\n" for line breaks; keep lines near 35 characters.

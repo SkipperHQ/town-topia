@@ -168,7 +168,8 @@ public final class TownStatsService {
                 manager.rules().defenderTeams(),
                 new MayorStatsSnapshot.OverviewFacts(homeless, hungry,
                         manager.raids().raidsWon(), manager.raids().raidsLost(),
-                        VillageProblems.lowFoodKeep(manager), VillageProblems.foodShort(manager)));
+                        VillageProblems.lowFoodKeep(manager), VillageProblems.foodShort(manager),
+                        VillageProblems.noStorage(manager)));
     }
 
     /**

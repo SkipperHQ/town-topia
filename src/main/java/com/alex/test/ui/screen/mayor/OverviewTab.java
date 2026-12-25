@@ -385,6 +385,10 @@ final class OverviewTab extends MayorPart {
             out.add(new Problem(Tr.s("screen.dynamicvillages.mayor.overview.food_short",
                     "Food is running out: %s in storage, under a meal each", facts.foodStored()), null, null, null));
         }
+        if (facts.noStorage()) {
+            out.add(new Problem(Tr.s("screen.dynamicvillages.mayor.overview.no_storage",
+                    "No storage room yet: villagers can't keep food or goods"), null, null, null));
+        }
         if (facts.homeless() > 0) {
             out.add(new Problem(facts.homeless() == 1
                     ? Tr.s("screen.dynamicvillages.mayor.overview.homeless_one", "1 villager has no bed")

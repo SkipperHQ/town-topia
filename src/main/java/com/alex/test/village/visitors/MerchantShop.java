@@ -27,6 +27,7 @@ import java.util.Optional;
  * saved on him, bought with emeralds from his screen. The server checks the stock and the player's emeralds on every
  * click; the emeralds go into his purse.
  */
+@net.neoforged.fml.common.EventBusSubscriber(modid = com.alex.test.DynamicVillages.MODID)
 public final class MerchantShop {
 
     private MerchantShop() {}
@@ -180,37 +181,39 @@ public final class MerchantShop {
     }
 
     /**
-     * The search for an explorer map's structure runs here, never on the server thread: with structures not yet on a
-     * map skipped it may make chunks thousands of blocks out, which froze the whole server for seconds on every buy.
-     * One daemon thread, shared by every merchant. Each chunk it needs is still fetched by the server thread (the chunk
-     * cache hands an off-thread request over to it), one at a time between ticks, so the search is slower but the server
-     * keeps ticking.
-     * A new one for each server run: a search still waiting on a stopped server's chunks never holds up the next world.
+     * Explorer map buys being searched for (merchant and ware index), oldest first; server thread only. The search runs
+     * a little each tick ({@link ExplorerMapSearch}): with structures not yet on a map skipped it may make chunks
+     * thousands of blocks out, which froze the whole server for seconds when done in one go.
      */
-    private static java.util.concurrent.ExecutorService mapSearch;
-    private static java.lang.ref.WeakReference<net.minecraft.server.MinecraftServer> mapSearchServer =
-            new java.lang.ref.WeakReference<>(null);
+    private static final java.util.Map<String, MapBuy> SEARCHING = new java.util.LinkedHashMap<>();
+    /** Time the map searches may take each tick, all of them together. */
+    private static final long MAP_SEARCH_NANOS_PER_TICK = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(3);
 
-    /**
-     * Map wares being searched for now (merchant and ware index), with when the search began; server thread only. A
-     * ware searched for cannot be bought again until its search ends; a lock whose search never came back frees up
-     * after {@link #MAP_SEARCH_LOCK_NANOS}.
-     */
-    private static final java.util.Map<String, Long> SEARCHING = new java.util.HashMap<>();
-    private static final long MAP_SEARCH_LOCK_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
+    /** One explorer map bought and paid for, its place still searched for. {@code paid}: emeralds taken, to give back. */
+    private static final class MapBuy {
+        final VisitorEntity merchant;
+        final int index;
+        final Ware ware;
+        final MapKind kind;
+        final java.util.UUID buyer;
+        final ExplorerMapSearch search;
+        int paid;
 
-    private static java.util.concurrent.ExecutorService mapSearch(net.minecraft.server.MinecraftServer server) {
-        if (mapSearch == null || mapSearchServer.get() != server) {
-            if (mapSearch != null) mapSearch.shutdownNow();
-            SEARCHING.clear();
-            mapSearch = java.util.concurrent.Executors.newSingleThreadExecutor(run -> {
-                Thread thread = new Thread(run, "TownTopia explorer map search");
-                thread.setDaemon(true);
-                return thread;
-            });
-            mapSearchServer = new java.lang.ref.WeakReference<>(server);
+        MapBuy(VisitorEntity merchant, int index, Ware ware, MapKind kind, java.util.UUID buyer, ExplorerMapSearch search, int paid) {
+            this.merchant = merchant;
+            this.index = index;
+            this.ware = ware;
+            this.kind = kind;
+            this.buyer = buyer;
+            this.search = search;
+            this.paid = paid;
         }
-        return mapSearch;
+
+        /** The merchant still here, with this same ware on his list. */
+        boolean wareStillThere() {
+            List<Ware> wares = merchant.wares();
+            return merchant.isAlive() && !merchant.isRemoved() && index < wares.size() && wares.get(index) == ware;
+        }
     }
 
     private static String searchKey(VisitorEntity merchant, int index) {
@@ -218,78 +221,137 @@ public final class MerchantShop {
     }
 
     /**
-     * A buyer for an explorer map ware: the search starts in the background ({@link #mapSearch}) and the map is drawn
-     * and paid for when it ends ({@link #finishMapSearch}). Nothing is paid now.
+     * A buyer for an explorer map ware: the emeralds are taken now and the search begins; the map is drawn and handed
+     * over when it ends ({@link #onServerTick}). Nothing found, or the search cut short, gives the emeralds back.
+     * One map search per player and per ware at a time.
      */
     private static Outcome startMapSearch(ServerPlayer player, VisitorEntity merchant, int index, Ware w, int kind) {
-        ServerLevel level = player.serverLevel();
-        net.minecraft.server.MinecraftServer server = level.getServer();
-        java.util.concurrent.ExecutorService worker = mapSearch(server);   // first: a new server run clears the locks
         String key = searchKey(merchant, index);
-        Long began = SEARCHING.get(key);
-        if (began != null && System.nanoTime() - began < MAP_SEARCH_LOCK_NANOS)
+        if (SEARCHING.containsKey(key))
             return new Outcome(false, com.alex.test.Tr.s("chat.dynamicvillages.merchant.map_busy",
                     "He is still drawing that map."));
-        SEARCHING.put(key, System.nanoTime());
+        for (MapBuy b : SEARCHING.values())
+            if (b.buyer.equals(player.getUUID()))
+                return new Outcome(false, com.alex.test.Tr.s("chat.dynamicvillages.merchant.map_waiting",
+                        "You are already waiting for a map."));
         List<MapKind> kinds = mapKinds();
         MapKind k = kinds.get(Math.floorMod(kind, kinds.size()));
-        net.minecraft.core.BlockPos from = merchant.blockPosition();
-        java.util.UUID buyer = player.getUUID();
-        java.util.concurrent.CompletableFuture
-                .supplyAsync(() -> level.findNearestMapStructure(k.tag(), from, MAP_SEARCH_CELLS, true), worker)
-                .whenComplete((found, error) -> server.execute(() -> {
-                    if (error != null) com.alex.test.DynamicVillages.LOGGER.warn(
-                            "[Merchant] Explorer map search near {} failed", from, error);
-                    finishMapSearch(server, level, merchant, index, w, k, buyer, error == null ? found : null);
-                }));
+        ExplorerMapSearch search;
+        try {
+            search = ExplorerMapSearch.of(player.serverLevel(), k.tag(), merchant.blockPosition(), MAP_SEARCH_CELLS);
+        } catch (RuntimeException e) {                    // nothing paid yet
+            com.alex.test.DynamicVillages.LOGGER.warn("[Merchant] Explorer map search near {} failed", merchant.blockPosition(), e);
+            return new Outcome(false, com.alex.test.Tr.s("chat.dynamicvillages.merchant.map_failed",
+                    "He could not draw the map. You keep your emeralds."));
+        }
+        int paid = player.getAbilities().instabuild ? 0 : w.price;
+        pay(player, w.price);
+        player.containerMenu.broadcastChanges();
+        SEARCHING.put(key, new MapBuy(merchant, index, w, k, player.getUUID(), search, paid));
         var line = com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_drawing",
-                "The merchant marks the map as he looks for the place. It is yours when he finds it.");
+                "The merchant takes your emeralds and looks for the place. The map is yours when he finds it.");
         player.sendSystemMessage(line.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         return new Outcome(true, line.getString());
     }
 
+    /** The map searches go on, a few places each tick, oldest first; one ending is drawn and handed over. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (SEARCHING.isEmpty()) return;
+        net.minecraft.server.MinecraftServer server = event.getServer();
+        long deadline = System.nanoTime() + MAP_SEARCH_NANOS_PER_TICK;
+        for (var it = SEARCHING.values().iterator(); it.hasNext() && System.nanoTime() < deadline; ) {
+            MapBuy b = it.next();
+            ServerPlayer player = server.getPlayerList().getPlayer(b.buyer);
+            if (!b.wareStillThere() || player == null) {   // merchant gone or wares changed: the emeralds back
+                it.remove();
+                refund(player, b);
+                tell(player, b.merchant, com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_gone",
+                        "The merchant is gone or has no map left for you. Your emeralds are given back."), false);
+                continue;
+            }
+            boolean done;
+            try {
+                done = b.search.step(deadline);
+            } catch (RuntimeException e) {                // his stock as it was, the emeralds back
+                it.remove();
+                com.alex.test.DynamicVillages.LOGGER.warn("[Merchant] Explorer map search near {} failed",
+                        b.merchant.blockPosition(), e);
+                refund(player, b);
+                tell(player, b.merchant, com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_failed",
+                        "He could not draw the map. You keep your emeralds."), false);
+                continue;
+            }
+            if (!done) continue;
+            it.remove();
+            finishMapSearch(player, b);
+        }
+    }
+
     /**
-     * Back on the server thread when the search ends: the map is drawn, paid for and handed over, as a buy was before.
-     * Nothing found takes the map off his list; the merchant gone, the ware changed, the buyer logged off or out of
-     * emeralds by now: nothing is paid and his stock is as it was.
+     * A search ended, on the server thread: the map is drawn and handed over, as a buy was before. Nothing found takes
+     * the map off his list and gives the emeralds back.
      */
-    private static void finishMapSearch(net.minecraft.server.MinecraftServer server, ServerLevel level,
-                                        VisitorEntity merchant, int index, Ware w, MapKind k, java.util.UUID buyer,
-                                        @javax.annotation.Nullable net.minecraft.core.BlockPos found) {
-        SEARCHING.remove(searchKey(merchant, index));
-        ServerPlayer player = server.getPlayerList().getPlayer(buyer);
-        List<Ware> wares = merchant.wares();
-        boolean sameWare = merchant.isAlive() && !merchant.isRemoved() && index < wares.size() && wares.get(index) == w;
-        if (found == null) {                              // nothing of its kind near: the map is off his list
-            if (sameWare) {
+    private static void finishMapSearch(ServerPlayer player, MapBuy b) {
+        Ware w = b.ware;
+        VisitorEntity merchant = b.merchant;
+        net.minecraft.core.BlockPos found = b.search.result();
+        if (found == null || w.left <= 0) {
+            if (found == null) {                          // nothing of its kind near: the map is off his list
                 w.left = 0;
                 merchant.waresChanged();
             }
-            tell(player, merchant, com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_none",
-                    "He finds nothing near enough to map. Nothing was paid."), false);
+            refund(player, b);
+            tell(player, merchant, found == null
+                    ? com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_none",
+                            "He finds nothing near enough to map. Your emeralds are given back.")
+                    : com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_gone",
+                            "The merchant is gone or has no map left for you. Your emeralds are given back."), false);
             return;
         }
-        if (player == null) return;                       // logged off: nothing paid, his stock as it was
-        if (!sameWare || w.left <= 0) {
-            tell(player, merchant, com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_gone",
-                    "The merchant is gone or has no map left for you. Nothing was paid."), false);
-            return;
-        }
-        var inv = player.getInventory();
-        if (!player.getAbilities().instabuild && inv.countItem(Items.EMERALD) < w.price) {
-            tell(player, merchant, com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_unpaid",
-                    "You no longer have enough emeralds for the map. Nothing was paid."), false);
-            return;
-        }
-        ItemStack bought = drawExplorerMap(level, k, found);
-        pay(player, w.price);
-        if (!inv.add(bought)) player.drop(bought, false);
+        ItemStack bought = drawExplorerMap(player.serverLevel(), b.kind, found);
+        b.paid = 0;                                       // paid for: nothing to give back now
+        if (!player.getInventory().add(bought)) player.drop(bought, false);
         w.left--;
         if (merchant.purse() >= 0) merchant.setPurse(merchant.purse() + w.price);    // his to pay with again
         merchant.waresChanged();
         player.containerMenu.broadcastChanges();
         tell(player, merchant, com.alex.test.Tr.c("chat.dynamicvillages.merchant.map_done",
                 "The merchant hands you the %s.", bought.getHoverName()), true);
+    }
+
+    /** The emeralds taken for {@code b} given back, once; any that do not fit are dropped at the player's feet. */
+    private static void refund(@javax.annotation.Nullable ServerPlayer player, MapBuy b) {
+        int owed = b.paid;
+        b.paid = 0;
+        if (owed <= 0) return;
+        if (player == null) {                             // only after a logout missed: nobody to give them to
+            com.alex.test.DynamicVillages.LOGGER.warn("[Merchant] {} emeralds for an explorer map could not be given back to {}",
+                    owed, b.buyer);
+            return;
+        }
+        for (int stack : ExplorerMapRules.stacks(owed, Items.EMERALD.getDefaultMaxStackSize()))
+            player.getInventory().placeItemBackInInventory(new ItemStack(Items.EMERALD, stack));
+        player.containerMenu.broadcastChanges();
+    }
+
+    /** A buyer logging off gets the emeralds for a map still searched for back, before the player is saved. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        for (var it = SEARCHING.values().iterator(); it.hasNext(); ) {
+            MapBuy b = it.next();
+            if (!b.buyer.equals(player.getUUID())) continue;
+            it.remove();
+            refund(player, b);
+        }
+    }
+
+    /** The server stopping ends every map search, the emeralds given back to buyers still on. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        for (MapBuy b : List.copyOf(SEARCHING.values())) refund(event.getServer().getPlayerList().getPlayer(b.buyer), b);
+        SEARCHING.clear();
     }
 
     /** A line in chat for the buyer, and his screen's stock and purse brought up to date if it is open. */

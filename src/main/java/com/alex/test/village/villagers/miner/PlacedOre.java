@@ -19,6 +19,7 @@ import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -120,7 +121,8 @@ public final class PlacedOre extends SavedData {
 
     /** Moving blocks already handled this tick, so two pistons side by side never move a mark twice. */
     private static final LongOpenHashSet HANDLED = new LongOpenHashSet();
-    private static ServerLevel handledLevel;
+    /** Weak, so a singleplayer world closed since is not kept in memory. */
+    private static WeakReference<ServerLevel> handledLevel = new WeakReference<>(null);
     private static long handledTick = Long.MIN_VALUE;
 
     /**
@@ -156,9 +158,9 @@ public final class PlacedOre extends SavedData {
      */
     static List<Move> pistonMoves(ServerLevel level, BlockPos piston, Direction facing, boolean extending) {
         long tick = level.getGameTime();
-        if (handledLevel != level || handledTick != tick) {
+        if (handledLevel.get() != level || handledTick != tick) {
             HANDLED.clear();
-            handledLevel = level;
+            handledLevel = new WeakReference<>(level);
             handledTick = tick;
         }
         List<Move> moves = new ArrayList<>();

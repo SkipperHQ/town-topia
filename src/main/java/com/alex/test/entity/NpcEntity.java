@@ -1574,6 +1574,14 @@ public class NpcEntity extends PathfinderMob implements MenuProvider, GeoEntity 
         var anims = cache == null ? null
                 : cache.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(DynamicVillages.MODID, file));
         var anim = anims == null ? null : anims.getAnimation(name);
+        // An add-on's clip: in the files it added, looked in after TownTopia's as the model does.
+        if (anim == null && cache != null) {
+            for (net.minecraft.resources.ResourceLocation added : com.alex.test.api.VillagerAnimations.files()) {
+                var more = cache.get(added);
+                anim = more == null ? null : more.getAnimation(name);
+                if (anim != null) break;
+            }
+        }
         // Not loaded yet: ask again next frame rather than remember a wrong answer.
         if (anim == null) return false;
         boolean legs = false;

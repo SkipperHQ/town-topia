@@ -75,6 +75,18 @@ public final class AuctionEscrow extends SavedData {
         return n;
     }
 
+    /**
+     * The lot was sold to {@code player} for {@code bid}: takes their held bid as the merchant's. True only when the
+     * whole bid was still held; else anything taken goes back and the lot must not be handed out (a duplicate of the
+     * merchant already sold it, or the bid was paid back).
+     */
+    public static boolean takeWinning(MinecraftServer server, UUID auction, UUID player, int bid) {
+        int n = take(server, auction, player);
+        if (get(server).ledger.collected(n, bid)) return true;
+        if (n > 0) MerchantParcels.giveEmeralds(server, player, n);
+        return false;
+    }
+
     /** Pays {@code player}'s held bid back (now, or as a parcel when away). */
     public static void refund(MinecraftServer server, UUID auction, UUID player) {
         int n = take(server, auction, player);
@@ -206,6 +218,11 @@ public final class AuctionEscrow extends SavedData {
             if (e == null) return 0;
             Integer n = e.held.remove(player);
             return n == null ? 0 : n;
+        }
+
+        /** Whether a winner's {@code taken} emeralds pay their whole {@code bid}. */
+        public boolean collected(int taken, int bid) {
+            return bid > 0 && taken == bid;
         }
 
         /** Removes the auction; what was still held (null when it was not open). */

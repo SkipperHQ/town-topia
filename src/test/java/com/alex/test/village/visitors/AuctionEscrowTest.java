@@ -29,6 +29,18 @@ class AuctionEscrowTest {
     }
 
     @Test
+    void theLotGoesOnlyForTheWholeBidCollected() {
+        var l = new AuctionEscrow.Ledger();
+        l.open(auction, merchant, 1000);
+        l.hold(auction, sam, 25);
+        // Two copies of the same merchant end the same auction: the first collects, the second finds nothing.
+        assertTrue(l.collected(l.take(auction, sam), 25));
+        assertFalse(l.collected(l.take(auction, sam), 25));
+        assertFalse(l.collected(10, 25));      // part of it: paid back, no lot
+        assertFalse(l.collected(0, 0));
+    }
+
+    @Test
     void settlingPaysBackWhatIsStillHeld() {
         var l = new AuctionEscrow.Ledger();
         l.open(auction, merchant, 1000);

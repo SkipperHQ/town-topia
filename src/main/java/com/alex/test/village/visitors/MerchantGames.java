@@ -21,8 +21,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -63,6 +65,8 @@ public final class MerchantGames {
     private UUID auctionId;
     /** Bids saved on him by an older version: moved to {@link AuctionEscrow} on his next tick. */
     private final Map<UUID, Integer> legacyHeld = new HashMap<>();
+    /** Players whose top bid was made in creative: nothing was taken, so nothing is collected if they win. */
+    private final Set<UUID> freeBids = new HashSet<>();
     /** Calls made: 1 "Going once", 2 "Going twice". */
     private int calls;
     /** Something changed for open screens. */
@@ -150,6 +154,9 @@ public final class MerchantGames {
                 if (!free) {
                     takeEmeralds(player, amount);
                     AuctionEscrow.hold(level.getServer(), auctionId, player.getUUID(), amount);
+                    freeBids.remove(player.getUUID());
+                } else {
+                    freeBids.add(player.getUUID());
                 }
                 payBack(level, out.beaten());
                 dirty = true;
@@ -195,6 +202,7 @@ public final class MerchantGames {
         auction = MerchantAuction.start(m.getRandom()::nextInt, lot, level.getGameTime(), end, rivalNames(level, m));
         auctionId = UUID.randomUUID();
         AuctionEscrow.open(level.getServer(), auctionId, m.getUUID(), auction.end());
+        freeBids.clear();
         calls = 0;
         dirty = true;
         tell(level, m, Tr.c("chat.dynamicvillages.merchant.auction.start",
@@ -228,6 +236,7 @@ public final class MerchantGames {
             // any other bid still held goes back in the same step: nothing is left for the timer to pay again
             AuctionEscrow.settle(level.getServer(), auctionId);
             auctionId = null;
+            freeBids.clear();
         }
     }
 
@@ -240,11 +249,18 @@ public final class MerchantGames {
                     "No bids on the %s. He packs it away.", lotName(auction)));
             return;
         }
+        UUID who = won.byPlayer() ? UUID.fromString(won.player()) : null;
+        // The lot goes only for the whole bid, collected now (his now). Not held any more (a duplicate of him sold it
+        // already): no sale here, and anything part-collected goes back.
+        if (who != null && !freeBids.contains(who)
+                && !AuctionEscrow.takeWinning(level.getServer(), auctionId, who, won.amount())) {
+            com.alex.test.DynamicVillages.LOGGER.warn("Auction {} of merchant {}: the winning bid of {} was not held; "
+                    + "the lot is not handed out", auctionId, m.getUUID(), won.player());
+            return;
+        }
         tell(level, m, Tr.c("chat.dynamicvillages.merchant.auction.sold", "Sold! The %1$s goes to %2$s for %3$s emeralds.",
                 lotName(auction), won.name(), won.amount()).withStyle(net.minecraft.ChatFormatting.GOLD));
-        if (won.byPlayer()) {
-            UUID who = UUID.fromString(won.player());
-            AuctionEscrow.take(level.getServer(), auctionId, who);   // his now
+        if (who != null) {
             if (m.purse() >= 0) m.setPurse(m.purse() + won.amount());
             MerchantParcels.give(level.getServer(), who, lotItem(level, auction.lot()));
         }
@@ -468,6 +484,11 @@ public final class MerchantGames {
         t.putBoolean("AuctionRolled", auctionRolled);
         t.putInt("Calls", calls);
         if (auctionId != null) t.putUUID("AuctionId", auctionId);
+        if (!freeBids.isEmpty()) {
+            net.minecraft.nbt.ListTag free = new net.minecraft.nbt.ListTag();
+            for (UUID id : freeBids) free.add(net.minecraft.nbt.StringTag.valueOf(id.toString()));
+            t.put("FreeBids", free);
+        }
         if (!legacyHeld.isEmpty()) {                     // not moved yet (he has not ticked since): kept until he does
             CompoundTag h = new CompoundTag();
             for (var e : legacyHeld.entrySet()) h.putInt(e.getKey().toString(), e.getValue());
@@ -485,6 +506,13 @@ public final class MerchantGames {
         auctionRolled = t.getBoolean("AuctionRolled");
         calls = t.getInt("Calls");
         auctionId = t.hasUUID("AuctionId") ? t.getUUID("AuctionId") : null;
+        freeBids.clear();
+        for (net.minecraft.nbt.Tag id : t.getList("FreeBids", net.minecraft.nbt.Tag.TAG_STRING)) {
+            try {
+                freeBids.add(UUID.fromString(id.getAsString()));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
         legacyHeld.clear();
         CompoundTag h = t.getCompound("Held");
         for (String k : h.getAllKeys()) {

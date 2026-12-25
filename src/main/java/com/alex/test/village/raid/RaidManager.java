@@ -2481,18 +2481,20 @@ public final class RaidManager {
             com.alex.test.village.building.StorageInventory inventory =
                     com.alex.test.village.building.StorageContainers.inventory(level, chest);
             if (inventory != null) {
-                // A count still waiting for an older camp's chest is dropped: its emeralds just stay there.
-                if (!chest.equals(spoilsChest)) {
+                // Counted only in the camp's own marked chest. A count still waiting for an older camp's chest is
+                // dropped: its emeralds just stay there.
+                boolean ours = RaidCamp.isWarChest(level, chest);
+                if (ours && !chest.equals(spoilsChest)) {
                     warChestSpoils = 0;
                     spoilsChest = chest;
                 }
                 for (ItemStack emeralds : RaidEmeralds.make(village, RaidMath.warChestEmeralds(budget, result))) {
                     ItemStack over = inventory.insert(emeralds, false);
-                    warChestSpoils += emeralds.getCount() - over.getCount();
+                    if (ours) warChestSpoils += emeralds.getCount() - over.getCount();
                     // Full of stolen goods: on the ground beside it.
                     if (!over.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, chest.above(), over);
                 }
-                if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) {
+                if (ours && level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) {
                     warChestEmeralds = container.countItem(Items.EMERALD);
                 }
             }
@@ -2763,7 +2765,8 @@ public final class RaidManager {
      * The spoils nobody took leave with the camp: up to that many emeralds come out of the war chest, the raid's own
      * first. Emeralds players took from it count as spoils taken, so stolen emeralds are never removed. Only the chest
      * the spoils went into counts: kept for later while it is still the camp's and its chunk is not loaded, and
-     * forgotten once it is no longer the camp's.
+     * forgotten once it is no longer the camp's. A chest put on that spot after the war chest was broken never has the
+     * camp's mark ({@link RaidCamp#isWarChest}), so nothing is ever taken from it: the count is just forgotten.
      */
     private void takeSpoils(ServerLevel level) {
         BlockPos chest = spoilsChest;
@@ -2771,7 +2774,7 @@ public final class RaidManager {
         boolean counted = warChestSpoils > 0
                 && campBlocks.contains(new RaidCamp.Placed(chest, net.minecraft.world.level.block.Blocks.CHEST));
         if (counted && !level.hasChunk(chest.getX() >> 4, chest.getZ() >> 4)) return;
-        if (counted && level.getBlockState(chest).is(net.minecraft.world.level.block.Blocks.CHEST)
+        if (counted && RaidCamp.isWarChest(level, chest)
                 && level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) {
             int now = container.countItem(Items.EMERALD);
             int left = Math.min(now, warChestSpoils - Math.max(0, warChestEmeralds - now));

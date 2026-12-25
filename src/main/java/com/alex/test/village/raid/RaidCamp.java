@@ -305,7 +305,24 @@ public final class RaidCamp {
         if (!there.canBeReplaced() || !level.getFluidState(pos).isEmpty()) return false;
         if (!level.setBlock(pos, state, 3)) return false;
         placed.add(new Placed(pos.immutable(), state.getBlock()));
+        if (state.is(Blocks.CHEST) && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+            chest.getPersistentData().putBoolean(WAR_CHEST_MARK, true);
+            chest.setChanged();
+        }
         return true;
+    }
+
+    /** Set on the war chest's block entity when the camp places it: a chest put there later never has it. */
+    private static final String WAR_CHEST_MARK = "towntopia_war_chest";
+
+    /**
+     * Whether the chest at this spot is still the one the camp placed: broken and replaced (by a player's own chest)
+     * it is not, and nor is a war chest placed before the mark was set.
+     */
+    static boolean isWarChest(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).is(Blocks.CHEST)
+                && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest
+                && chest.getPersistentData().getBoolean(WAR_CHEST_MARK);
     }
 
     /**

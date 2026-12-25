@@ -209,6 +209,8 @@ public class GuardArmorGeoLayer<T extends NpcEntity> extends GeoRenderLayer<T> i
     private static final Map<Item, Style[]> STYLES = new java.util.IdentityHashMap<>();
     /** {@link GuardArmorLooks#changes} when {@link #STYLES} was last cleared. */
     private static int stylesAt = -1;
+    /** Set once {@link GuardArmorOwnModel} fails; such armor then wears the iron look. Logged once. */
+    private static boolean ownBroken;
 
     /** Armor bones by name, per baked model; rebuilt when a resource reload bakes new ones. */
     private static final Map<BakedGeoModel, Map<String, ArmorBone>> BONES = new java.util.IdentityHashMap<>();
@@ -284,11 +286,15 @@ public class GuardArmorGeoLayer<T extends NpcEntity> extends GeoRenderLayer<T> i
 
             Style style = style(armor, look, part.piece());
             if (style.own()) {
-                List<GeoCube> own = GuardArmorOwnModel.cubes(bone, part.bone(), armorBone.withoutTrims());
-                if (own.isEmpty()) continue;
-                if (later && kept == null) kept = DrawBatching.keep(poseStack);
-                drawOwn(poseStack, kept, later, entity, bone, part, own, stack, armor, bufferSource, packedLight);
-                continue;
+                List<GeoCube> own = ownCubes(bone, part.bone(), armorBone.withoutTrims());
+                if (own == null) {
+                    style = new Style(look.texture("iron", part.piece(), false), null);
+                } else {
+                    if (own.isEmpty()) continue;
+                    if (later && kept == null) kept = DrawBatching.keep(poseStack);
+                    drawOwn(poseStack, kept, later, entity, bone, part, own, stack, armor, bufferSource, packedLight);
+                    continue;
+                }
             }
 
             List<GeoCube> cubes = trimsOff ? armorBone.withoutTrims() : armorBone.bone().getCubes();
@@ -475,7 +481,33 @@ public class GuardArmorGeoLayer<T extends NpcEntity> extends GeoRenderLayer<T> i
     /** Forgets every item's looks, so they are found again: at resource reload, when packs may add or drop some. */
     public static void clearCaches() {
         STYLES.clear();
-        GuardArmorOwnModel.clear();
+        if (ownBroken) return;
+        try {
+            GuardArmorOwnModel.clear();
+        } catch (LinkageError e) {
+            ownFailed(e);
+        }
+    }
+
+    /**
+     * {@link GuardArmorOwnModel}'s boxes, or null once they can't be built: they are made with GeckoLib's model
+     * classes, which a GeckoLib update may change. Such armor is then drawn in the iron look instead of crashing.
+     */
+    @Nullable
+    private static List<GeoCube> ownCubes(GeoBone bone, String armorBone, List<GeoCube> fallback) {
+        if (ownBroken) return null;
+        try {
+            return GuardArmorOwnModel.cubes(bone, armorBone, fallback);
+        } catch (LinkageError | RuntimeException e) {
+            ownFailed(e);
+            return null;
+        }
+    }
+
+    private static void ownFailed(Throwable e) {
+        ownBroken = true;
+        DynamicVillages.LOGGER.warn("Guard armour from other mods can't be drawn in its own look, so it is drawn"
+                + " as iron: {}", e.toString());
     }
 
     private static Style style(ArmorItem armor, Look look, Piece piece) {
